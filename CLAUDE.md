@@ -24,7 +24,11 @@ Entscheidungen und geplante Erweiterungen.
 
 | Pfad | Inhalt |
 |---|---|
-| `index.html` | Das komplette Spiel, eine Datei, Vanilla JS + Canvas, keine Abhängigkeiten, ~1150 Zeilen |
+| `index.html` | Das komplette Spiel, Vanilla JS + Canvas, keine Abhängigkeiten, ~1500 Zeilen, inkl. `window.FJ` (Mehrspieler-Hooks) |
+| `mp/config.js` | Supabase-URL und anon key (leer = Mehrspieler „noch nicht eingerichtet“) |
+| `mp/net.js` | `window.FJNet`: Lobby, Räume, Presence, Host-Wahl; Transport Supabase Realtime (Phoenix-Websocket, ohne Bibliothek) oder `local` (BroadcastChannel, für Tests) |
+| `mp/ui.js` | Mehrspieler-Oberfläche und Ablauf (Raumliste, Warteraum, Mini-Rangliste, Geister, Rundenende) |
+| `docs/multiplayer-konzept.md`, `docs/mp-contract.md` | Abgestimmtes Konzept und Schnittstellen zwischen Kern, Netz und Oberfläche |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Web-App (Home-Bildschirm, offline). Bei jeder Änderung an gecachten Dateien `CACHE` in `sw.js` hochzählen (`frogjump-vN`) |
 | `impressum.html`, `datenschutz.html` | Rechtliches (siehe unten) |
 | `robots.txt` + `<meta name="robots" content="noindex">` | Bewusst nicht für Suchmaschinen freigegeben |
@@ -33,8 +37,9 @@ Entscheidungen und geplante Erweiterungen.
 | `android/` | Klassisches Gradle-Projekt (Alternative, nicht verwendet). `android/app/src/main/assets/index.html` = Kopie von `index.html` |
 | `tools/test/smoke.py` | Rauchtest mit Playwright (keine JS-Fehler, beide Modi, alle Level, Service Worker) |
 | `tools/test/balance.py` | Schwierigkeits-Bot: Erfolgsquote, Todesursachen, Bedeckung je Level |
+| `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
 
-`index.html` ist die einzige Quelle für das Spiel. Dieselbe Datei läuft im Browser, als Web-App und in der APK:
+`index.html` (+ `mp/*.js`) ist die einzige Quelle für das Spiel. Dieselbe Datei läuft im Browser, als Web-App und in der APK:
 Service Worker, Install-Knopf und Impressum-Links schalten sich nur ein, wenn die Seite über http(s) kommt und
 die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie unsichtbar.
 
@@ -56,6 +61,16 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
     schneller), Obergrenze 80 % in allen Leveln, eigener Bienenplan `classicBees` (1. Biene L3, 2. L8, 3. L15, 4. L22)
     und Tempo `classicBeeSpeed` (+3,5 % je Level).
 - Bestenliste und „Weiter“-Spielstand je Modus getrennt: `scores` / `scores.fixed`, `save` / `save.fixed`.
+- Zufall: `mulberry32` mit String-Seed; pro Level zwei Ströme (`pond.rp` Blätter/Stern, `pond.ra` Tiere/Überraschungen),
+  jedes Blatt hat zusätzlich einen eigenen Generator. Einzelspiel: neuer zufälliger Seed je Levelstart.
+
+### Mehrspieler (umgesetzt, Supabase noch nicht eingerichtet)
+
+- Ablauf und Regeln: `docs/multiplayer-konzept.md`; Schnittstellen und Nachrichten: `docs/mp-contract.md`.
+- Jeder spielt seinen eigenen Teich mit Seed `seed:level`; Spiel-Zustände `ghost` (tot, zuschauen) und `done` (L25 geschafft).
+- Ohne `mp/config.js`-Werte zeigt „Mehrspieler“ einen Hinweis; zum Testen über http mit `?mp=local` (mehrere Tabs).
+- Supabase-Teil nur gegen einen nachgebauten Server getestet; die offenen Protokoll-Annahmen stehen oben in `mp/net.js`.
+  Beim ersten echten Test mit Supabase-Projekt (Region EU Frankfurt, Realtime öffentliche Kanäle erlauben) prüfen.
 
 ### Abstimmung, die der Nutzer so gewollt hat (nicht ohne Rückfrage ändern)
 
@@ -68,7 +83,8 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen. `index.html` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v4). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+   Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py` und `net_local.py` laufen lassen.
 4. Neue APK nötig → siehe unten.
 5. Commit (Englisch) und direkt auf `main` pushen; GitHub Pages ist 1–2 Minuten später aktuell.
    Diese Sitzungen können **keine Branches auf GitHub löschen** (Proxy). Branches also vermeiden oder den Nutzer
@@ -82,7 +98,7 @@ cp unsigned.apk FrogJump.apk
 jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJump.apk frog
 ```
 
-- `versionCode`/`versionName` in `tools/build_apk.py` (Funktion `build_manifest`) vor jedem Release erhöhen (zuletzt 5 / 1.4).
+- `versionCode`/`versionName` in `tools/build_apk.py` (Funktion `build_manifest`) vor jedem Release erhöhen (zuletzt 6 / 1.5).
 - Der **Signierschlüssel ist nicht im Repo** (und darf nie hinein, `.gitignore` sperrt `*.keystore`). Sebastian hat ihn in
   `FrogJump-Android.zip` (Ordner `signing/`, dort steht auch das Passwort). Ohne denselben Schlüssel lässt sich ein Update
   nicht über die alte App installieren. Fehlt er: nachfragen, nicht einfach einen neuen erzeugen.
@@ -96,7 +112,7 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
   Hobbyprojekt für Familie und Freunde“; dazu passen `noindex`/`robots.txt` und kein öffentliches Bewerben.
   Nicht stillschweigend „korrigieren“; bei Bedarf den Nutzer auf das Restrisiko hinweisen (c/o-Adresse als Ausweg).
 - **Datenschutzerklärung** beschreibt den jetzigen Stand: Spiel sammelt nichts, nur GitHub protokolliert IP-Adressen;
-  localStorage bleibt auf dem Gerät; APK ohne Berechtigungen/Internet. **Jede neue Funktion, die Daten verarbeitet
+  localStorage bleibt auf dem Gerät; APK mit Internet-Berechtigung (nur für Mehrspieler). **Jede neue Funktion, die Daten verarbeitet
   oder übers Netz geht, muss im selben Commit in `datenschutz.html` beschrieben werden.**
 - Keine externen Ressourcen (Schriften, CDNs, Analytics) einbinden, sonst stimmt die Datenschutzerklärung nicht mehr.
 - Lizenz: MIT, Copyright Sebastian Asen. Dank an Perestroika (Locis, 1990) und Toppler (René Puschinger, 2005) in der README.
@@ -113,7 +129,9 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
    Datenschutzerklärung erweitern (Daten, Zweck, Rechtsgrundlage, Speicherdauer, Empfänger, Löschung).
    Der Claude-Artefakt-Link kann keine externen Dienste aufrufen – das geht nur auf GitHub Pages und in der APK
    (dort dann `INTERNET`-Berechtigung im Manifest von `build_apk.py` ergänzen).
-3. **Online-Multiplayer (bis 10 Spieler, eigene Handys)**: Konzept mit dem Nutzer abgestimmt, siehe
+3. **Online-Multiplayer (bis 10 Spieler, eigene Handys)**: **umgesetzt** (Dezember 2026), wartet auf Supabase-Zugangsdaten
+   und einen Test mit echten Geräten. Verbesserungsideen: Einladungslink `?raum=CODE`, Countdown 3‑2‑1, Wiedereinstieg als Geist,
+   Zuschauen in laufenden Runden, Emoji-Reaktionen, Spieler entfernen. Konzept siehe
    **`docs/multiplayer-konzept.md`** (Raumliste + Code, Host-Einstellungen, jeder auf eigenem Teich mit gleichem Seed,
    Bienen-Geist beim Führenden mit Bonus-Fressen und Summen, Supabase Realtime in der EU).
    Ebenfalls in der Datenschutzerklärung beschreiben.
@@ -124,3 +142,4 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
 - Kein echtes Gerät zum Testen: APK und iOS-Web-App nur strukturell bzw. im Headless-Chromium geprüft.
 - iPhone: keine native App ohne Mac und Apple-Developer-Account; nur Web-App über Safari „Zum Home-Bildschirm“.
 - Bestenliste ist bisher nur lokal pro Gerät.
+- Mehrspieler: Supabase-Transport nie gegen einen echten Server getestet; Wiedereinstieg nach Verbindungsabbruch fehlt noch.

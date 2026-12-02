@@ -1,0 +1,120 @@
+# Multiplayer – Schnittstellen-Vertrag
+
+Grundlage: `docs/multiplayer-konzept.md`. Dieser Vertrag legt fest, wie Spielkern, Netzwerk und Oberfläche
+zusammenspielen, damit sie getrennt gebaut werden können. Sprache der Spieltexte: Deutsch. Kommentare: Englisch.
+
+## Dateien und Zuständigkeit
+
+| Datei | Inhalt | Zuständig |
+|---|---|---|
+| `index.html` | Spielkern + `window.FJ` (Hooks unten). Lädt am Ende `mp/config.js`, `mp/net.js`, `mp/ui.js` per `<script src>` | Agent A (Kern); das Einbinden der Script-Tags macht die Integration |
+| `mp/net.js` | `window.FJNet`: Transport, Lobby, Räume, Presence, Host-Wahl. Kein Spielwissen | Agent B |
+| `mp/ui.js` | Mehrspieler-Oberfläche und Spielablauf, nutzt nur `FJ` und `FJNet`. Bringt eigenes CSS mit (per JS in `<head>` einfügen) | Agent C |
+| `mp/config.js` | `window.FJ_CONFIG = { supabaseUrl: "", supabaseAnonKey: "" }` (leer = nicht eingerichtet) | Integration |
+
+Alle Dateien ohne externe Abhängigkeiten, kein Build-Schritt, kein CDN (Datenschutz!).
+Alles muss im Browser per `file://` nicht abstürzen (APK) und über http(s) laufen.
+
+## 1. Spielkern: `window.FJ` (in `index.html`)
+
+```js
+FJ.version                         // 1
+FJ.startMultiplayer({
+  seed,                            // string, gleich für alle Spieler der Runde
+  mode,                            // "grow" | "fixed"
+  lives,                           // 1 | 3
+  onProgress(p),                   // bei jeder Änderung: { level, score, lives, alive, finished }
+                                   //   level: 1..25 (aktuelles Level), finished: alle 25 geschafft
+  onDead(),                        // alle Leben verbraucht -> Spieler wird Geist
+  onFinished(),                    // Level 25 geschafft
+})
+FJ.stopMultiplayer()               // zurück ins Menü, Spielzustand verwerfen
+FJ.isMultiplayer()                 // true während einer MP-Runde (auch als Geist)
+```
+
+Verhalten im Mehrspielermodus:
+- Kein Eintrag in die lokale Bestenliste, kein „Weiter“-Spielstand, Moduswahl aus dem Menü wird nicht verändert.
+- Pause-Overlay und Auto-Pause bei verstecktem Tab sind aus (das Spiel läuft weiter).
+- Nach dem letzten Tod kein Game-Over-Dialog; stattdessen `onDead()`. Der Teich bleibt sichtbar, bis `FJ.showSpectator` kommt.
+- **Seed**: zwei Zufallsströme pro Level, beide aus `seed + ":" + level` abgeleitet (z. B. mulberry32 über einen String-Hash):
+  - `rngPond`: Blätter (Anfangszustand, Zerfall, Wiederkehr), Bonusse auf Blättern, Stern-Wechsel.
+    Verbrauch nur in fester Reihenfolge pro Tick, damit alle Spieler im selben Level dieselben Blätter sehen.
+  - `rngAnimals`: Bienen, Käfer, Überraschungen (hängen vom Frosch ab und dürfen abweichen).
+  - Im Einzelspiel bleibt alles wie bisher (Seed zufällig bzw. `Math.random`), Verhalten und Schwierigkeit unverändert.
+  - Rein optische Zufälle (Wasser, Drehung der Blätter, Animationsphasen) dürfen `Math.random` bleiben.
+
+Zuschauen und Geister:
+```js
+FJ.snapshot()                      // kompakter Zustand des eigenen Teichs, JSON-fähig, < 2 KB bei 19x18:
+                                   // { cols, rows, level, star:[x,y], frog:[x,y,dir], hop:0..1,
+                                   //   cells: string,             // pro Feld 1 Zeichen Größe (siehe unten)
+                                   //   bonus: string,             // pro Feld 1 Zeichen: "-" kein, "s","b","n","a"
+                                   //   bees:[[x,y,face]], bugs:[[x,y]], buzzUntil: ms|0 }
+                                   // Größe: "." unsichtbar, "0".."9","A".."J" für Index 0..19, "r" versinkt (Ringe)
+FJ.showSpectator(snapshot, ghosts) // zeichnet statt des eigenen Teichs den Snapshot (Leinwand passt sich cols/rows an)
+                                   // ghosts: [{ id, name, x, y, me }]; x,y in Feldkoordinaten (Kommazahlen erlaubt)
+FJ.hideSpectator()
+FJ.setGhosts(ghosts)               // beim Führenden: Geister über dem eigenen Teich zeichnen (gleiche Form)
+FJ.applyGhostAction(action)        // beim Führenden, gibt true zurück, wenn etwas passiert ist:
+                                   //   { type: "eat", x, y }   -> entfernt blauen Bonus (+300) auf diesem Feld
+                                   //   { type: "buzz", ms }    -> Frosch kann ms Millisekunden nicht springen,
+                                   //                              mit sichtbarem/hörbarem Hinweis
+FJ.setLeader(isLeader)             // Krone über dem eigenen Frosch anzeigen
+```
+Geister werden als halbdurchsichtige Bienen in Grau/Lila gezeichnet, der eigene Geist hervorgehoben, Name klein darüber.
+
+## 2. Netzwerk: `window.FJNet` (in `mp/net.js`)
+
+```js
+const net = FJNet.create({ transport: "auto" | "supabase" | "local", supabaseUrl, supabaseAnonKey })
+// "auto": supabase, wenn URL+Key gesetzt; sonst null zurückgeben (UI zeigt „noch nicht eingerichtet“)
+// "local": BroadcastChannel (mehrere Tabs desselben Browsers), für Tests und Entwicklung
+net.id                             // zufällige Spieler-ID dieser Sitzung (kein Konto)
+net.setName(name)
+
+net.watchLobby(cb)                 // cb(rooms) bei Änderung; gibt unsubscribe() zurück
+                                   // room: { code, name, hostName, count, max: 10, status: "waiting"|"running", public }
+                                   // private Räume erscheinen nicht in der Liste
+await net.createRoom({ name, public })        // -> Room; Ersteller ist Host
+await net.joinRoom(code)                      // -> Room; wirft Error mit .code "notfound" | "full" | "running"
+
+room.code, room.name
+room.players()                     // [{ id, name, isHost, joinedAt }], Host = ältester joinedAt
+room.isHost()
+room.on(event, cb)                 // cb(payload, fromId)
+                                   // eingebaute Events: "players" (Liste geändert), "host" (ich bin jetzt Host)
+room.send(event, payload)          // an alle anderen im Raum (nicht an mich selbst)
+room.setStatus("waiting"|"running")  // nur Host; aktualisiert die Lobby-Liste
+room.leave()
+```
+- Lobby über einen gemeinsamen Kanal (z. B. `frogjump-lobby`), in dem jeder Host seinen Raum per Presence meldet.
+- Raum über Kanal `frogjump-room-<code>`; Spieler per Presence, Spielnachrichten per Broadcast.
+- Codes: 4 Zeichen aus `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`.
+- Max. 10 Spieler; Beitritt nur bei Status "waiting".
+- Supabase-Transport ohne Bibliothek: Realtime-Websocket (Phoenix-Protokoll, `vsn=1.0.0`), Heartbeat, Presence (track/state/diff),
+  Broadcast; automatisches Wiederverbinden. Keine Datenbanktabellen nötig.
+- Nachrichten-Rate begrenzen (max. ~15 Nachrichten/s je Client).
+
+## 3. Spielnachrichten (definiert und genutzt von `mp/ui.js`)
+
+| Event | Von | Payload |
+|---|---|---|
+| `settings` | Host | `{ lives, mode, buzz: "off"|"soft"|"normal" }` (bei jeder Änderung und für Neue) |
+| `start` | Host | `{ seed, settings, round }` |
+| `progress` | jeder | `{ level, score, lives, alive, finished }` (bei Änderung, höchstens 2×/s) |
+| `snap` | Führender | `FJ.snapshot()` (ca. 8×/s, nur wenn es Geister gibt) |
+| `ghost` | Geist | `{ x, y }` (höchstens 10×/s) |
+| `act` | Geist | `{ type: "eat", x, y }` oder `{ type: "buzz" }` (an den Führenden) |
+| `buzzed` | Führender | `{ until, left }` (Ende der gemeinsamen Abklingzeit; `left` = verbleibende ms, bevorzugt wegen abweichender Geräte-Uhren) |
+| `end` | Host | `{ ranking: [{ id, name, level, score }] }` |
+| `lobby` | Host | `{ round }` „Neue Runde“: alle zurück in den Warteraum |
+
+Der Host sendet `start` 1,5 s nach dem Start ein zweites Mal (doppelte Runden werden ignoriert).
+Zusätzlich in `net.js`: Event `connection` `{connected}`, Fehlercode `network`, `room.status`, `room.public`, `net.close()`.
+Snapshot-Felder `cells`/`bonus` sind zeilenweise (Index = y*cols + x).
+
+Regeln in `mp/ui.js`:
+- Führender = lebender Spieler mit höchstem Level, dann höchsten Punkten (Gleichstand: kleinere ID).
+- Summen: gemeinsame Abklingzeit, geprüft vom Führenden. off = aus; soft = 600 ms, Abklingzeit 8 s; normal = 1000 ms, 5 s.
+- Rundenende: Host erkennt, wenn alle tot oder fertig sind, und sendet `end`. Rangliste: Level absteigend, dann Punkte.
+- Verbindung verloren / Raum verlassen während der Runde = tot.

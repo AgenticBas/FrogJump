@@ -300,9 +300,33 @@ const levelFor = n => {
 const scoresKey = () => mode === "fixed" ? "scores.fixed" : "scores";
 const saveKey = () => mode === "fixed" ? "save.fixed" : "save";
 
+// Math.random helpers: only for purely visual or sound randomness.
 const rnd = n => Math.floor(Math.random() * n);
 const chance = p => rnd(100) < p;
 const $ = id => document.getElementById(id);
+
+/* --------------------------- seeded randomness --------------------------- */
+// xmur3 string hash: returns a generator of 32-bit seeds derived from the string.
+function hashSeeds(str) {
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+  return () => {
+    h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return (h ^= h >>> 16) >>> 0;
+  };
+}
+// mulberry32: small fast PRNG, returns floats in [0, 1)
+function mulberry32(a) {
+  return () => {
+    a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const randomSeed = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+// integer in [0, n) from a generator
+const ri = (r, n) => Math.floor(r() * n);
 
 /* ------------------------------ storage ------------------------------ */
 const store = {
@@ -356,12 +380,22 @@ const pond = {
   fx: 0, fy: 0, dir: "up", sx: 0, sy: 0, ex: 0, ey: 0, swapCnt: 0,
 
   fresh() { return this.L.startSize * DENS; },
-  delay() { return rnd(this.L.delayMax - this.L.delayMin) + this.L.delayMin; },
+  delay(r) { return ri(r, this.L.delayMax - this.L.delayMin) + this.L.delayMin; },
   dist(x, y) { return (this.fx - x) ** 2 + (this.fy - y) ** 2; },
   ok(x, y) { return x >= 0 && y >= 0 && x < this.cols && y < this.rows; },
+  // rngAnimals: bees, beetles, surprises (depend on the frog, may differ between players)
+  ar(n) { return ri(this.ra, n); },
+  ac(p) { return this.ar(100) < p; },
 
-  reset(level) {
+  // Two seeded streams per level: rngPond (this.rp) and rngAnimals (this.ra).
+  // rngPond hands every lily its own sub-generator at reset; afterwards each lily only
+  // draws from its own generator, and rngPond itself is only used for the star swap
+  // (always two draws per swap period). So a lily that diverges (frog/bee interaction)
+  // never shifts the random numbers of the other lilies.
+  reset(level, seed) {
     const L = this.L = levelFor(level);
+    const hs = hashSeeds(seed == null ? randomSeed() : String(seed));
+    this.rp = mulberry32(hs()); this.ra = mulberry32(hs());
     this.cols = L.cols; this.rows = L.rows;
     this.bees = []; this.bugs = []; this.adv = null; this.swapCnt = 0; this.ticks = 0;
     this.sx = 0; this.sy = L.rows - 1; this.fx = this.sx; this.fy = this.sy; this.dir = "up";
@@ -370,15 +404,16 @@ const pond = {
     for (let i = 0; i < L.cols; i++) {
       const col = [];
       for (let j = 0; j < L.rows; j++) {
-        const c = { s: MAXS, bonus: 0, decay: L.minDecay + rnd(L.decaySpread),
-                    wait: this.delay(), waited: 0, rot: Math.random() * Math.PI * 2 };
+        const r = mulberry32(ri(this.rp, 4294967296)), rc = p => ri(r, 100) < p;
+        const c = { s: MAXS, bonus: 0, decay: L.minDecay + ri(r, L.decaySpread),
+                    wait: this.delay(r), waited: 0, rot: Math.random() * Math.PI * 2, r };
         // about 40 % of the pond starts with lilies of mixed ages; the rest appear within the first seconds
-        if (chance(40)) c.s = this.fresh() + Math.floor(Math.random() * (SAFE - this.fresh()) * 0.6);
-        else c.waited = rnd(c.wait);
-        if (chance(L.pSmall)) c.bonus = BONUS.SMALL;
-        else if (chance(L.pNeg)) c.bonus = BONUS.NEG;
-        else if (!this.adv && chance(L.pAdv)) { c.bonus = BONUS.ADV; this.adv = [i, j]; }
-        else if (chance(L.pBig)) c.bonus = BONUS.BIG;
+        if (rc(40)) c.s = this.fresh() + Math.floor(r() * (SAFE - this.fresh()) * 0.6);
+        else c.waited = ri(r, c.wait);
+        if (rc(L.pSmall)) c.bonus = BONUS.SMALL;
+        else if (rc(L.pNeg)) c.bonus = BONUS.NEG;
+        else if (!this.adv && rc(L.pAdv)) { c.bonus = BONUS.ADV; this.adv = [i, j]; }
+        else if (rc(L.pBig)) c.bonus = BONUS.BIG;
         if (c.bonus === BONUS.ADV || c.bonus === BONUS.NEG) c.s = this.fresh();
         col.push(c);
       }
@@ -386,17 +421,17 @@ const pond = {
     }
     const st = this.f[this.sx][this.sy]; st.s = this.fresh(); st.bonus = 0; st.decay = L.startDecay;
     const en = this.f[this.ex][this.ey]; en.s = this.fresh(); en.bonus = 0;
-    for (let i = 0; i < L.maxBees; i++) if (chance(L.pBee)) this.addBee();
-    for (let i = 0; i < L.maxBugs; i++) if (chance(L.pBug)) this.addBug();
+    for (let i = 0; i < L.maxBees; i++) if (this.ac(L.pBee)) this.addBee();
+    for (let i = 0; i < L.maxBugs; i++) if (this.ac(L.pBug)) this.addBug();
     view.frog = { x: this.fx, y: this.fy, ox: this.fx, oy: this.fy, t: 1 };
   },
 
   addBee() {
     if (this.bees.length >= MAX_BEES) return;
     const L = this.L, lo = L.beeMin || ANIMAL_MIN, hi = L.beeMax || ANIMAL_MAX;
-    const b = { alive: true, speed: Math.round((rnd(hi - lo) + lo) * (L.beeSpeed || 1)), cnt: 0, last: "y", face: -1 };
-    b.x = chance(80) ? this.cols - 1 : 0;
-    if (b.x === this.cols - 1 && chance(50)) { b.y = this.rows - 1; b.last = "x"; } else b.y = 0;
+    const b = { alive: true, speed: Math.round((this.ar(hi - lo) + lo) * (L.beeSpeed || 1)), cnt: 0, last: "y", face: -1 };
+    b.x = this.ac(80) ? this.cols - 1 : 0;
+    if (b.x === this.cols - 1 && this.ac(50)) { b.y = this.rows - 1; b.last = "x"; } else b.y = 0;
     const c = this.f[b.x][b.y]; c.s = this.fresh(); c.decay = this.L.startDecay;
     b.vx = b.x; b.vy = b.y; b.ox = b.x; b.oy = b.y; b.t = 1; b.phase = Math.random() * 10;
     this.bees.push(b);
@@ -405,8 +440,8 @@ const pond = {
   addBug() {
     if (this.bugs.length >= MAX_BUGS) return;
     const minX = Math.min(4, this.cols - 1), minYspan = Math.max(1, this.rows - 4);
-    const b = { alive: true, speed: rnd(ANIMAL_MAX - ANIMAL_MIN) + ANIMAL_MIN, cnt: 0 };
-    b.x = rnd(this.cols - minX) + minX; b.y = rnd(minYspan);
+    const b = { alive: true, speed: this.ar(ANIMAL_MAX - ANIMAL_MIN) + ANIMAL_MIN, cnt: 0 };
+    b.x = this.ar(this.cols - minX) + minX; b.y = this.ar(minYspan);
     this.f[b.x][b.y].s = this.fresh();
     b.ox = b.x; b.oy = b.y; b.t = 1; b.phase = Math.random() * 10;
     this.bugs.push(b);
@@ -432,7 +467,7 @@ const pond = {
     if (nx !== x) { b.last = "x"; b.face = nx > x ? 1 : -1; } else if (ny !== y) b.last = "y";
     this.place(b, nx, ny);
     const c = f[nx][ny];
-    if (c.bonus === BONUS.SMALL && chance(15)) { c.bonus = BONUS.NEG; c.s = this.fresh(); }
+    if (c.bonus === BONUS.SMALL && this.ac(15)) { c.bonus = BONUS.NEG; c.s = this.fresh(); }
     if ((nx !== x || ny !== y) && chance(40)) Sound.buzz();
   },
 
@@ -484,10 +519,10 @@ const pond = {
       else {
         c.s = MAXS;
         if (c.waited++ >= c.wait) {
-          if (alive >= cap) { c.waited = 0; c.wait = 10 + rnd(40); continue; }   // pond is full enough: try again shortly
+          if (alive >= cap) { c.waited = 0; c.wait = 10 + ri(c.r, 40); continue; }   // pond is full enough: try again shortly
           alive++;
-          c.waited = 0; c.wait = this.delay(); c.s = this.fresh(); c.rot = Math.random() * Math.PI * 2;
-          if (i !== this.sx || j !== this.sy) c.decay = L.minDecay + rnd(L.decaySpread);
+          c.waited = 0; c.wait = this.delay(c.r); c.s = this.fresh(); c.rot = Math.random() * Math.PI * 2;
+          if (i !== this.sx || j !== this.sy) c.decay = L.minDecay + ri(c.r, L.decaySpread);
         }
       }
     }
@@ -511,10 +546,11 @@ const pond = {
     if (level >= END_SWAP_FROM && this.swapCnt++ === END_SWAP_PERIOD) {
       this.swapCnt = 0;
       const diag = this.cols ** 2 + this.rows ** 2;
+      const swapX = ri(this.rp, 100) < 20, swapY = ri(this.rp, 100) < 20;   // always drawn: keeps rngPond in step
       if (this.dist(this.ex, this.ey) < diag / 4) {
         const oldX = this.ex, oldY = this.ey;
-        if (chance(20)) this.ex = this.ex === 0 ? this.cols - 1 : 0;
-        if (chance(20)) this.ey = this.ey === 0 ? this.rows - 1 : 0;
+        if (swapX) this.ex = this.ex === 0 ? this.cols - 1 : 0;
+        if (swapY) this.ey = this.ey === 0 ? this.rows - 1 : 0;
         const c = this.f[this.ex][this.ey]; c.s = this.fresh(); c.bonus = 0;
         if (oldX !== this.ex || oldY !== this.ey) { view.text(this.ex, this.ey, "Stern weg!", "#ffcf3f"); Sound.neg(); }
       }
@@ -532,10 +568,17 @@ const pond = {
   killBee() { const b = this.bees.find(b => b.alive); if (b) { b.alive = false; view.puff(b.x, b.y, "#ffd54a"); } },
 };
 
+/* ------------------------- multiplayer state ------------------------- */
+// Set by FJ.startMultiplayer (see window.FJ near the end of the script).
+const mp = { active: false, seed: "", cb: {}, savedMode: "grow", finished: false, lastKey: "",
+             leader: false, ghosts: [] };
+const mpCall = (name, arg) => { const f = mp.cb && mp.cb[name]; if (typeof f === "function") { try { f(arg); } catch (e) { console.warn("FJ " + name, e); } } };
+const NON_TICKING = new Set(["paused", "menu", "over", "win", "ghost", "done"]);
+
 /* -------------------------------- game -------------------------------- */
 const game = {
   state: "menu", level: 0, score: 0, shown: 0, reserve: 2, earned: 0,
-  timer: 0, deathKind: "", queue: [], acc: 0, last: 0,
+  timer: 0, deathKind: "", queue: [], acc: 0, last: 0, buzzUntil: 0,
 
   newGame(fromSave) {
     Sound.init();
@@ -547,9 +590,10 @@ const game = {
   },
 
   startLevel() {
-    pond.reset(this.level);
+    // multiplayer: same pond for everyone in this level (also on a retry); single player: fresh random seed
+    pond.reset(this.level, mp.active ? mp.seed + ":" + (this.level + 1) : null);
     layout();
-    store.set(saveKey(), { level: this.level, score: this.score, reserve: this.reserve, earned: this.earned });
+    if (!mp.active) store.set(saveKey(), { level: this.level, score: this.score, reserve: this.reserve, earned: this.earned });
     this.queue = [];
     this.state = "banner"; this.timer = 100;
     showBanner(`Level ${this.level + 1}`, this.level === 0 ? "Hüpf zum Stern!" : (this.level === END_SWAP_FROM ? "Achtung: Der Stern kann jetzt wandern!" : ""));
@@ -569,7 +613,7 @@ const game = {
 
   surprise() {
     const x = pond.fx, y = pond.fy;
-    switch (rnd(7)) {
+    switch (pond.ar(7)) {
       case 0: this.addScore(B_ADV); Sound.big(); view.text(x, y, "+" + B_ADV, "#ffcf3f"); break;
       case 1: this.die("trap"); view.text(x, y, "Falle!", "#ff6b6b"); break;
       case 2: this.addScore(B_ADVNEG); Sound.neg(); view.text(x, y, "Pech! " + B_ADVNEG, "#ff6b6b"); break;
@@ -596,7 +640,7 @@ const game = {
     }
     if (this.state === "dying") {
       if (--this.timer <= 0) {
-        if (this.reserve === 0) this.gameOver(false);
+        if (this.reserve === 0) { if (mp.active) this.mpDead(); else this.gameOver(false); }
         else { this.reserve--; this.startLevel(); }
       }
       return;
@@ -604,13 +648,14 @@ const game = {
     if (this.state === "clear") {
       if (--this.timer <= 0) {
         this.addScore(B_LEVEL);
-        if (++this.level >= NUM_LEVELS) { this.level = NUM_LEVELS - 1; this.gameOver(true); }
+        if (++this.level >= NUM_LEVELS) { this.level = NUM_LEVELS - 1; if (mp.active) this.mpFinish(); else this.gameOver(true); }
         else this.startLevel();
       }
       return;
     }
     if (this.state !== "play") return;
 
+    if (this.buzzed()) this.queue = [];             // a ghost buzzed us: no hopping for a moment
     // player input (one hop per key press / swipe)
     while (this.queue.length && this.state === "play") {
       const d = this.queue.shift();
@@ -666,7 +711,22 @@ const game = {
     showOverlay("ovOver");
   },
 
+  buzzed() { return mp.active && Date.now() < this.buzzUntil; },
+
+  // multiplayer: last life lost -> become a ghost, the pond stays visible
+  mpDead() {
+    this.state = "ghost"; this.queue = []; this.buzzUntil = 0;
+    mpProgress(); mpCall("onDead");
+  },
+  // multiplayer: level 25 cleared
+  mpFinish() {
+    this.state = "done"; mp.finished = true; this.queue = [];
+    Sound.win(); view.burst(pond.ex, pond.ey); view.text(pond.ex, pond.ey, "Geschafft!", "#ffcf3f");
+    mpProgress(); mpCall("onFinished");
+  },
+
   pause() {
+    if (mp.active) return;                         // multiplayer never pauses
     if (["play", "banner", "dying", "clear"].includes(this.state)) {
       this.paused = this.state; this.state = "paused"; showOverlay("ovPause");
     }
@@ -698,7 +758,8 @@ const view = {
 function layout() {
   const st = $("stage"), r = st.getBoundingClientRect();
   const availW = Math.max(100, r.width - 12), availH = Math.max(100, r.height - 12);
-  const cols = pond.cols || 6, rows = pond.rows || 6;
+  const sp = spec.on && spec.snap;
+  const cols = sp ? spec.snap.cols : (pond.cols || 6), rows = sp ? spec.snap.rows : (pond.rows || 6);
   cell = Math.max(12, Math.floor(Math.min(availW / cols, availH / rows)));
   W = cell * cols; H = cell * rows;
   dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -961,6 +1022,7 @@ function drawFx() {
 function render() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawWater();
+  if (spec.on && spec.snap) { renderSpectator(); if (mp.ghosts.length) drawGhosts(); return; }
   if (!pond.L) return;
   for (let i = 0; i < pond.cols; i++) for (let j = 0; j < pond.rows; j++) drawLily(i, j, pond.f[i][j]);
   for (let i = 0; i < pond.cols; i++) for (let j = 0; j < pond.rows; j++) {
@@ -969,13 +1031,168 @@ function render() {
   }
   if (!(game.state === "clear")) drawStar(pond.ex, pond.ey);
   for (const b of pond.bugs) if (b.alive) drawBug(b);
-  if (game.state !== "dying") {
+  if (game.state !== "dying" && game.state !== "ghost") {
     const f = view.frog, t = ease(f.t);
     const [ax, ay] = center(f.ox, f.oy), [bx, by] = center(f.x, f.y);
-    drawFrog(lerp(ax, bx, t), lerp(ay, by, t), pond.dir, f.t < 1 ? f.t : 0);
+    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), pond.dir, f.t < 1 ? f.t : 0, game.buzzed() ? game.buzzUntil : 0, mp.active && mp.leader);
   }
   for (const b of pond.bees) if (b.alive) drawBee(b);
   drawFx();
+  if (mp.ghosts.length) drawGhosts();
+}
+
+/* ---------------------- multiplayer: drawing helpers ---------------------- */
+// Frog with optional buzz effect (shaking + "bzzz") and leader crown.
+function drawFrogMP(x, y, dir, hopT, buzzUntil, crown) {
+  const buzz = buzzUntil && Date.now() < buzzUntil;
+  if (buzz) x += Math.sin(view.time * 1.9) * cell * 0.06;
+  drawFrog(x, y, dir, hopT);
+  const lift = Math.sin(Math.PI * hopT) * cell * 0.18;
+  if (crown) drawCrown(x, y - cell * 0.36 - lift);
+  if (buzz) {
+    ctx.save();
+    ctx.globalAlpha = 0.65 + 0.35 * Math.sin(view.time * 0.5);
+    ctx.font = `800 ${Math.max(11, Math.round(cell * 0.26))}px "Trebuchet MS", sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(30,10,50,0.85)"; ctx.fillStyle = "#e2c9ff";
+    const tx = Math.min(Math.max(x + cell * 0.3, 24), W - 24), ty = Math.max(10, y - cell * (crown ? 0.78 : 0.55) - lift);
+    ctx.strokeText("bzzz", tx, ty + Math.sin(view.time * 0.8) * 2); ctx.fillText("bzzz", tx, ty + Math.sin(view.time * 0.8) * 2);
+    ctx.restore();
+  }
+}
+
+function drawCrown(x, y) {
+  const s = Math.max(5, cell * 0.17);
+  ctx.save(); ctx.translate(x, y + Math.sin(view.time * 0.08) * cell * 0.015);
+  ctx.beginPath();
+  ctx.moveTo(-s, s * 0.45); ctx.lineTo(-s, -s * 0.35); ctx.lineTo(-s * 0.5, s * 0.05); ctx.lineTo(0, -s * 0.6);
+  ctx.lineTo(s * 0.5, s * 0.05); ctx.lineTo(s, -s * 0.35); ctx.lineTo(s, s * 0.45); ctx.closePath();
+  ctx.fillStyle = "#ffcf3f"; ctx.fill();
+  ctx.strokeStyle = "#b8741a"; ctx.lineWidth = Math.max(1, s * 0.14); ctx.lineJoin = "round"; ctx.stroke();
+  ctx.fillStyle = "#e9533c"; ctx.beginPath(); ctx.arc(0, s * 0.12, s * 0.16, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// Ghosts: translucent grey/purple bees with a small name label; own ghost highlighted.
+const ghostPos = {};
+function drawGhosts() {
+  for (const g of mp.ghosts) {
+    if (!g || typeof g.x !== "number" || typeof g.y !== "number") continue;
+    const id = String(g.id);
+    let p = ghostPos[id];
+    if (!p) p = ghostPos[id] = { x: g.x, y: g.y, ph: Math.random() * 10 };
+    p.x = lerp(p.x, g.x, 0.25); p.y = lerp(p.y, g.y, 0.25);   // smooth the ~10 updates per second
+    drawGhost((p.x + 0.5) * cell, (p.y + 0.5) * cell, g, p.ph);
+  }
+}
+function drawGhost(x, y, g, ph) {
+  const s = cell * 0.27, me = !!g.me;
+  y += Math.sin(view.time * 0.1 + ph) * cell * 0.05 - cell * 0.12;
+  ctx.save(); ctx.translate(x, y);
+  ctx.globalAlpha = me ? 0.9 : 0.55;
+  if (me) {
+    const gl = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 1.7);
+    gl.addColorStop(0, "rgba(255,230,120,0.55)"); gl.addColorStop(1, "rgba(255,230,120,0)");
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, s * 1.7, 0, Math.PI * 2); ctx.fill();
+  }
+  const flap = Math.abs(Math.sin(view.time * 0.7 + ph));
+  ctx.fillStyle = "rgba(240,235,255,0.75)"; ctx.strokeStyle = "rgba(150,130,190,0.8)"; ctx.lineWidth = Math.max(0.8, s * 0.06);
+  for (const [wx, rot] of [[-0.15, -0.5], [0.25, -0.2]]) {
+    ctx.save(); ctx.translate(wx * s, -s * 0.55); ctx.rotate(rot); ctx.scale(1, 0.35 + flap * 0.65);
+    ctx.beginPath(); ctx.ellipse(0, -s * 0.35, s * 0.32, s * 0.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, s * 0.85, s * 0.6, 0, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = me ? "#c7a6ff" : "#a9a2bd"; ctx.fillRect(-s, -s, 2 * s, 2 * s);
+  ctx.fillStyle = me ? "#6a4aa8" : "#5e5672";
+  for (const sx of [-0.45, 0.02]) ctx.fillRect(sx * s, -s, s * 0.22, 2 * s);
+  ctx.restore();
+  ctx.strokeStyle = me ? "#ffcf3f" : "#4b4460"; ctx.lineWidth = Math.max(1, s * (me ? 0.14 : 0.07));
+  ctx.beginPath(); ctx.ellipse(0, 0, s * 0.85, s * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = me ? "#4a2f7a" : "#4b4460"; ctx.beginPath(); ctx.arc(s * 0.85, -s * 0.05, s * 0.36, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s * 0.98, -s * 0.14, s * 0.11, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  const name = String(g.name || "").slice(0, 14);
+  if (name) {
+    ctx.save();
+    ctx.globalAlpha = me ? 1 : 0.85;
+    ctx.font = `700 ${Math.max(10, Math.round(cell * 0.2))}px "Trebuchet MS", sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    const tw = ctx.measureText(name).width / 2 + 4;
+    const tx = Math.min(Math.max(x, tw), W - tw), ty = Math.max(Math.round(cell * 0.2) + 2, y - s * 1.05);
+    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(20,10,40,0.85)"; ctx.strokeText(name, tx, ty);
+    ctx.fillStyle = me ? "#ffe27a" : "#e6defa"; ctx.fillText(name, tx, ty);
+    ctx.restore();
+  }
+}
+
+/* ----------------------- multiplayer: spectator view ----------------------- */
+// Renders a snapshot of another player's pond instead of the own one.
+const SIZE_CHARS = "0123456789ABCDEFGHIJ";
+const spec = { on: false, snap: null, rot: [], rAt: [], frog: null, bees: [], bugs: [] };
+function specSet(snap) {
+  const old = spec.snap, n = snap.cols * snap.rows;
+  const resized = !old || old.cols !== snap.cols || old.rows !== snap.rows;
+  if (resized || old.level !== snap.level) {
+    spec.rot = Array.from({ length: n }, () => Math.random() * Math.PI * 2);
+    spec.rAt = new Array(n).fill(-1e9); spec.frog = null; spec.bees = []; spec.bugs = [];
+  }
+  const cells = String(snap.cells || "");
+  for (let k = 0; k < n; k++) {
+    const ch = cells[k];
+    if (ch === "r") { if (!old || resized || old.cells[k] !== "r") spec.rAt[k] = view.time; }
+    else if (ch !== "." && old && !resized && old.cells[k] === ".") spec.rot[k] = Math.random() * Math.PI * 2;
+  }
+  const fr = Array.isArray(snap.frog) ? snap.frog : [0, snap.rows - 1, "up"];
+  if (!spec.frog) spec.frog = { ox: fr[0], oy: fr[1], x: fr[0], y: fr[1], t: 1 };
+  else if (spec.frog.x !== fr[0] || spec.frog.y !== fr[1]) spec.frog = { ox: spec.frog.x, oy: spec.frog.y, x: fr[0], y: fr[1], t: 0 };
+  // match animals to the previous ones by nearest position so they glide instead of jumping
+  const match = (list, prev, extra) => {
+    const used = new Set();
+    return (Array.isArray(list) ? list : []).map(a => {
+      let best = -1, bd = 1.5;
+      prev.forEach((p, i) => { const d = Math.abs(p.x - a[0]) + Math.abs(p.y - a[1]); if (!used.has(i) && d < bd) { bd = d; best = i; } });
+      const p = best >= 0 ? prev[best] : null; if (p) used.add(best);
+      const o = { x: a[0], y: a[1], ox: p ? p.x : a[0], oy: p ? p.y : a[1], t: p && (p.x !== a[0] || p.y !== a[1]) ? 0 : (p ? p.t : 1),
+                  phase: p ? p.phase : Math.random() * 10 };
+      extra(o, a); return o;
+    });
+  };
+  spec.bees = match(snap.bees, spec.bees, (o, a) => { o.face = a[2] || -1; });
+  spec.bugs = match(snap.bugs, spec.bugs, () => {});
+  spec.snap = snap;
+  if (resized) layout();
+}
+function specUpdate() {
+  if (!spec.on) return;
+  if (spec.frog && spec.frog.t < 1) spec.frog.t = Math.min(1, spec.frog.t + 0.16);
+  for (const a of [...spec.bees, ...spec.bugs]) if (a.t < 1) a.t = Math.min(1, a.t + 0.07);
+}
+function renderSpectator() {
+  const sn = spec.snap, cells = String(sn.cells || ""), bon = String(sn.bonus || "");
+  const BON = { s: BONUS.SMALL, b: BONUS.BIG, n: BONUS.NEG, a: BONUS.ADV };
+  const tmp = { s: 0, bonus: 0, rot: 0 };
+  for (let j = 0; j < sn.rows; j++) for (let i = 0; i < sn.cols; i++) {
+    const k = j * sn.cols + i, ch = cells[k];
+    if (!ch || ch === ".") continue;
+    tmp.bonus = BON[bon[k]] || 0; tmp.rot = spec.rot[k] || 0;
+    if (ch === "r") tmp.s = DEAD + (MAXS - DEAD) * Math.min(0.95, (view.time - spec.rAt[k]) / 90);
+    else { const idx = SIZE_CHARS.indexOf(ch); tmp.s = Math.max(0, idx) * DENS + 1; }
+    drawLily(i, j, tmp);
+  }
+  for (let j = 0; j < sn.rows; j++) for (let i = 0; i < sn.cols; i++) {
+    const k = j * sn.cols + i, b = BON[bon[k]];
+    if (b && cells[k] && cells[k] !== "." && cells[k] !== "r") drawBonus(i, j, b);
+  }
+  if (Array.isArray(sn.star)) drawStar(sn.star[0], sn.star[1]);
+  for (const b of spec.bugs) drawBug(b);
+  if (spec.frog) {
+    const f = spec.frog, t = ease(f.t);
+    const [ax, ay] = center(f.ox, f.oy), [bx, by] = center(f.x, f.y);
+    const dir = Array.isArray(sn.frog) && ["up", "down", "left", "right"].includes(sn.frog[2]) ? sn.frog[2] : "up";
+    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), dir, f.t < 1 ? f.t : 0, sn.buzzUntil || 0, true);
+  }
+  for (const b of spec.bees) drawBee(b);
 }
 
 /* ------------------------------- HUD / UI ------------------------------ */
@@ -984,7 +1201,7 @@ let hudCache = "";
 function hud() {
   const diff = game.score - game.shown;
   if (diff) game.shown += Math.sign(diff) * Math.min(Math.abs(diff), Math.max(50, Math.ceil(Math.abs(diff) / 25)));
-  const lives = game.reserve + (game.state === "over" ? 0 : 1);
+  const lives = game.reserve + (game.state === "over" || game.state === "ghost" ? 0 : 1);
   const key = `${game.level}|${game.shown}|${lives}`;
   if (key === hudCache) return;
   hudCache = key;
@@ -1040,6 +1257,7 @@ function finishOver() {
 /* -------------------------------- input -------------------------------- */
 function press(dir) {
   Sound.init();
+  if (game.buzzed()) return;                      // buzzed by a ghost: input blocked
   if (game.state === "play" || game.state === "banner") {
     if (game.state === "banner") { game.state = "play"; hideBanner(); }
     if (game.queue.length < 3) game.queue.push(dir);
@@ -1110,20 +1328,30 @@ if (window.matchMedia && matchMedia("(pointer: coarse)").matches) document.body.
 window.addEventListener("touchstart", () => { if (!document.body.classList.contains("touch")) { document.body.classList.add("touch"); layout(); } }, { once: true, passive: true });
 
 /* ------------------------------ main loop ------------------------------ */
-function frame(now) {
+// Advance the simulation to `now`. Single player: at most 6 ticks per call (a long stall is
+// simply skipped, like a pause). Multiplayer: catch up on real time (the game never pauses).
+function step(now) {
   if (!game.last) game.last = now;
-  game.acc += Math.min(250, now - game.last); game.last = now;
+  const maxSteps = mp.active ? 1200 : 6;
+  game.acc += Math.min(mp.active ? 20000 : 250, now - game.last); game.last = now;
   let steps = 0;
-  while (game.acc >= TICK && steps < 6) {
-    if (game.state !== "paused" && game.state !== "menu" && game.state !== "over" && game.state !== "win") game.tick();
+  while (game.acc >= TICK && steps < maxSteps) {
+    if (!NON_TICKING.has(game.state)) game.tick();
     else view.time++;
+    specUpdate();
     game.acc -= TICK; steps++;
   }
-  if (steps >= 6) game.acc = 0;
+  if (steps >= maxSteps) game.acc = 0;
+  if (mp.active) mpProgress();
+}
+function frame(now) {
+  step(now);
   hud();
   render();
   requestAnimationFrame(frame);
 }
+// Hidden tabs get no animation frames; in multiplayer keep the simulation running anyway.
+setInterval(() => { if (mp.active && document.hidden) step(performance.now()); }, 250);
 
 // attract screen behind the menu: a small pond with a bee
 function setMode(m) {
@@ -1140,10 +1368,126 @@ layout();
 showOverlay("ovMenu");
 requestAnimationFrame(frame);
 
+/* ---------------------- multiplayer hooks: window.FJ ---------------------- */
+// Contract: docs/mp-contract.md, section 1. Network and UI live in mp/net.js and mp/ui.js.
+function mpProgressData() {
+  return { level: game.level + 1, score: game.score, lives: game.state === "ghost" ? 0 : game.reserve + 1,
+           alive: game.state !== "ghost", finished: mp.finished };
+}
+function mpProgress() {
+  if (!mp.active) return;
+  const p = mpProgressData(), key = `${p.level}|${p.score}|${p.lives}|${p.alive}|${p.finished}`;
+  if (key === mp.lastKey) return;
+  mp.lastKey = key; mpCall("onProgress", p);
+}
+const cleanGhosts = list => (Array.isArray(list) ? list : [])
+  .filter(g => g && isFinite(g.x) && isFinite(g.y))
+  .map(g => ({ id: g.id, name: g.name, x: +g.x, y: +g.y, me: !!g.me }));
+
+window.FJ = {
+  version: 1,
+
+  startMultiplayer(opts) {
+    const o = opts || {};
+    if (!mp.active) mp.savedMode = mode;          // menu selection, restored in stopMultiplayer
+    mp.active = true; mp.seed = String(o.seed == null ? randomSeed() : o.seed);
+    mp.cb = o; mp.finished = false; mp.lastKey = ""; mp.leader = false; mp.ghosts = [];
+    mode = o.mode === "fixed" ? "fixed" : "grow";   // only for this run, not stored
+    spec.on = false; spec.snap = null;
+    $("bPause").style.visibility = "hidden";
+    Sound.init();
+    game.level = 0; game.score = 0; game.shown = 0; game.earned = 0; game.buzzUntil = 0;
+    game.reserve = Math.max(0, Math.min(MAX_RESERVE, (Number(o.lives) || 3) - 1));
+    game.acc = 0; game.last = 0;
+    hideOverlays(); hideBanner();
+    game.startLevel();
+    mpProgress();
+  },
+
+  stopMultiplayer() {
+    if (!mp.active) return;
+    mp.active = false; mp.cb = {}; mp.leader = false; mp.ghosts = []; mp.finished = false;
+    spec.on = false; spec.snap = null;
+    mode = mp.savedMode;
+    game.state = "menu"; game.queue = []; game.buzzUntil = 0; game.acc = 0;
+    $("bPause").style.visibility = "";
+    hideBanner();
+    pond.reset(4); layout();
+    showOverlay("ovMenu");
+  },
+
+  isMultiplayer() { return mp.active; },
+
+  // Compact state of the own pond. cells/bonus are row-major (index = y * cols + x).
+  snapshot() {
+    if (!pond.L) return null;
+    let cells = "", bonus = "";
+    for (let j = 0; j < pond.rows; j++) for (let i = 0; i < pond.cols; i++) {
+      const c = pond.f[i][j];
+      cells += c.s >= MAXS - 20 ? "." : c.s >= DEAD ? "r" : SIZE_CHARS[Math.floor(c.s / DENS)];
+      bonus += c.bonus && c.s < DEAD ? "-sbna"[c.bonus] : "-";
+    }
+    return {
+      cols: pond.cols, rows: pond.rows, level: game.level + 1,
+      star: [pond.ex, pond.ey], frog: [pond.fx, pond.fy, pond.dir],
+      hop: view.frog.t < 1 ? Math.round(view.frog.t * 100) / 100 : 0,
+      cells, bonus,
+      bees: pond.bees.filter(b => b.alive).map(b => [b.x, b.y, b.face || -1]),
+      bugs: pond.bugs.filter(b => b.alive).map(b => [b.x, b.y]),
+      buzzUntil: game.buzzed() ? game.buzzUntil : 0,
+    };
+  },
+
+  showSpectator(snapshot, ghosts) {
+    if (!snapshot || !(snapshot.cols > 0) || !(snapshot.rows > 0)) return;
+    if (ghosts !== undefined) mp.ghosts = cleanGhosts(ghosts);
+    const was = spec.on;
+    spec.on = true; hideBanner();
+    specSet(snapshot);
+    if (!was) layout();
+  },
+
+  hideSpectator() {
+    if (!spec.on) return;
+    spec.on = false; spec.snap = null; layout();
+  },
+
+  setGhosts(ghosts) { mp.ghosts = cleanGhosts(ghosts); },
+
+  applyGhostAction(a) {
+    if (!mp.active || !a || !pond.L) return false;
+    const live = game.state === "play" || game.state === "banner";
+    if (a.type === "eat") {
+      const x = Math.round(Number(a.x)), y = Math.round(Number(a.y));
+      if (!pond.ok(x, y)) return false;
+      const c = pond.f[x][y];
+      if (c.bonus !== BONUS.SMALL || c.s >= DEAD) return false;
+      c.bonus = 0;
+      view.puff(x, y, "#b58cff"); view.text(x, y, "Happs!", "#d7b8ff");
+      Sound.tone(330, 0.12, "triangle", 0.08, -120);
+      return true;
+    }
+    if (a.type === "buzz") {
+      if (!live) return false;
+      const ms = Math.max(100, Math.min(5000, Number(a.ms) || 800));
+      game.buzzUntil = Date.now() + ms; game.queue = [];
+      Sound.tone(150, Math.min(0.6, ms / 1000), "sawtooth", 0.05, 40); Sound.buzz();
+      return true;
+    }
+    return false;
+  },
+
+  setLeader(isLeader) { mp.leader = !!isLeader; },
+};
+
 // offline support when installed as a web app (only over http/https)
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 </script>
+<!-- multiplayer (optional; the game works without these files) -->
+<script src="mp/config.js"></script>
+<script src="mp/net.js"></script>
+<script src="mp/ui.js"></script>
 </body>
 </html>

@@ -58,7 +58,7 @@ und ärgert den Führenden; die Runde endet, wenn alle tot sind.
 - Neu: Spitzname, Raumname/-code, Spielstände der Runde und Verbindungsdaten (IP) bei Supabase, nur für die Dauer
   der Runde, nichts dauerhaft gespeichert.
 - `datenschutz.html` ergänzen (Daten, Zweck, Rechtsgrundlage, Empfänger Supabase EU, keine Speicherung über die Runde hinaus).
-- Sebastian schließt bei Supabase den Auftragsverarbeitungsvertrag (AVV) ab.
+- Den AVV (Data Processing Addendum) akzeptiert Sebastian mit den Supabase-Nutzungsbedingungen; Projekt-Region EU (Frankfurt) wählen.
 
 ## Etappen
 1. Raumliste, Warteraum, Host-Einstellungen, gemeinsamer Start, Mini-Rangliste, Rundenende mit Rangliste.

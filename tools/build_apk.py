@@ -7,6 +7,7 @@ launcher icon (resources.arsc + PNGs), zips everything, and leaves signing
 to jarsigner (APK signature scheme v1; fine for targetSdk < 30).
 """
 import hashlib
+import os
 import struct
 import sys
 import zipfile
@@ -264,9 +265,11 @@ def build_manifest(icon_res_id=None):
     if icon_res_id:
         app_attrs.append((True, "icon", T_REF, icon_res_id))
     tree = ("manifest", [(False, "package", T_STRING, PKG),
-                         (True, "versionCode", T_INT_DEC, 5),
-                         (True, "versionName", T_STRING, "1.4")], [
+                         (True, "versionCode", T_INT_DEC, 6),
+                         (True, "versionName", T_STRING, "1.5")], [
         ("uses-sdk", [(True, "minSdkVersion", T_INT_DEC, 24), (True, "targetSdkVersion", T_INT_DEC, 28)], []),
+        # needed for online multiplayer (Supabase Realtime over WebSocket)
+        ("uses-permission", [(True, "name", T_STRING, "android.permission.INTERNET")], []),
         ("application", app_attrs, [
             ("activity", [(True, "name", T_STRING, ACTIVITY), (True, "exported", T_BOOL, True),
                           (True, "configChanges", T_INT_HEX, 0x04A0)], [
@@ -432,6 +435,12 @@ def main(index_html, icon_dir, out_unsigned):
         "resources.arsc": arsc,
         "assets/index.html": open(index_html, "rb").read(),
     }
+    # extra game files next to index.html (multiplayer scripts) go to assets/mp/
+    mp_dir = os.path.join(os.path.dirname(os.path.abspath(index_html)), "mp")
+    if os.path.isdir(mp_dir):
+        for fn in sorted(os.listdir(mp_dir)):
+            if fn.endswith(".js"):
+                files["assets/mp/" + fn] = open(os.path.join(mp_dir, fn), "rb").read()
     for (dname, _, px), path in zip(DENSITIES, icon_paths):
         files[path] = open(f"{icon_dir}/icon_{px}.png", "rb").read()
     with zipfile.ZipFile(out_unsigned, "w") as z:

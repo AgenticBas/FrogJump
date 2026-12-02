@@ -1,0 +1,28 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>net test</title></head><body>
+<script src="/mp/net.js"></script>
+<script>
+window.log = [];
+window.state = { lobby: null, players: null, msgs: [], hostEvents: 0, room: null };
+window.mk = function (name, timing) {
+  window.net = FJNet.create({ transport: "local", timing: timing });
+  net.setName(name);
+  return net.id;
+};
+window.watch = function () {
+  window.unwatch = net.watchLobby(function (rooms) { state.lobby = rooms; });
+};
+function wire(room) {
+  state.room = room;
+  room.on("players", function (p) { state.players = p; });
+  room.on("host", function () { state.hostEvents++; });
+  room.on("msg", function (p, from) { state.msgs.push({ p: p, from: from }); });
+  room.on("burst", function (p, from) { state.msgs.push({ e: "burst", p: p, from: from }); });
+  room.on("snap", function (p, from) { state.msgs.push({ e: "snap", p: p, from: from }); });
+  state.players = room.players();
+  return { code: room.code, name: room.name, host: room.isHost() };
+}
+window.create = function (name, pub) { return net.createRoom({ name: name, public: pub }).then(wire); };
+window.join = function (code) {
+  return net.joinRoom(code).then(wire, function (e) { return { error: e.code, msg: e.message }; });
+};
+</script></body></html>

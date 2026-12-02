@@ -1,0 +1,57 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>supa test</title></head><body>
+<script src="/mp/net.js"></script>
+<script>
+// Minimal fake Supabase Realtime server (Phoenix vsn 1.0.0 JSON) shared by all fake sockets in this page.
+const server = {
+  sockets: [], frames: [], topics: {}, refN: 0, refuse: {}, silentHb: false, joinOk: true,
+  log(sock, m) { this.frames.push({ sock: sock.n, m }); },
+  deliver(sock, m) { setTimeout(() => sock.readyState === 1 && sock.onmessage && sock.onmessage({ data: JSON.stringify(m) }), 1); },
+  members(topic) { return this.topics[topic] || (this.topics[topic] = new Map()); },  // sock -> {key, metas, cfg}
+  handle(sock, raw) {
+    const m = JSON.parse(raw); this.log(sock, m);
+    const reply = (status, response) => this.deliver(sock, { topic: m.topic, event: "phx_reply", ref: m.ref, join_ref: m.join_ref, payload: { status, response: response || {} } });
+    if (m.topic === "phoenix" && m.event === "heartbeat") { if (!this.silentHb) reply("ok"); return; }
+    const mem = this.members(m.topic);
+    if (m.event === "phx_join") {
+      if (this.refuse[m.topic]) return reply("error", { reason: "Unauthorized" });
+      const key = m.payload.config.presence.key;
+      mem.set(sock, { key, metas: [], cfg: m.payload.config, joinRef: m.join_ref });
+      reply("ok", { postgres_changes: [] });
+      const state = {};
+      for (const [s, v] of mem) if (v.metas.length) state[v.key] = { metas: v.metas };
+      this.deliver(sock, { topic: m.topic, event: "presence_state", payload: state, ref: null });
+      return;
+    }
+    const me = mem.get(sock); if (!me) return;
+    if (m.event === "presence") {
+      const leaves = me.metas.length ? { [me.key]: { metas: me.metas } } : {};
+      if (m.payload.event === "track") {
+        me.metas = [Object.assign({}, m.payload.payload, { phx_ref: "r" + (++this.refN) })];
+        this.diff(m.topic, { [me.key]: { metas: me.metas } }, leaves);
+      } else if (m.payload.event === "untrack") { me.metas = []; this.diff(m.topic, {}, leaves); }
+      reply("ok");
+    } else if (m.event === "broadcast") {
+      for (const [s, v] of mem) if (s !== sock || v.cfg.broadcast.self) this.deliver(s, { topic: m.topic, event: "broadcast", payload: m.payload, ref: null });
+    } else if (m.event === "phx_leave") { this.drop(sock, m.topic); reply("ok"); }
+  },
+  diff(topic, joins, leaves) { for (const [s] of this.members(topic)) this.deliver(s, { topic, event: "presence_diff", payload: { joins, leaves }, ref: null }); },
+  drop(sock, topic) {
+    const mem = this.members(topic), v = mem.get(sock); if (!v) return; mem.delete(sock);
+    if (v.metas.length) this.diff(topic, {}, { [v.key]: { metas: v.metas } });
+  },
+  closed(sock) { for (const t in this.topics) this.drop(sock, t); },
+  kill(n) { const s = this.sockets.find(x => x.n === n && x.readyState === 1); if (s) s._serverClose(); },
+};
+let sockN = 0;
+class FakeWS {
+  constructor(url) { this.url = url; this.n = ++sockN; this.readyState = 0; server.sockets.push(this);
+    setTimeout(() => { this.readyState = 1; this.onopen && this.onopen({}); }, 5); }
+  send(d) { if (this.readyState !== 1) throw new Error("not open"); server.handle(this, d); }
+  close() { if (this.readyState > 1) return; this.readyState = 3; server.closed(this); setTimeout(() => this.onclose && this.onclose({ code: 1000 }), 1); }
+  _serverClose() { this.readyState = 3; server.closed(this); this.onclose && this.onclose({ code: 1006 }); }
+}
+const T = { heartbeat: 200, backoff: [50], syncFallback: 300, joinTimeout: 600, settle: 100, probe: 100, rejoinDelay: 100 };
+window.mkSupa = (name) => { const n = FJNet.create({ transport: "supabase", supabaseUrl: "https://abc.supabase.co/", supabaseAnonKey: "ANON", WebSocketImpl: FakeWS, timing: T }); n.setName(name); return n; };
+window.server = server;
+window.sleep = ms => new Promise(r => setTimeout(r, ms));
+</script></body></html>

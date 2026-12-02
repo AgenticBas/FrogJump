@@ -1,0 +1,961 @@
+/* Frog Jump – multiplayer user interface and round flow.
+   Uses only window.FJ (game core hooks, index.html) and window.FJNet (mp/net.js).
+   See docs/mp-contract.md, section 3, for the game messages defined here. */
+(function () {
+  "use strict";
+  const FJ = window.FJ, FJNet = window.FJNet;
+  if (!FJ || typeof FJ.startMultiplayer !== "function" || !FJNet || typeof FJNet.create !== "function") return;
+  const stage = document.getElementById("stage");
+  const mainEl = document.getElementById("main");
+  const menuCard = document.querySelector("#ovMenu .card");
+  if (!stage || !mainEl || !menuCard) return;
+
+  /* ------------------------------ constants ------------------------------ */
+  const MAX_PLAYERS = 10;
+  const NAME_KEY = "frogjump.mpname";
+  const BUZZ = { off: null, soft: { ms: 600, cd: 8000 }, normal: { ms: 1000, cd: 5000 } };
+  const PROGRESS_GAP = 500;      // progress at most 2x per second
+  const TICK_MS = 125;           // snapshots ~8x per second, ghost position at most 8x per second
+  const GHOST_SPEED = 7;         // cells per second for keys / d-pad
+  const MSG_EVENTS = ["settings", "start", "progress", "snap", "ghost", "act", "buzzed", "end", "lobby"];
+
+  /* ------------------------------- helpers ------------------------------- */
+  const now = () => performance.now();
+  const fmt = n => Number(n || 0).toLocaleString("de-DE");
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const num = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
+  function el(tag, props, kids) {
+    const e = document.createElement(tag);
+    if (props) for (const k in props) {
+      if (k === "class") e.className = props[k];
+      else if (k === "text") e.textContent = props[k];
+      else if (k === "style") e.style.cssText = props[k];
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), props[k]);
+      else e.setAttribute(k, props[k]);
+    }
+    (kids || []).forEach(c => { if (c != null) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function lsGet(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function show(id) {
+    if (typeof window.showOverlay === "function") window.showOverlay(id);
+    else document.querySelectorAll(".overlay").forEach(o => o.classList.toggle("show", o.id === id));
+    // the d-pad is useless on the lobby screens: hide it there to give the cards room
+    const lobby = /^ovMp/.test(id) && id !== "ovMpLeave";
+    if (document.body.classList.contains("mp-lobby") !== lobby) { document.body.classList.toggle("mp-lobby", lobby); relayout(); }
+  }
+  function hideAll() {
+    document.body.classList.remove("mp-lobby");
+    if (typeof window.hideOverlays === "function") window.hideOverlays();
+    else document.querySelectorAll(".overlay").forEach(o => o.classList.remove("show"));
+  }
+  const relayout = () => { try { window.dispatchEvent(new Event("resize")); } catch (e) {} };
+  const safe = fn => function () { try { return fn.apply(this, arguments); } catch (e) { console.error("[mp]", e); } };
+  // keep the game's global key handler (WASD/arrows) away from our text fields
+  function textInput(props) {
+    const i = el("input", Object.assign({ class: "mp-in", autocomplete: "off", spellcheck: "false" }, props));
+    i.addEventListener("keydown", e => e.stopPropagation());
+    i.addEventListener("keyup", e => e.stopPropagation());
+    return i;
+  }
+
+  /* --------------------------------- CSS --------------------------------- */
+  const css = `
+  .mp-in { width:100%; padding:12px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.2);
+    background:rgba(255,255,255,.08); color:var(--ink); font:inherit; font-size:18px; text-align:center;
+    user-select:text; -webkit-user-select:text; touch-action:auto; }
+  .mp-in:focus { outline:none; border-color:var(--green); }
+  .card .mp-hint { font-size:13px; margin:8px 0 4px; line-height:1.4; }
+  .card .mp-hint a { color:var(--muted); }
+  .mp-err { color:#ffb4a6; font-size:14px; min-height:0; margin:6px 0 0; }
+  .mp-err:empty { display:none; }
+  .mp-label { text-align:left; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em;
+    font-weight:700; margin:10px 2px 4px; }
+  body.mp-lobby #pad { display:none !important; }
+  table.hs td.mp-n { text-align:left; overflow-wrap:anywhere; }
+  .mp-seg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:6px; padding:5px;
+    background:rgba(255,255,255,.07); border-radius:16px; }
+  .mp-seg button { border:0; border-radius:12px; padding:8px 4px; font:inherit; font-weight:700; font-size:15px;
+    color:var(--muted); background:transparent; cursor:pointer; line-height:1.2; }
+  .mp-seg button small { display:block; font-weight:600; font-size:11.5px; opacity:.85; }
+  .mp-seg button.on { background:rgba(108,194,74,.25); color:var(--ink); box-shadow:inset 0 0 0 2px var(--green); }
+  .mp-seg.ro button { pointer-events:none; cursor:default; }
+  .mp-seg.ro button.on { background:rgba(255,255,255,.12); box-shadow:inset 0 0 0 2px rgba(255,255,255,.35); }
+  .mp-rooms { margin:4px 0 2px; text-align:left; max-height:42vh; overflow:auto; }
+  .mp-room { display:flex; align-items:center; gap:10px; padding:9px 10px; margin:6px 0; border-radius:14px;
+    background:rgba(255,255,255,.07); }
+  .mp-room .mp-ri { flex:1; min-width:0; }
+  .mp-room b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:16px; }
+  .mp-room small { color:var(--muted); font-size:13px; }
+  .mp-room small .run { color:var(--gold); }
+  .mp-small { border:0; border-radius:12px; padding:9px 12px; font:inherit; font-weight:700; font-size:15px;
+    color:#10240a; background:var(--green); box-shadow:inset 0 -3px 0 var(--green-d); cursor:pointer; }
+  .mp-small:disabled { background:rgba(255,255,255,.1); color:var(--muted); box-shadow:none; cursor:default; }
+  .mp-empty { color:var(--muted); text-align:center; padding:16px 6px; font-size:15px; line-height:1.4; }
+  .mp-coderow { display:flex; gap:8px; margin-top:9px; }
+  .mp-coderow .mp-in { flex:1; min-width:0; text-transform:uppercase; letter-spacing:.25em; font-weight:800; padding:10px; }
+  .mp-coderow .mp-small { flex:0 0 auto; }
+  .mp-codebox { margin:2px 0 6px; }
+  .mp-codebox small { display:block; color:var(--muted); font-size:12px; letter-spacing:.08em; text-transform:uppercase; font-weight:700; }
+  .mp-code { font-size:40px; font-weight:800; letter-spacing:.2em; color:var(--gold); line-height:1.1;
+    padding-left:.2em; user-select:text; -webkit-user-select:text; }
+  .mp-players { list-style:none; padding:0; margin:2px 0; text-align:left; display:grid;
+    grid-template-columns:1fr 1fr; gap:5px; }
+  .mp-players li { padding:7px 10px; border-radius:12px; background:rgba(255,255,255,.07); font-size:15px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mp-players li.me { box-shadow:inset 0 0 0 2px rgba(255,207,63,.6); }
+  .card .mp-wait { font-size:14px; margin:10px 0 0; }
+  .card h2.mp-title { margin-bottom:4px; overflow-wrap:anywhere; }
+  table.hs tr.mp-top td:first-child { font-size:20px; }
+  /* in-game bar: top strip in portrait, side column in landscape */
+  #mpBar { display:none; flex:0 0 auto; min-width:0; min-height:0; gap:5px; }
+  body.mp-game #mpBar { display:flex; }
+  #mpBar .mp-top { display:flex; gap:5px; align-items:stretch; min-width:0; }
+  #mpBar .mp-rank { display:flex; flex-wrap:wrap; gap:4px; overflow:auto; min-width:0; flex:1; max-height:80px; scrollbar-width:none; }
+  #mpBar .mp-rank::-webkit-scrollbar { display:none; }
+  #mpBar .chip { flex:0 0 auto; display:flex; align-items:center; gap:4px; padding:4px 8px; border-radius:10px;
+    background:rgba(255,255,255,.08); font-size:12.5px; line-height:1.15; white-space:nowrap; }
+  #mpBar .chip .n { font-weight:700; max-width:7.5em; overflow:hidden; text-overflow:ellipsis; }
+  #mpBar .chip .v { color:var(--muted); font-variant-numeric:tabular-nums; }
+  #mpBar .chip.me { box-shadow:inset 0 0 0 1.5px var(--gold); }
+  #mpBar .chip.lead { background:rgba(255,207,63,.18); }
+  #mpBar .chip.out { opacity:.6; }
+  #mpBar .mp-exit { flex:0 0 auto; width:34px; border:0; border-radius:10px; background:rgba(255,255,255,.1);
+    color:var(--ink); font-size:15px; cursor:pointer; }
+  #mpBar .mp-ghost { display:none; gap:6px; align-items:center; min-width:0; }
+  body.mp-ghost #mpBar .mp-ghost { display:flex; }
+  #mpBar .mp-gl { flex:1; min-width:0; font-size:12.5px; color:var(--muted); line-height:1.25; }
+  #mpBar .mp-gl b { color:var(--ink); }
+  #mpBar .mp-gb { display:flex; gap:6px; flex:0 0 auto; }
+  #mpBar .mp-gb button { border:0; border-radius:12px; padding:8px 10px; font:inherit; font-weight:700; font-size:14px;
+    color:var(--ink); background:rgba(127,140,255,.3); box-shadow:inset 0 -3px 0 rgba(0,0,0,.25); cursor:pointer;
+    white-space:nowrap; touch-action:manipulation; }
+  #mpBar .mp-gb button:active { transform:translateY(2px); box-shadow:none; }
+  #mpBar .mp-gb button:disabled { opacity:.5; cursor:default; transform:none; }
+  #mpBar .mp-gb button.flash { background:rgba(108,194,74,.55); }
+  body.mp-game #bPause { visibility:hidden; }
+  .mp-offline-note { position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:6; pointer-events:none;
+    padding:6px 12px; border-radius:12px; background:rgba(233,83,60,.9); color:#fff; font-size:13px; font-weight:700;
+    white-space:nowrap; }
+  @media (orientation: portrait) {
+    #mpBar { flex-direction:column; padding:5px 8px 0; }
+  }
+  @media (orientation: landscape) {
+    #mpBar { flex-direction:column; width:156px; padding:6px 0 6px 8px; }
+    #mpBar .mp-top { flex-direction:column-reverse; flex:1 1 auto; min-height:0; }
+    #mpBar .mp-rank { flex-direction:column; flex-wrap:nowrap; flex:1 1 auto; max-height:none; }
+    #mpBar .chip { flex-wrap:wrap; }
+    #mpBar .chip .n { max-width:none; flex:1; }
+    #mpBar .mp-exit { width:auto; height:30px; align-self:flex-start; padding:0 10px; }
+    #mpBar .mp-ghost { flex-direction:column; align-items:stretch; }
+    #mpBar .mp-gb { flex-direction:column; }
+  }`;
+  document.head.appendChild(el("style", { id: "mpStyle" }, [css]));
+
+  /* ---------------------------------- DOM -------------------------------- */
+  function overlay(id, kids) {
+    const o = el("div", { class: "overlay", id }, [el("div", { class: "card" }, kids)]);
+    stage.appendChild(o);
+    return o;
+  }
+  function seg(options, onPick) {
+    const s = el("div", { class: "mp-seg", role: "radiogroup" });
+    options.forEach(([v, label, sub]) => {
+      const b = el("button", { type: "button", role: "radio", "data-v": v }, [label, sub ? el("small", { text: sub }) : null]);
+      b.addEventListener("click", () => { if (!s.classList.contains("ro")) onPick(v); });
+      s.appendChild(b);
+    });
+    s.set = (v, ro) => {
+      s.classList.toggle("ro", !!ro);
+      s.querySelectorAll("button").forEach(b => {
+        const on = b.dataset.v === String(v); b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
+      });
+    };
+    return s;
+  }
+
+  // menu entry
+  const bMp = el("button", { class: "btn alt", id: "bMp", type: "button", text: "👥 Mehrspieler" });
+  const bPlay = document.getElementById("bPlay");
+  if (bPlay && bPlay.parentNode === menuCard) bPlay.insertAdjacentElement("afterend", bMp);
+  else menuCard.appendChild(bMp);
+
+  // not configured
+  overlay("ovMpNA", [
+    el("h2", { text: "Mehrspieler" }),
+    el("p", { text: "Mehrspieler ist noch nicht eingerichtet." }),
+    el("p", { class: "mp-hint", text: "Dafür fehlt noch die Verbindung zum Server. Bis dahin: einfach allein weiterhüpfen!" }),
+    el("button", { class: "btn alt", type: "button", text: "Zurück", onclick: () => show("ovMenu") }),
+  ]);
+
+  // 1. name
+  const inName = textInput({ id: "mpName", maxlength: "12", placeholder: "Spitzname", enterkeyhint: "go" });
+  const bNameOk = el("button", { class: "btn", type: "button", text: "Weiter" });
+  overlay("ovMpName", [
+    el("h2", { text: "Mehrspieler" }),
+    el("p", { style: "margin-bottom:8px", text: "Wie sollen dich die anderen sehen?" }),
+    inName,
+    el("p", { class: "mp-hint", text: "Bitte einen Spitznamen, keinen vollen echten Namen verwenden." }),
+    bNameOk,
+    el("button", { class: "btn alt", type: "button", text: "Zurück", onclick: () => show("ovMenu") }),
+    el("p", { class: "mp-hint", style: "margin-top:12px" }, [
+      "Für Mehrspieler werden Spitzname und Spielstände über Supabase (EU) übertragen. ",
+      el("a", { href: "datenschutz.html", target: "_blank", rel: "noopener", text: "Datenschutz" }),
+    ]),
+  ]);
+
+  // 2. room list
+  const roomsBox = el("div", { class: "mp-rooms" });
+  const listErr = el("p", { class: "mp-err" });
+  const inCode = textInput({ maxlength: "4", placeholder: "CODE", autocapitalize: "characters", enterkeyhint: "go" });
+  const bCode = el("button", { class: "mp-small", type: "button", text: "Mit Code beitreten", disabled: "" });
+  const listHello = el("p", { class: "sub", style: "margin:-6px 0 6px" });
+  overlay("ovMpList", [
+    el("h2", { text: "Räume" }),
+    listHello,
+    roomsBox,
+    el("button", { class: "btn", type: "button", text: "Raum erstellen", onclick: () => openCreate() }),
+    el("div", { class: "mp-coderow" }, [inCode, bCode]),
+    listErr,
+    el("button", { class: "btn alt", type: "button", text: "Zurück", onclick: () => { stopWatch(); show("ovMenu"); } }),
+  ]);
+
+  // 3. create room
+  const inRoom = textInput({ maxlength: "24", placeholder: "Raumname", enterkeyhint: "go" });
+  let createPublic = true;
+  const segVis = seg([["1", "Öffentlich", "in der Liste"], ["0", "Privat", "nur mit Code"]], v => {
+    createPublic = v === "1"; segVis.set(v);
+  });
+  const createErr = el("p", { class: "mp-err" });
+  const bCreate = el("button", { class: "btn", type: "button", text: "Erstellen" });
+  overlay("ovMpCreate", [
+    el("h2", { text: "Raum erstellen" }),
+    el("div", { class: "mp-label", text: "Name des Raums" }),
+    inRoom,
+    el("div", { class: "mp-label", text: "Sichtbarkeit" }),
+    segVis,
+    createErr,
+    bCreate,
+    el("button", { class: "btn alt", type: "button", text: "Zurück", onclick: () => openList() }),
+  ]);
+
+  // 4. waiting room
+  const roomTitle = el("h2", { class: "mp-title" });
+  const roomCode = el("div", { class: "mp-code" });
+  const playersUl = el("ul", { class: "mp-players" });
+  const playersLbl = el("div", { class: "mp-label" });
+  const segLives = seg([["1", "1 Leben"], ["3", "3 Leben"]], v => hostSet("lives", +v));
+  const segMode = seg([["grow", "Wachsend"], ["fixed", "Klassisch"]], v => hostSet("mode", v));
+  const segBuzz = seg([["off", "Aus"], ["soft", "Sanft"], ["normal", "Normal"]], v => hostSet("buzz", v));
+  const roomWait = el("p", { class: "mp-wait" });
+  const bStart = el("button", { class: "btn", type: "button", text: "Start" });
+  overlay("ovMpRoom", [
+    roomTitle,
+    el("div", { class: "mp-codebox" }, [el("small", { text: "Code zum Beitreten" }), roomCode]),
+    playersLbl,
+    playersUl,
+    el("div", { class: "mp-label", text: "Leben" }), segLives,
+    el("div", { class: "mp-label", text: "Modus" }), segMode,
+    el("div", { class: "mp-label", text: "Summen der Geister" }), segBuzz,
+    roomWait,
+    bStart,
+    el("button", { class: "btn alt", type: "button", text: "Verlassen", onclick: () => leaveRoom() }),
+  ]);
+
+  // 8. end of round
+  const endTable = el("table", { class: "hs" });
+  const endWait = el("p", { class: "mp-wait" });
+  const bAgain = el("button", { class: "btn", type: "button", text: "Neue Runde" });
+  overlay("ovMpEnd", [
+    el("h2", { text: "Rangliste" }),
+    endTable,
+    endWait,
+    bAgain,
+    el("button", { class: "btn alt", type: "button", text: "Verlassen", onclick: () => leaveRoom() }),
+  ]);
+
+  // leave during a round
+  overlay("ovMpLeave", [
+    el("h2", { text: "Runde verlassen?" }),
+    el("p", { text: "Du verlässt den Raum und kannst in dieser Runde nicht mehr mitspielen." }),
+    el("button", { class: "btn", type: "button", text: "Weiterspielen", onclick: () => hideAll() }),
+    el("button", { class: "btn alt", type: "button", text: "Verlassen", onclick: () => leaveRoom() }),
+  ]);
+
+  // in-game bar (first child of #main: above the pond in portrait, left of it in landscape)
+  const rankBox = el("div", { class: "mp-rank" });
+  const ghostLbl = el("div", { class: "mp-gl" });
+  const bEat = el("button", { type: "button", text: "🔵 Fressen" });
+  const bBuzz = el("button", { type: "button", text: "🐝 Summen" });
+  const bar = el("div", { id: "mpBar" }, [
+    el("div", { class: "mp-top" }, [
+      el("button", { class: "mp-exit", type: "button", "aria-label": "Runde verlassen", text: "🚪", onclick: () => show("ovMpLeave") }),
+      rankBox,
+    ]),
+    el("div", { class: "mp-ghost" }, [ghostLbl, el("div", { class: "mp-gb" }, [bEat, bBuzz])]),
+  ]);
+  mainEl.insertBefore(bar, mainEl.firstChild);
+  const offlineNote = el("div", { class: "mp-offline-note", style: "display:none", text: "⚠️ Verbindung unterbrochen – verbinde neu …" });
+  stage.appendChild(offlineNote);
+
+  /* -------------------------------- state -------------------------------- */
+  let net = null, room = null, unwatch = null, myName = "";
+  let settings = { lives: 3, mode: "grow", buzz: "soft" };
+  let roundNo = 0;
+  let G = null;            // state of the current round (null when no round is running)
+  let lastRanking = null;
+  let settingsTimer = 0, settingsBeat = 0;
+
+  function sanitizeSettings(s) {
+    s = s || {};
+    return {
+      lives: s.lives === 1 ? 1 : 3,
+      mode: s.mode === "fixed" ? "fixed" : "grow",
+      buzz: BUZZ.hasOwnProperty(s.buzz) ? s.buzz : "soft",
+    };
+  }
+  function sanitizeProg(p) {
+    p = p || {};
+    return {
+      level: clamp(Math.floor(num(p.level, 1)), 1, 99), score: Math.floor(num(p.score, 0)),
+      lives: Math.floor(num(p.lives, 0)), alive: p.alive !== false, finished: !!p.finished,
+    };
+  }
+  const players = () => (room ? room.players() : []);
+  const hostId = () => { const h = players().find(p => p.isHost); return h ? h.id : null; };
+  const isHost = () => !!room && room.isHost();
+  const fromHost = from => { const h = hostId(); return !h || h === from; };
+  const genitive = n => (/[sßxz]$/i.test(n) ? n + "’" : n + "s");
+
+  /* ------------------------------ transport ------------------------------ */
+  function wantLocal() {
+    return /[?&]mp=local\b/.test(location.search) || /mp-local/.test(location.hash);
+  }
+  function ensureNet() {
+    if (net) return net;
+    const cfg = window.FJ_CONFIG || {};
+    let n = null;
+    try { n = FJNet.create({ transport: "auto", supabaseUrl: cfg.supabaseUrl, supabaseAnonKey: cfg.supabaseAnonKey }); }
+    catch (e) { console.warn("[mp] net", e); n = null; }
+    if (!n && wantLocal() && location.protocol !== "file:") {
+      try { n = FJNet.create({ transport: "local" }); } catch (e) { console.warn("[mp] local net", e); n = null; }
+    }
+    net = n || null;
+    return net;
+  }
+
+  /* ------------------------------- screens ------------------------------- */
+  bMp.addEventListener("click", safe(() => {
+    if (!ensureNet()) { show("ovMpNA"); return; }
+    inName.value = (lsGet(NAME_KEY) || "").slice(0, 12);
+    syncNameBtn();
+    show("ovMpName");
+  }));
+  const syncNameBtn = () => { bNameOk.disabled = !inName.value.trim(); bNameOk.style.opacity = bNameOk.disabled ? ".5" : ""; };
+  inName.addEventListener("input", syncNameBtn);
+  inName.addEventListener("keydown", e => { if (e.key === "Enter") bNameOk.click(); });
+  bNameOk.addEventListener("click", safe(() => {
+    const n = inName.value.trim().replace(/\s+/g, " ").slice(0, 12);
+    if (!n) return;
+    myName = n; lsSet(NAME_KEY, n);
+    try { net.setName(n); } catch (e) {}
+    inName.blur();
+    openList();
+  }));
+
+  function stopWatch() { if (unwatch) { try { unwatch(); } catch (e) {} unwatch = null; } }
+  function openList() {
+    listErr.textContent = ""; inCode.value = ""; syncCode();
+    listHello.textContent = "Hallo " + myName + "!";
+    renderRooms(null);
+    show("ovMpList");
+    stopWatch();
+    try { unwatch = net.watchLobby(safe(rooms => renderRooms(rooms))); } catch (e) { console.warn("[mp] lobby", e); }
+  }
+  function renderRooms(rooms) {
+    roomsBox.textContent = "";
+    if (!rooms) { roomsBox.appendChild(el("div", { class: "mp-empty", text: "Suche Räume …" })); return; }
+    const list = rooms.filter(r => r && r.public !== false).slice()
+      .sort((a, b) => (a.status === "running") - (b.status === "running") || String(a.name).localeCompare(String(b.name)));
+    if (!list.length) {
+      roomsBox.appendChild(el("div", { class: "mp-empty" },
+        ["Gerade ist kein offener Raum da.", el("br"), "Erstell einen und schick den Code an deine Freunde!"]));
+      return;
+    }
+    list.forEach(r => {
+      const running = r.status === "running", full = (r.count || 0) >= (r.max || MAX_PLAYERS);
+      const b = el("button", { class: "mp-small", type: "button", text: "Beitreten" });
+      if (running || full) b.disabled = true;
+      b.addEventListener("click", () => join(r.code));
+      roomsBox.appendChild(el("div", { class: "mp-room" }, [
+        el("div", { class: "mp-ri" }, [
+          el("b", { text: r.name || "Teich" }),
+          el("small", null, [
+            (r.hostName || "?") + " · " + (r.count || 0) + "/" + (r.max || MAX_PLAYERS) + " · ",
+            el("span", { class: running ? "run" : "", text: running ? "läuft" : (full ? "voll" : "wartet") }),
+          ]),
+        ]),
+        b,
+      ]));
+    });
+  }
+  const syncCode = () => {
+    const v = inCode.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+    if (v !== inCode.value) inCode.value = v;
+    bCode.disabled = v.length !== 4;
+  };
+  inCode.addEventListener("input", syncCode);
+  inCode.addEventListener("keydown", e => { if (e.key === "Enter" && !bCode.disabled) bCode.click(); });
+  bCode.addEventListener("click", () => join(inCode.value));
+
+  let busy = false;
+  async function join(code) {
+    if (busy || !code) return;
+    busy = true; listErr.textContent = "";
+    try {
+      const r = await net.joinRoom(String(code).toUpperCase());
+      stopWatch();
+      enterRoom(r);
+    } catch (e) {
+      const c = e && e.code;
+      listErr.textContent = c === "full" ? "Der Raum ist schon voll (10 Spieler)."
+        : c === "running" ? "Dort läuft gerade eine Runde. Versuch es gleich nochmal."
+        : c === "notfound" ? "Kein Raum mit diesem Code gefunden."
+        : c === "network" ? "Keine Verbindung zum Server. Bitte nochmal versuchen."
+        : "Beitreten hat nicht geklappt. Bitte nochmal versuchen.";
+    } finally { busy = false; }
+  }
+
+  function openCreate() {
+    stopWatch();
+    createErr.textContent = "";
+    inRoom.value = (genitive(myName) + " Teich").slice(0, 24);
+    segVis.set(createPublic ? "1" : "0");
+    show("ovMpCreate");
+  }
+  inRoom.addEventListener("keydown", e => { if (e.key === "Enter") bCreate.click(); });
+  bCreate.addEventListener("click", async () => {
+    if (busy) return;
+    busy = true; createErr.textContent = "";
+    try {
+      const name = inRoom.value.trim().slice(0, 24) || genitive(myName) + " Teich";
+      const r = await net.createRoom({ name, public: createPublic });
+      enterRoom(r);
+    } catch (e) {
+      console.warn("[mp] create", e);
+      createErr.textContent = "Raum konnte nicht erstellt werden. Bitte nochmal versuchen.";
+    } finally { busy = false; }
+  });
+
+  /* -------------------------------- room --------------------------------- */
+  let offs = [];
+  function unsubscribeAll() { offs.forEach(f => { try { if (typeof f === "function") f(); } catch (e) {} }); offs = []; }
+  function enterRoom(r) {
+    unsubscribeAll();
+    room = r; G = null; lastRanking = null; roundNo = 0;
+    setOffline(false);
+    offs.push(r.on("players", safe(() => { if (r === room) onPlayers(); })));
+    offs.push(r.on("host", safe(() => { if (r === room) onBecameHost(); })));
+    // Supabase only: {connected}. While offline the others count us as a ghost; on reconnect our
+    // presence and the progress heartbeat come back by themselves.
+    offs.push(r.on("connection", safe(p => { if (r === room) setOffline(!(p && p.connected)); })));
+    MSG_EVENTS.forEach(ev => offs.push(r.on(ev, safe((p, from) => {
+      if (r !== room || !from || (net && from === net.id)) return;
+      handlers[ev](p && typeof p === "object" ? p : {}, from);
+    }))));
+    clearInterval(settingsBeat);
+    // repeat the settings now and then, so newcomers that subscribed late still get them
+    settingsBeat = setInterval(safe(() => { if (room && isHost() && !G) send("settings", settings); }), 3000);
+    openRoom();
+    if (isHost()) send("settings", settings);
+  }
+  function send(ev, payload) { if (room) { try { room.send(ev, payload); } catch (e) { console.warn("[mp] send", ev, e); } } }
+  function openRoom() { renderRoom(); show("ovMpRoom"); }
+  function renderRoom() {
+    if (!room) return;
+    const host = isHost();
+    roomTitle.textContent = room.name || "Teich";
+    roomCode.textContent = room.code || "";
+    const ps = players().slice().sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+    playersLbl.textContent = "Spieler " + ps.length + "/" + MAX_PLAYERS;
+    playersUl.textContent = "";
+    ps.forEach(p => playersUl.appendChild(el("li", { class: net && p.id === net.id ? "me" : "" },
+      [(p.isHost ? "👑 " : "🐸 ") + (p.name || "?") + (net && p.id === net.id ? " (du)" : "")])));
+    segLives.set(settings.lives, !host);
+    segMode.set(settings.mode, !host);
+    segBuzz.set(settings.buzz, !host);
+    bStart.style.display = host ? "" : "none";
+    bStart.disabled = ps.length < 1;
+    const hn = (ps.find(p => p.isHost) || {}).name;
+    roomWait.textContent = host
+      ? (ps.length < 2 ? "Schick den Code an deine Freunde. Du kannst auch allein starten." : "Alle da? Dann los!")
+      : "Warte, bis " + (hn || "der Host") + " startet …";
+  }
+  function hostSet(key, v) {
+    if (!isHost()) return;
+    settings = sanitizeSettings(Object.assign({}, settings, { [key]: v }));
+    renderRoom();
+    send("settings", settings);
+  }
+  function onPlayers() {
+    if (G) {
+      const ids = new Set(players().map(p => p.id));
+      G.roster.forEach((info, id) => { info.gone = !ids.has(id); });
+      update();
+    } else if (document.getElementById("ovMpRoom").classList.contains("show")) {
+      renderRoom();
+    } else if (document.getElementById("ovMpEnd").classList.contains("show")) {
+      renderEnd();     // the host may have changed (no "host lost" event: re-check isHost())
+    }
+    if (isHost() && !G) {
+      clearTimeout(settingsTimer);
+      settingsTimer = setTimeout(() => { if (room && isHost()) send("settings", settings); }, 150);
+    }
+  }
+  function onBecameHost() {
+    if (G) { if (!G.ended) checkEnd(); else renderEnd(); }
+    else if (document.getElementById("ovMpEnd").classList.contains("show")) renderEnd();
+    else { renderRoom(); send("settings", settings); }
+  }
+
+  bStart.addEventListener("click", safe(() => {
+    if (!isHost() || G) return;
+    roundNo++;
+    const seed = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    try { room.setStatus("running"); } catch (e) {}
+    const msg = { seed, settings, round: roundNo };
+    send("start", msg);
+    beginRound(seed, roundNo);
+    // once more for anyone whose subscription came late (duplicates of the same round are ignored)
+    const g = G;
+    setTimeout(() => { if (G === g && !g.ended) send("start", msg); }, 1500);
+  }));
+  bAgain.addEventListener("click", safe(() => {
+    if (!isHost()) return;
+    backToRoom();
+    try { room.setStatus("waiting"); } catch (e) {}
+    send("lobby", { round: roundNo });
+    send("settings", settings);
+  }));
+
+  function leaveRoom() {
+    endRound();
+    stopFJ();
+    clearInterval(settingsBeat); clearTimeout(settingsTimer);
+    const r = room; room = null;
+    unsubscribeAll(); setOffline(false);
+    if (r) { try { r.leave(); } catch (e) {} }
+    stopWatch();
+    show("ovMenu");
+  }
+  function backToRoom() {
+    endRound();
+    stopFJ();
+    openRoom();
+  }
+  function stopFJ() {
+    try { if (FJ.hideSpectator) FJ.hideSpectator(); } catch (e) {}
+    try { if (!FJ.isMultiplayer || FJ.isMultiplayer()) FJ.stopMultiplayer(); } catch (e) { console.warn("[mp] stop", e); }
+  }
+
+  function setOffline(off) {
+    document.body.classList.toggle("mp-offline", !!off);
+    offlineNote.style.display = off ? "" : "none";
+  }
+
+  /* ---------------------------- game messages ---------------------------- */
+  const handlers = {
+    settings(p, from) {
+      if (!fromHost(from) || isHost()) return;
+      settings = sanitizeSettings(p);
+      if (!G) renderRoom();
+    },
+    start(p, from) {
+      if (!fromHost(from) || typeof p.seed !== "string" || !p.seed) return;
+      const r = Math.floor(num(p.round, 0));
+      if (G && G.round === r && !G.ended) return;
+      settings = sanitizeSettings(p.settings);
+      roundNo = r;
+      beginRound(p.seed, r);
+    },
+    progress(p, from) {
+      if (!G || !G.roster.has(from)) return;
+      G.prog[from] = sanitizeProg(p);
+      update();
+    },
+    snap(p, from) {
+      if (!G || !G.ghost || from !== G.leaderId) return;
+      if (!(p.cols > 0 && p.rows > 0 && p.cols <= 64 && p.rows <= 64) || typeof p.cells !== "string") return;
+      G.snap = p;
+    },
+    ghost(p, from) {
+      if (!G || !G.roster.has(from)) return;
+      const x = num(p.x, NaN), y = num(p.y, NaN);
+      if (!isFinite(x) || !isFinite(y)) return;
+      const g = G.ghosts.get(from), t = now();
+      if (g) { const k = Math.min(1, (t - g.t) / 130); g.px = g.px + (g.x - g.px) * k; g.py = g.py + (g.y - g.py) * k; g.x = x; g.y = y; g.t = t; }
+      else G.ghosts.set(from, { x, y, px: x, py: y, t });
+    },
+    act(p, from) {
+      if (!G || G.ended || !amLeader() || !G.roster.has(from)) return;
+      const pr = G.prog[from];
+      if (!pr || active(pr)) return;              // only ghosts may act
+      if (p.type === "eat") {
+        const x = Math.round(num(p.x, -1)), y = Math.round(num(p.y, -1));
+        if (x < 0 || y < 0 || x > 63 || y > 63) return;
+        try { FJ.applyGhostAction({ type: "eat", x, y }); } catch (e) {}
+      } else if (p.type === "buzz") {
+        const b = BUZZ[G.settings.buzz];
+        if (!b || now() < G.buzzEnd) return;
+        let done = false;
+        try { done = FJ.applyGhostAction({ type: "buzz", ms: b.ms }) !== false; } catch (e) {}
+        if (!done) return;
+        G.buzzEnd = now() + b.cd;
+        send("buzzed", { until: Date.now() + b.cd, left: b.cd });
+        renderGhostButtons();
+      }
+    },
+    buzzed(p, from) {
+      if (!G || !G.roster.has(from)) return;
+      // device clocks differ: prefer the relative "left", fall back to the absolute time
+      const left = clamp(num(p.left, num(p.until, 0) - Date.now()), 0, 15000);
+      G.buzzEnd = Math.max(G.buzzEnd, now() + left);
+      renderGhostButtons();
+    },
+    end(p, from) {
+      if (!fromHost(from) || !G || !Array.isArray(p.ranking)) return;
+      showEnd(p.ranking.slice(0, MAX_PLAYERS).map(e => ({
+        id: String(e.id || ""), name: String(e.name || "?").slice(0, 12),
+        level: Math.floor(num(e.level, 1)), score: Math.floor(num(e.score, 0)),
+      })));
+    },
+    lobby(p, from) {
+      if (!fromHost(from) || isHost()) return;
+      backToRoom();
+    },
+  };
+
+  /* -------------------------------- round -------------------------------- */
+  const active = pr => pr.alive && !pr.finished;
+  const amLeader = () => !!G && !!net && G.leaderId === net.id && !G.ghost;
+
+  function beginRound(seed, round) {
+    endRound();
+    try { if (FJ.isMultiplayer && FJ.isMultiplayer()) FJ.stopMultiplayer(); } catch (e) {}
+    const me = net.id;
+    const roster = new Map();
+    players().forEach(p => roster.set(p.id, { name: String(p.name || "?").slice(0, 12), gone: false }));
+    if (!roster.has(me)) roster.set(me, { name: myName, gone: false });
+    const prog = {};
+    roster.forEach((_, id) => { prog[id] = { level: 1, score: 0, lives: settings.lives, alive: true, finished: false }; });
+    const g = G = {
+      round, seed, settings: Object.assign({}, settings), roster, prog,
+      leaderId: null, wasLeader: false, ghost: false, ended: false,
+      snap: null, ghosts: new Map(), my: { x: -1, y: -1, sentX: NaN, sentY: NaN, sentAt: 0 },
+      buzzEnd: 0, lastProg: 0, progTimer: 0, tick: 0, raf: 0, endTimer: 0, rankKey: "", lastFrame: now(),
+    };
+    hideAll();
+    document.body.classList.add("mp-game");
+    document.body.classList.remove("mp-ghost");
+    bBuzz.style.display = BUZZ[g.settings.buzz] ? "" : "none";
+    renderBar();
+    relayout();
+    FJ.startMultiplayer({
+      seed, mode: g.settings.mode, lives: g.settings.lives,
+      onProgress: safe(p => { if (G === g) onMyProgress(p); }),
+      onDead: safe(() => { if (G === g) onMyOut("dead"); }),
+      onFinished: safe(() => { if (G === g) onMyOut("finished"); }),
+    });
+    relayout();
+    g.tick = setInterval(safe(() => { if (G === g) tick(); }), TICK_MS);
+    const loop = t => { if (G !== g || g.ended) return; safe(frame)(t); g.raf = requestAnimationFrame(loop); };
+    g.raf = requestAnimationFrame(loop);
+    update();
+    sendProgress(true);
+  }
+
+  // stop the round's timers and visuals; the round's result stays in lastRanking
+  function endRound() {
+    const g = G;
+    if (!g) return;
+    g.ended = true;
+    clearInterval(g.tick); clearTimeout(g.progTimer); clearTimeout(g.endTimer); cancelAnimationFrame(g.raf);
+    try { FJ.setLeader(false); } catch (e) {}
+    try { FJ.setGhosts([]); } catch (e) {}
+    G = null;
+    held.clear(); drag = null;
+    document.body.classList.remove("mp-game", "mp-ghost");
+    relayout();
+  }
+
+  function onMyProgress(p) {
+    const me = net.id, prev = G.prog[me], cur = sanitizeProg(p);
+    if (G.ghost) { cur.alive = prev.alive; cur.finished = prev.finished; }   // stays a ghost
+    G.prog[me] = cur;
+    const important = !prev || prev.alive !== cur.alive || prev.finished !== cur.finished || prev.level !== cur.level || prev.lives !== cur.lives;
+    sendProgress(important);
+    update();
+  }
+  function onMyOut(kind) {
+    const pr = G.prog[net.id];
+    if (kind === "dead") pr.alive = false; else pr.finished = true;
+    if (kind === "dead") pr.lives = 0;
+    becomeGhost();
+    sendProgress(true);
+    update();
+  }
+  function sendProgress(force) {
+    const g = G; if (!g) return;
+    const t = now(), wait = g.lastProg + PROGRESS_GAP - t;
+    const doSend = () => { if (G !== g) return; g.progTimer = 0; g.lastProg = now(); send("progress", g.prog[net.id]); };
+    if (force || wait <= 0) { clearTimeout(g.progTimer); doSend(); }
+    else if (!g.progTimer) g.progTimer = setTimeout(doSend, wait);
+  }
+
+  function computeLeader() {
+    let best = null, bp = null;
+    G.roster.forEach((info, id) => {
+      const p = G.prog[id];
+      if (info.gone || !p || !active(p)) return;
+      if (!bp || p.level > bp.level || (p.level === bp.level && (p.score > bp.score || (p.score === bp.score && id < best)))) { best = id; bp = p; }
+    });
+    return best;
+  }
+  function ghostIds() {
+    const out = [];
+    G.roster.forEach((info, id) => { const p = G.prog[id]; if (!info.gone && p && !active(p) && id !== G.leaderId) out.push(id); });
+    return out;
+  }
+
+  function update() {
+    if (!G) return;
+    const lead = computeLeader();
+    if (lead !== G.leaderId) {
+      G.leaderId = lead;
+      G.snap = null;              // wait for the new leader's pond
+    }
+    const leaderNow = amLeader();
+    if (leaderNow !== G.wasLeader) {
+      G.wasLeader = leaderNow;
+      try { FJ.setLeader(leaderNow); } catch (e) {}
+      if (!leaderNow) { try { FJ.setGhosts([]); } catch (e) {} }
+    }
+    renderBar();
+    if (isHost()) checkEnd();
+  }
+
+  function checkEnd() {
+    const g = G;
+    if (!g || g.ended || g.endTimer) return;
+    let done = true;
+    g.roster.forEach((info, id) => { const p = g.prog[id]; if (!info.gone && p && active(p)) done = false; });
+    if (!done) return;
+    // short pause, so the last fall can be seen; then re-check
+    g.endTimer = setTimeout(safe(() => {
+      g.endTimer = 0;
+      if (G !== g || g.ended || !isHost()) return;
+      let still = true;
+      g.roster.forEach((info, id) => { const p = g.prog[id]; if (!info.gone && p && active(p)) still = false; });
+      if (!still) return;
+      const ranking = rankingOf(g);
+      send("end", { ranking });
+      showEnd(ranking);
+    }), 900);
+  }
+  function rankingOf(g) {
+    const list = [];
+    g.roster.forEach((info, id) => { const p = g.prog[id] || {}; list.push({ id, name: info.name, level: p.level || 1, score: p.score || 0 }); });
+    return list.sort((a, b) => b.level - a.level || b.score - a.score || (a.id < b.id ? -1 : 1));
+  }
+
+  function showEnd(ranking) {
+    lastRanking = ranking;
+    endRound();
+    renderEnd();
+    show("ovMpEnd");
+  }
+  function renderEnd() {
+    const ranking = lastRanking || [];
+    endTable.textContent = "";
+    const medals = ["🥇", "🥈", "🥉"];
+    ranking.forEach((e, i) => {
+      const tr = el("tr", { class: (net && e.id === net.id ? "me " : "") + (i < 3 ? "mp-top" : "") });
+      [medals[i] || (i + 1) + ".", e.name + (net && e.id === net.id ? " (du)" : ""), "Lv " + e.level, fmt(e.score)].forEach((v, k) => {
+        tr.appendChild(el("td", { class: k === 3 ? "s" : k === 1 ? "mp-n" : "", text: v }));
+      });
+      endTable.appendChild(tr);
+    });
+    const host = isHost();
+    bAgain.style.display = host ? "" : "none";
+    endWait.textContent = host ? "" : "Warte auf den Host für die nächste Runde …";
+    endWait.style.display = host ? "none" : "";
+  }
+
+  /* ------------------------------ in-game bar ---------------------------- */
+  function renderBar() {
+    if (!G) return;
+    const me = net.id;
+    const rows = [];
+    G.roster.forEach((info, id) => rows.push({ id, info, p: G.prog[id] || { level: 1, score: 0, alive: true } }));
+    rows.sort((a, b) => b.p.level - a.p.level || b.p.score - a.p.score || (a.id < b.id ? -1 : 1));
+    const key = rows.map(r => [r.id, r.info.gone, r.p.level, r.p.score, r.p.alive, r.p.finished].join(",")).join("|") + "#" + G.leaderId + G.ghost;
+    if (key !== G.rankKey) {
+      G.rankKey = key;
+      rankBox.textContent = "";
+      rows.forEach(r => {
+        const lead = r.id === G.leaderId;
+        const icon = lead ? "👑" : r.info.gone ? "📴" : r.p.finished ? "🏁" : !r.p.alive ? "👻" : "🐸";
+        rankBox.appendChild(el("div", { class: "chip" + (r.id === me ? " me" : "") + (lead ? " lead" : "") + (active(r.p) ? "" : " out") }, [
+          el("span", { text: icon }), el("span", { class: "n", text: r.info.name }),
+          el("span", { class: "v", text: "L" + r.p.level + " · " + fmt(r.p.score) }),
+        ]));
+      });
+    }
+    if (G.ghost) {
+      const lead = G.leaderId ? G.roster.get(G.leaderId) : null;
+      ghostLbl.textContent = "";
+      if (lead) ghostLbl.append("👻 Du bist ein Geist. Ärgere ", el("b", { text: lead.name }), "!");
+      else ghostLbl.append("👻 Alle sind raus – gleich gibt es die Rangliste.");
+      renderGhostButtons();
+    }
+  }
+  function renderGhostButtons() {
+    if (!G || !G.ghost) return;
+    const noLeader = !G.leaderId;
+    bEat.disabled = noLeader;
+    if (!BUZZ[G.settings.buzz]) { bBuzz.style.display = "none"; return; }
+    const left = G.buzzEnd - now();
+    const txt = left > 0 ? "🐝 " + Math.ceil(left / 1000) + " s" : "🐝 Summen";
+    if (bBuzz.textContent !== txt) bBuzz.textContent = txt;
+    bBuzz.disabled = noLeader || left > 0;
+  }
+  function flash(b) { b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 180); }
+  bEat.addEventListener("click", safe(() => {
+    if (!G || !G.ghost || !G.leaderId || G.my.x < 0) return;
+    send("act", { type: "eat", x: Math.round(G.my.x), y: Math.round(G.my.y) });
+    flash(bEat);
+  }));
+  bBuzz.addEventListener("click", safe(() => {
+    if (!G || !G.ghost || !G.leaderId || !BUZZ[G.settings.buzz] || now() < G.buzzEnd) return;
+    send("act", { type: "buzz" });
+    flash(bBuzz);
+  }));
+
+  /* ------------------------------ ghost mode ----------------------------- */
+  function becomeGhost() {
+    if (G.ghost) return;
+    G.ghost = true; G.wasLeader = false;
+    try { FJ.setLeader(false); } catch (e) {}
+    try { FJ.setGhosts([]); } catch (e) {}
+    document.body.classList.add("mp-ghost");
+    G.rankKey = "";
+    renderBar();
+    relayout();
+  }
+
+  // held directions from keys and d-pad (the game itself ignores input while spectating)
+  const held = new Map();   // source -> dir
+  const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
+  const ghostInput = () => !!G && G.ghost && !G.ended && !document.querySelector(".overlay.show");
+  window.addEventListener("keydown", e => {
+    if (!ghostInput()) return;
+    const d = KEYS[e.key] || KEYS[String(e.key).toLowerCase()];
+    if (d) held.set("k:" + e.key.toLowerCase(), d);
+    else if (e.key === "e" || e.key === "E" || e.key === "Enter") bEat.click();
+    else if (e.key === "b" || e.key === "B" || e.key === " ") { e.preventDefault(); bBuzz.click(); }
+  });
+  window.addEventListener("keyup", e => { held.delete("k:" + String(e.key).toLowerCase()); });
+  window.addEventListener("blur", () => held.clear());
+  document.querySelectorAll(".dpad button[data-dir]").forEach(b => {
+    const id = "p:" + b.dataset.dir;
+    b.addEventListener("pointerdown", () => { if (ghostInput()) held.set(id, b.dataset.dir); });
+    const up = () => held.delete(id);
+    b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("pointerleave", up);
+  });
+  // drag on the pond moves the ghost relative to the finger
+  let drag = null;
+  stage.addEventListener("pointerdown", e => {
+    if (!ghostInput() || e.target.closest(".card")) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
+  stage.addEventListener("pointermove", e => {
+    if (!drag || drag.id !== e.pointerId || !G || !G.ghost || !G.snap) return;
+    const cv = document.getElementById("cv");
+    const r = cv ? cv.getBoundingClientRect() : null;
+    if (!r || !r.width) return;
+    const cell = r.width / G.snap.cols;
+    G.my.x += (e.clientX - drag.x) / cell; G.my.y += (e.clientY - drag.y) / cell;
+    drag.x = e.clientX; drag.y = e.clientY;
+    clampGhost();
+  });
+  const endDrag = e => { if (drag && drag.id === e.pointerId) drag = null; };
+  stage.addEventListener("pointerup", endDrag);
+  stage.addEventListener("pointercancel", endDrag);
+
+  function clampGhost() {
+    const s = G.snap; if (!s) return;
+    if (G.my.x < 0 || G.my.y < 0 || !isFinite(G.my.x) || !isFinite(G.my.y)) { G.my.x = (s.cols - 1) / 2; G.my.y = (s.rows - 1) / 2; }
+    G.my.x = clamp(G.my.x, 0, s.cols - 1); G.my.y = clamp(G.my.y, 0, s.rows - 1);
+  }
+  function ghostList(includeMe) {
+    const out = [], t = now();
+    G.ghosts.forEach((g, id) => {
+      const info = G.roster.get(id), p = G.prog[id];
+      if (!info || info.gone || !p || active(p) || id === net.id) return;
+      const k = Math.min(1, (t - g.t) / 130);
+      out.push({ id, name: info.name, x: g.px + (g.x - g.px) * k, y: g.py + (g.y - g.py) * k, me: false });
+    });
+    if (includeMe && G.my.x >= 0) out.push({ id: net.id, name: myName, x: G.my.x, y: G.my.y, me: true });
+    return out;
+  }
+
+  function frame() {
+    const t = now(), dt = Math.min(0.1, (t - G.lastFrame) / 1000);
+    G.lastFrame = t;
+    if (G.ghost) {
+      if (G.snap) {
+        clampGhost();
+        let vx = 0, vy = 0;
+        held.forEach(d => { vx += DIRV[d][0]; vy += DIRV[d][1]; });
+        if (vx || vy) {
+          const l = Math.hypot(vx, vy);
+          G.my.x += vx / l * GHOST_SPEED * dt; G.my.y += vy / l * GHOST_SPEED * dt;
+          clampGhost();
+        }
+        try { FJ.showSpectator(G.snap, ghostList(true)); } catch (e) {}
+      }
+    } else if (amLeader()) {
+      try { FJ.setGhosts(ghostList(false)); } catch (e) {}
+    }
+  }
+
+  function tick() {
+    const t = now();
+    if (amLeader() && ghostIds().length) {
+      let s = null;
+      try { s = FJ.snapshot(); } catch (e) { s = null; }
+      if (s) send("snap", s);
+    }
+    if (G.ghost && G.my.x >= 0 && G.leaderId) {
+      const m = G.my;
+      const moved = Math.abs(m.x - m.sentX) > 0.01 || Math.abs(m.y - m.sentY) > 0.01;
+      if (moved || t - m.sentAt > 1000) {
+        m.sentX = m.x; m.sentY = m.y; m.sentAt = t;
+        send("ghost", { x: Math.round(m.x * 100) / 100, y: Math.round(m.y * 100) / 100 });
+      }
+    }
+    if (t - G.lastProg > 3000) sendProgress(true);    // heartbeat
+    if (G.ghost) renderGhostButtons();
+  }
+
+  // small handle for debugging and tests
+  window.FJMP = {
+    state: () => ({
+      inRoom: !!room, host: isHost(), code: room && room.code, settings: Object.assign({}, settings),
+      round: G ? { round: G.round, leader: G.leaderId, ghost: G.ghost, hasSnap: !!G.snap, prog: JSON.parse(JSON.stringify(G.prog)), my: Object.assign({}, G.my), buzzLeft: Math.max(0, G.buzzEnd - now()) } : null,
+      ranking: lastRanking,
+    }),
+  };
+})();
