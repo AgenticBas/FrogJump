@@ -90,6 +90,12 @@
   .card h2 { margin: 2px 0 12px; font-size: 26px; }
   .card p { color: var(--muted); margin: 6px 0 14px; line-height: 1.45; font-size: 15px; }
   .legal { display: none; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .ver { margin-top: 6px; font-size: 12px; color: var(--muted); opacity: .7; }
+  #updateNote { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    z-index: 20; display: none; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 16px;
+    background: #123a5c; border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 10px 30px rgba(0,0,0,.45); font-size: 15px; white-space: nowrap; }
+  #updateNote.show { display: flex; }
+  #updateNote button { border: 0; border-radius: 12px; padding: 8px 12px; font: inherit; font-weight: 700; background: var(--green); color: #10240a; }
   .legal a { color: var(--muted); }
   .card .sub { margin-top: -2px; }
   .btn {
@@ -128,6 +134,7 @@
 </style>
 </head>
 <body>
+<div id="updateNote" role="status">✨ Neue Version verfügbar <button type="button" onclick="location.reload()">Aktualisieren</button></div>
 <div id="app">
   <header>
     <div class="stat"><small>Level</small><b id="hLevel">1</b></div>
@@ -155,6 +162,7 @@
         <button class="btn alt" id="bScores">Bestenliste</button>
         <button class="btn alt" id="bInstall" style="display:none">📲 Als App installieren</button>
         <div class="legal" id="legal"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></div>
+        <div class="ver" id="appVersion"></div>
       </div></div>
 
       <div class="overlay" id="ovHelp"><div class="card">
@@ -228,6 +236,7 @@
    from small (fresh) to DEAD (sunk); then it waits a delay and respawns.
    ===================================================================== */
 
+const APP_VERSION = "1.6";           // shown in the menu; keep in step with tools/build_apk.py
 const TICK = 1000 / 60;
 const DENS = 45454;                 // status per lily size step (22 steps)
 const MAXS = 1000000;               // fully gone / invisible
@@ -628,6 +637,7 @@ const game = {
     if (this.state !== "play") return;
     this.state = "dying"; this.deathKind = kind; this.timer = 80;
     if (kind === "bee") Sound.sting(); else Sound.splash();
+    vibrate(kind === "bee" ? [80, 50, 160] : 220);
     if (kind === "trap") pond.f[pond.fx][pond.fy].s = DEAD;
     view.splash(pond.fx, pond.fy, kind === "bee");
   },
@@ -1197,6 +1207,9 @@ function renderSpectator() {
 
 /* ------------------------------- HUD / UI ------------------------------ */
 const fmt = n => n.toLocaleString("de-DE");
+// short vibration on Android (ignored where unsupported, e.g. iPhone browsers)
+const vibrate = pattern => { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {} };
+$("appVersion").textContent = "Version " + APP_VERSION;
 let hudCache = "";
 function hud() {
   const diff = game.score - game.shown;
@@ -1472,6 +1485,7 @@ window.FJ = {
       const ms = Math.max(100, Math.min(5000, Number(a.ms) || 800));
       game.buzzUntil = Date.now() + ms; game.queue = [];
       Sound.tone(150, Math.min(0.6, ms / 1000), "sawtooth", 0.05, 40); Sound.buzz();
+      vibrate([40, 30, 40, 30, 40]);
       return true;
     }
     return false;
@@ -1482,7 +1496,15 @@ window.FJ = {
 
 // offline support when installed as a web app (only over http/https)
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js").then(reg => {
+    // look for a new version whenever the app comes back to the foreground
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  // a new service worker took over: the running page is still the old version
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (hadController) $("updateNote").classList.add("show");
+  });
 }
 </script>
 <!-- multiplayer (optional; the game works without these files) -->

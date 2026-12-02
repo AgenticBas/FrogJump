@@ -265,8 +265,8 @@ def build_manifest(icon_res_id=None):
     if icon_res_id:
         app_attrs.append((True, "icon", T_REF, icon_res_id))
     tree = ("manifest", [(False, "package", T_STRING, PKG),
-                         (True, "versionCode", T_INT_DEC, 6),
-                         (True, "versionName", T_STRING, "1.5")], [
+                         (True, "versionCode", T_INT_DEC, 7),
+                         (True, "versionName", T_STRING, "1.6")], [
         ("uses-sdk", [(True, "minSdkVersion", T_INT_DEC, 24), (True, "targetSdkVersion", T_INT_DEC, 28)], []),
         # needed for online multiplayer (Supabase Realtime over WebSocket)
         ("uses-permission", [(True, "name", T_STRING, "android.permission.INTERNET")], []),

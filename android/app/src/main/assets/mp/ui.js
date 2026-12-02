@@ -15,6 +15,7 @@
   const NAME_KEY = "frogjump.mpname";
   const BUZZ = { off: null, soft: { ms: 600, cd: 8000 }, normal: { ms: 1000, cd: 5000 } };
   const PROGRESS_GAP = 500;      // progress at most 2x per second
+  const COUNTDOWN_MS = 3000;      // 3-2-1 before every round
   const TICK_MS = 125;           // snapshots ~8x per second, ghost position at most 8x per second
   const GHOST_SPEED = 7;         // cells per second for keys / d-pad
   const MSG_EVENTS = ["settings", "start", "progress", "snap", "ghost", "act", "buzzed", "end", "lobby"];
@@ -106,6 +107,15 @@
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .mp-players li.me { box-shadow:inset 0 0 0 2px rgba(255,207,63,.6); }
   .card .mp-wait { font-size:14px; margin:10px 0 0; }
+  .mp-invite { display:inline-flex; align-items:center; gap:6px; margin:2px 0 4px; padding:8px 14px; border:0; border-radius:12px;
+    font:inherit; font-weight:700; font-size:15px; color:var(--ink); background:rgba(255,255,255,0.12); cursor:pointer; }
+  .mp-invite-msg { display:block; min-height:18px; font-size:13px; color:var(--gold); }
+  #mpCountdown { position:absolute; inset:0; z-index:6; display:none; place-items:center; pointer-events:none;
+    background:rgba(5,18,32,0.72); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+    font-size:min(34vw,160px); font-weight:900; color:var(--gold); text-shadow:0 6px 0 rgba(0,0,0,.35); }
+  #mpCountdown.show { display:grid; }
+  #mpCountdown span { animation: mpPop .9s ease-out both; }
+  @keyframes mpPop { 0% { transform:scale(1.6); opacity:0 } 25% { transform:scale(1); opacity:1 } 100% { transform:scale(.85); opacity:.9 } }
   .card h2.mp-title { margin-bottom:4px; overflow-wrap:anywhere; }
   table.hs tr.mp-top td:first-child { font-size:20px; }
   /* in-game bar: top strip in portrait, side column in landscape */
@@ -190,10 +200,12 @@
   ]);
 
   // 1. name
+  const inviteHint = el("p", { class: "mp-invite-msg" });
   const inName = textInput({ id: "mpName", maxlength: "12", placeholder: "Spitzname", enterkeyhint: "go" });
   const bNameOk = el("button", { class: "btn", type: "button", text: "Weiter" });
   overlay("ovMpName", [
     el("h2", { text: "Mehrspieler" }),
+    inviteHint,
     el("p", { style: "margin-bottom:8px", text: "Wie sollen dich die anderen sehen?" }),
     inName,
     el("p", { class: "mp-hint", text: "Bitte einen Spitznamen, keinen vollen echten Namen verwenden." }),
@@ -250,9 +262,14 @@
   const segBuzz = seg([["off", "Aus"], ["soft", "Sanft"], ["normal", "Normal"]], v => hostSet("buzz", v));
   const roomWait = el("p", { class: "mp-wait" });
   const bStart = el("button", { class: "btn", type: "button", text: "Start" });
+  const bInvite = el("button", { class: "mp-invite", type: "button", text: "📤 Freunde einladen" });
+  const inviteMsg = el("span", { class: "mp-invite-msg" });
+  const countdownEl = el("div", { id: "mpCountdown", "aria-live": "assertive" });
+  stage.appendChild(countdownEl);
   overlay("ovMpRoom", [
     roomTitle,
     el("div", { class: "mp-codebox" }, [el("small", { text: "Code zum Beitreten" }), roomCode]),
+    bInvite, inviteMsg,
     playersLbl,
     playersUl,
     el("div", { class: "mp-label", text: "Leben" }), segLives,
@@ -348,6 +365,7 @@
   /* ------------------------------- screens ------------------------------- */
   bMp.addEventListener("click", safe(() => {
     if (!ensureNet()) { show("ovMpNA"); return; }
+    inviteHint.textContent = pendingCode ? "Du wurdest in Raum " + pendingCode + " eingeladen." : "";
     inName.value = (lsGet(NAME_KEY) || "").slice(0, 12);
     syncNameBtn();
     show("ovMpName");
@@ -362,6 +380,7 @@
     try { net.setName(n); } catch (e) {}
     inName.blur();
     openList();
+    if (pendingCode) { const c = pendingCode; pendingCode = ""; clearInviteFromUrl(); join(c); }
   }));
 
   function stopWatch() { if (unwatch) { try { unwatch(); } catch (e) {} unwatch = null; } }
@@ -447,6 +466,33 @@
       createErr.textContent = "Raum konnte nicht erstellt werden. Bitte nochmal versuchen.";
     } finally { busy = false; }
   });
+
+  /* ------------------------------ invitations ----------------------------- */
+  // ?raum=CODE opens the game straight into that room (after asking for the nickname)
+  const urlCode = (location.search.match(/[?&]raum=([A-Za-z0-9]{4})\b/) || [])[1];
+  let pendingCode = urlCode ? urlCode.toUpperCase() : "";
+  function inviteLink(code) {
+    // the Android app runs from file://, so it links to the public website
+    const base = location.protocol.startsWith("http") ? location.origin + location.pathname
+      : "https://agenticbas.github.io/FrogJump/";
+    return base + "?raum=" + encodeURIComponent(code) + (wantLocal() ? "&mp=local" : "");
+  }
+  function clearInviteFromUrl() {
+    if (!urlCode || !history.replaceState) return;
+    try { history.replaceState(null, "", location.pathname + (wantLocal() ? "?mp=local" : "") + location.hash); } catch (e) {}
+  }
+  bInvite.addEventListener("click", safe(async () => {
+    if (!room) return;
+    const link = inviteLink(room.code);
+    const text = "Spiel mit mir Frog Jump! 🐸 Raum „" + (room.name || "Teich") + "“, Code " + room.code + ":";
+    inviteMsg.textContent = "";
+    if (navigator.share) {
+      try { await navigator.share({ title: "Frog Jump", text, url: link }); return; }
+      catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(text + " " + link); inviteMsg.textContent = "Link kopiert – jetzt in WhatsApp einfügen!"; }
+    catch (e) { inviteMsg.textContent = link; }
+  }));
 
   /* -------------------------------- room --------------------------------- */
   let offs = [];
@@ -661,13 +707,16 @@
     bBuzz.style.display = BUZZ[g.settings.buzz] ? "" : "none";
     renderBar();
     relayout();
-    FJ.startMultiplayer({
-      seed, mode: g.settings.mode, lives: g.settings.lives,
-      onProgress: safe(p => { if (G === g) onMyProgress(p); }),
-      onDead: safe(() => { if (G === g) onMyOut("dead"); }),
-      onFinished: safe(() => { if (G === g) onMyOut("finished"); }),
+    // 3-2-1 so that everybody really starts together
+    countdown(g, () => {
+      FJ.startMultiplayer({
+        seed, mode: g.settings.mode, lives: g.settings.lives,
+        onProgress: safe(p => { if (G === g) onMyProgress(p); }),
+        onDead: safe(() => { if (G === g) onMyOut("dead"); }),
+        onFinished: safe(() => { if (G === g) onMyOut("finished"); }),
+      });
+      relayout();
     });
-    relayout();
     g.tick = setInterval(safe(() => { if (G === g) tick(); }), TICK_MS);
     const loop = t => { if (G !== g || g.ended) return; safe(frame)(t); g.raf = requestAnimationFrame(loop); };
     g.raf = requestAnimationFrame(loop);
@@ -676,10 +725,32 @@
   }
 
   // stop the round's timers and visuals; the round's result stays in lastRanking
+  function beep(freq) {
+    try { if (typeof Sound !== "undefined") { Sound.init(); Sound.tone(freq, 0.12, "triangle", 0.1); } } catch (e) {}
+  }
+  function countdown(g, done) {
+    let n = Math.round(COUNTDOWN_MS / 1000);
+    const show = text => { countdownEl.textContent = ""; countdownEl.appendChild(el("span", { text })); };
+    const step = safe(() => {
+      if (G !== g || g.ended) { countdownEl.classList.remove("show"); return; }
+      if (n <= 0) {
+        show("Los!"); beep(880);
+        setTimeout(() => { if (countdownEl.textContent === "Los!") countdownEl.classList.remove("show"); }, 700);
+        done();
+        return;
+      }
+      show(String(n)); beep(520); n--;
+      g.countTimer = setTimeout(step, 1000);
+    });
+    countdownEl.classList.add("show");
+    step();
+  }
+
   function endRound() {
     const g = G;
     if (!g) return;
     g.ended = true;
+    clearTimeout(g.countTimer); countdownEl.classList.remove("show");
     clearInterval(g.tick); clearTimeout(g.progTimer); clearTimeout(g.endTimer); cancelAnimationFrame(g.raf);
     try { FJ.setLeader(false); } catch (e) {}
     try { FJ.setGhosts([]); } catch (e) {}
@@ -958,4 +1029,6 @@
       ranking: lastRanking,
     }),
   };
+  // opened through an invitation link: go straight to the multiplayer screens
+  if (pendingCode) setTimeout(safe(() => bMp.click()), 0);
 })();

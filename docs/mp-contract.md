@@ -110,6 +110,7 @@ room.leave()
 | `lobby` | Host | `{ round }` „Neue Runde“: alle zurück in den Warteraum |
 
 Der Host sendet `start` 1,5 s nach dem Start ein zweites Mal (doppelte Runden werden ignoriert).
+Nach `start` zeigt jeder Client 3 s Countdown, erst dann `FJ.startMultiplayer`. Einladungslink: `?raum=CODE`.
 Zusätzlich in `net.js`: Event `connection` `{connected}`, Fehlercode `network`, `room.status`, `room.public`, `net.close()`.
 Snapshot-Felder `cells`/`bonus` sind zeilenweise (Index = y*cols + x).
 

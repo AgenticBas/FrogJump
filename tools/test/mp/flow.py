@@ -81,8 +81,11 @@ try:
         shot(B, pre + "07_room_guest")
         # start
         A.click("#ovMpRoom .btn:not(.alt)")
+        A.wait_for_selector("#mpCountdown.show", timeout=3000)
+        check(not A.evaluate("FJ.isMultiplayer()"), "countdown shown before the round starts")
         for pg in pages:
-            pg.wait_for_function("FJMP.state().round && FJ.isMultiplayer()", timeout=5000)
+            pg.wait_for_function("FJMP.state().round && FJ.isMultiplayer()", timeout=8000)
+        check(not A.is_visible("#mpCountdown span") or A.inner_text("#mpCountdown") == "Los!", "countdown finished")
         check(True, "round started on all")
         # simulate progress: B leads
         B.evaluate("game.score = 4000; game.level = 2")
@@ -146,7 +149,7 @@ try:
         # B joinable again? (lobby status waiting) start round 2 and host leaves -> new host
         A.click("#ovMpRoom .btn:not(.alt)")
         for pg in pages:
-            pg.wait_for_function("FJMP.state().round && FJMP.state().round.round === 2", timeout=5000)
+            pg.wait_for_function("FJMP.state().round && FJMP.state().round.round === 2 && FJ.isMultiplayer()", timeout=8000)
         check(True, "round 2 started")
         A.click("#mpBar .mp-exit"); A.wait_for_selector("#ovMpLeave.show")
         shot(A, pre + "15_leave_confirm")

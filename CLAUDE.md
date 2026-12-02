@@ -37,7 +37,7 @@ Entscheidungen und geplante Erweiterungen.
 | `android/` | Klassisches Gradle-Projekt (Alternative, nicht verwendet). `android/app/src/main/assets/index.html` = Kopie von `index.html` |
 | `tools/test/smoke.py` | Rauchtest mit Playwright (keine JS-Fehler, beide Modi, alle Level, Service Worker) |
 | `tools/test/balance.py` | Schwierigkeits-Bot: Erfolgsquote, Todesursachen, Bedeckung je Level |
-| `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
+| `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `invite.py` (Einladungslink), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
 
 `index.html` (+ `mp/*.js`) ist die einzige Quelle für das Spiel. Dieselbe Datei läuft im Browser, als Web-App und in der APK:
 Service Worker, Install-Knopf und Impressum-Links schalten sich nur ein, wenn die Seite über http(s) kommt und
@@ -61,6 +61,8 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
     schneller), Obergrenze 80 % in allen Leveln, eigener Bienenplan `classicBees` (1. Biene L3, 2. L8, 3. L15, 4. L22)
     und Tempo `classicBeeSpeed` (+3,5 % je Level).
 - Bestenliste und „Weiter“-Spielstand je Modus getrennt: `scores` / `scores.fixed`, `save` / `save.fixed`.
+- Versionsnummer `APP_VERSION` steht unten im Menü. Übernimmt ein neuer Service Worker, erscheint „Neue Version verfügbar“
+  mit Knopf zum Neuladen (`#updateNote`). Vibration (`vibrate()`) beim Sterben und beim Gesummt-Werden (nur Android).
 - Zufall: `mulberry32` mit String-Seed; pro Level zwei Ströme (`pond.rp` Blätter/Stern, `pond.ra` Tiere/Überraschungen),
   jedes Blatt hat zusätzlich einen eigenen Generator. Einzelspiel: neuer zufälliger Seed je Levelstart.
 
@@ -69,6 +71,8 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 - Ablauf und Regeln: `docs/multiplayer-konzept.md`; Schnittstellen und Nachrichten: `docs/mp-contract.md`.
 - Jeder spielt seinen eigenen Teich mit Seed `seed:level`; Spiel-Zustände `ghost` (tot, zuschauen) und `done` (L25 geschafft).
 - Ohne `mp/config.js`-Werte zeigt „Mehrspieler“ einen Hinweis; zum Testen über http mit `?mp=local` (mehrere Tabs).
+- Einladungslink `?raum=CODE` (Knopf „Freunde einladen“, Web-Share oder Zwischenablage; aus der APK mit der GitHub-Pages-Adresse):
+  öffnet direkt die Namenseingabe und tritt danach dem Raum bei. Vor jeder Runde Countdown 3‑2‑1 (`COUNTDOWN_MS`).
 - Supabase-Teil nur gegen einen nachgebauten Server getestet; die offenen Protokoll-Annahmen stehen oben in `mp/net.js`.
   Beim ersten echten Test mit Supabase-Projekt (Region EU Frankfurt, Realtime öffentliche Kanäle erlauben) prüfen.
 
@@ -83,8 +87,8 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v4). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
-   Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py` und `net_local.py` laufen lassen.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v5). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+   Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `net_local.py` und `invite.py` laufen lassen.
 4. Neue APK nötig → siehe unten.
 5. Commit (Englisch) und direkt auf `main` pushen; GitHub Pages ist 1–2 Minuten später aktuell.
    Diese Sitzungen können **keine Branches auf GitHub löschen** (Proxy). Branches also vermeiden oder den Nutzer
@@ -98,7 +102,7 @@ cp unsigned.apk FrogJump.apk
 jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJump.apk frog
 ```
 
-- `versionCode`/`versionName` in `tools/build_apk.py` (Funktion `build_manifest`) vor jedem Release erhöhen (zuletzt 6 / 1.5).
+- `versionCode`/`versionName` in `tools/build_apk.py` (Funktion `build_manifest`) vor jedem Release erhöhen (zuletzt 7 / 1.6; dazu `APP_VERSION` in `index.html` gleich halten).
 - Der **Signierschlüssel ist nicht im Repo** (und darf nie hinein, `.gitignore` sperrt `*.keystore`). Sebastian hat ihn in
   `FrogJump-Android.zip` (Ordner `signing/`, dort steht auch das Passwort). Ohne denselben Schlüssel lässt sich ein Update
   nicht über die alte App installieren. Fehlt er: nachfragen, nicht einfach einen neuen erzeugen.
@@ -130,7 +134,7 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
    Der Claude-Artefakt-Link kann keine externen Dienste aufrufen – das geht nur auf GitHub Pages und in der APK
    (dort dann `INTERNET`-Berechtigung im Manifest von `build_apk.py` ergänzen).
 3. **Online-Multiplayer (bis 10 Spieler, eigene Handys)**: **umgesetzt** (Dezember 2026), wartet auf Supabase-Zugangsdaten
-   und einen Test mit echten Geräten. Verbesserungsideen: Einladungslink `?raum=CODE`, Countdown 3‑2‑1, Wiedereinstieg als Geist,
+   und einen Test mit echten Geräten. Einladungslink und Countdown sind drin. Weitere Ideen: Wiedereinstieg als Geist,
    Zuschauen in laufenden Runden, Emoji-Reaktionen, Spieler entfernen. Konzept siehe
    **`docs/multiplayer-konzept.md`** (Raumliste + Code, Host-Einstellungen, jeder auf eigenem Teich mit gleichem Seed,
    Bienen-Geist beim Führenden mit Bonus-Fressen und Summen, Supabase Realtime in der EU).
