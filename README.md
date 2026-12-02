@@ -53,3 +53,5 @@ aus anderen Projekten wurden keine Bilder, Töne oder Programmteile übernommen.
 ## Rechtliches
 
 [Impressum](https://agenticbas.github.io/FrogJump/impressum.html) · [Datenschutz](https://agenticbas.github.io/FrogJump/datenschutz.html)
+
+Der Code steht unter der [MIT-Lizenz](LICENSE).
