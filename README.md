@@ -40,6 +40,8 @@ Steuerung: Pfeiltasten oder WASD, am Handy wischen oder das Steuerkreuz benutzen
 | `FrogJump.apk` | Fertige Android-App |
 | `tools/build_apk.py` | Baut die APK ohne Android-SDK (danach mit `jarsigner` signieren) |
 | `android/` | Klassisches Android-Studio-Projekt (WebView), alternativ zum Skript |
+| `tools/test/` | Rauchtest und Schwierigkeits-Bot (Python + Playwright) |
+| `CLAUDE.md` | Projektkontext für die Weiterentwicklung mit Claude |
 
 ## Entstehung und Dank
 

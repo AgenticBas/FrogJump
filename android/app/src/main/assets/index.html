@@ -7,7 +7,16 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Frog Jump</title>
-<link rel="artifact-thumbnail" href="thumb.jpg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Frog Jump">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Hüpf von Blatt zu Blatt und pass auf die Bienen auf! Läuft im Browser, auf Android und iPhone.">
+<meta property="og:title" content="Frog Jump">
+<meta property="og:description" content="Hüpf von Blatt zu Blatt und pass auf die Bienen auf!">
+<meta property="og:image" content="thumb.jpg">
 <style>
   :root {
     --bg: #0d2c47;
@@ -80,6 +89,8 @@
   .card h1 { margin: 4px 0 2px; font-size: 40px; letter-spacing: .02em; color: var(--green); text-shadow: 0 3px 0 #1d4d14; }
   .card h2 { margin: 2px 0 12px; font-size: 26px; }
   .card p { color: var(--muted); margin: 6px 0 14px; line-height: 1.45; font-size: 15px; }
+  .legal { display: none; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .legal a { color: var(--muted); }
   .card .sub { margin-top: -2px; }
   .btn {
     display: block; width: 100%; margin: 9px 0 0; padding: 14px 16px; border: 0; border-radius: 14px;
@@ -143,6 +154,7 @@
         <button class="btn alt" id="bHelp">So geht's</button>
         <button class="btn alt" id="bScores">Bestenliste</button>
         <button class="btn alt" id="bInstall" style="display:none">📲 Als App installieren</button>
+        <div class="legal" id="legal"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></div>
       </div></div>
 
       <div class="overlay" id="ovHelp"><div class="card">
@@ -1080,6 +1092,7 @@ $("bInstall").onclick = () => showOverlay("ovInstall");
 // not inside the Android app itself or on the Claude link.
 if (location.protocol.startsWith("http")) {
   fetch("FrogJump.apk", { method: "HEAD" }).then(r => { if (r.ok) $("bInstall").style.display = "block"; }).catch(() => {});
+  fetch("impressum.html", { method: "HEAD" }).then(r => { if (r.ok) $("legal").style.display = "block"; }).catch(() => {});
 }
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => showOverlay("ovMenu"));
 $("bResume").onclick = () => game.resume();
@@ -1126,6 +1139,11 @@ setMode(store.get("mode", "grow"));
 layout();
 showOverlay("ovMenu");
 requestAnimationFrame(frame);
+
+// offline support when installed as a web app (only over http/https)
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 </script>
 </body>
 </html>

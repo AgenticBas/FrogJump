@@ -1,0 +1,125 @@
+# Frog Jump – Projektkontext für Claude
+
+Lies diese Datei vor jeder Änderung. Sie beschreibt Aufbau, Arbeitsweise, getroffene
+Entscheidungen und geplante Erweiterungen.
+
+## Der Mensch hinter dem Projekt
+
+- Sebastian Asen, GitHub `sebastianasen`; das Projekt liegt in der Organisation `AgenticBas`.
+- Kommunikation **auf Deutsch**, oft vom Handy aus: kurze Antworten, Ergebnis zuerst.
+- Spiel-Texte auf Deutsch. Code-Kommentare und Commit-Nachrichten auf Englisch.
+- Herkunft: Erinnerung an ein Spiel „Frog Jump“ auf drei Grundschul-PCs (~2006/2007),
+  ein Nachbau des DOS-Spiels *Perestroika*/*Toppler* (1990). Der Modus „Klassisch“ soll sich
+  wie diese Erinnerung anfühlen: rechteckiges Feld, Bienen ausweichen, Bienen werden schneller.
+
+## Links
+
+- Spiel (GitHub Pages): https://agenticbas.github.io/FrogJump/
+- Repo: https://github.com/AgenticBas/FrogJump
+- Zusätzlich gibt es eine ältere Kopie als Claude-Artefakt (Slug `28b1b33a-a665-4648-8658-a1307f60365a`).
+  Solange es öffentlich geteilt ist, kann eine Sitzung ohne Netzwerkzugang es nicht ändern; der Nutzer muss
+  es dafür kurz auf „Nur du“ stellen. Maßgeblich ist das Repo.
+
+## Aufbau
+
+| Pfad | Inhalt |
+|---|---|
+| `index.html` | Das komplette Spiel, eine Datei, Vanilla JS + Canvas, keine Abhängigkeiten, ~1150 Zeilen |
+| `manifest.webmanifest`, `sw.js`, `icons/` | Web-App (Home-Bildschirm, offline). Bei jeder Änderung an gecachten Dateien `CACHE` in `sw.js` hochzählen (`frogjump-vN`) |
+| `impressum.html`, `datenschutz.html` | Rechtliches (siehe unten) |
+| `robots.txt` + `<meta name="robots" content="noindex">` | Bewusst nicht für Suchmaschinen freigegeben |
+| `FrogJump.apk` | Fertige Android-App (WebView mit `assets/index.html`) |
+| `tools/build_apk.py`, `tools/icons/` | Baut die APK **ohne Android-SDK** (binäres Manifest, handgeschriebene `classes.dex`, `resources.arsc` mit Icon) |
+| `android/` | Klassisches Gradle-Projekt (Alternative, nicht verwendet). `android/app/src/main/assets/index.html` = Kopie von `index.html` |
+| `tools/test/smoke.py` | Rauchtest mit Playwright (keine JS-Fehler, beide Modi, alle Level, Service Worker) |
+| `tools/test/balance.py` | Schwierigkeits-Bot: Erfolgsquote, Todesursachen, Bedeckung je Level |
+
+`index.html` ist die einzige Quelle für das Spiel. Dieselbe Datei läuft im Browser, als Web-App und in der APK:
+Service Worker, Install-Knopf und Impressum-Links schalten sich nur ein, wenn die Seite über http(s) kommt und
+die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie unsichtbar.
+
+## Spiel-Logik (in `index.html`)
+
+- Feste Simulation mit 60 Ticks/s (`TICK`), Rendering per `requestAnimationFrame`.
+- Objekte: `store` (localStorage, Präfix `frogjump.`), `Sound` (WebAudio-Synth, keine Audiodateien),
+  `pond` (Feld, Blätter, Bienen, Käfer, Bonusse), `game` (Zustände, Punkte, Leben, Level), `view` (Animationen/Effekte),
+  danach Zeichenfunktionen (`drawLily`, `drawFrog`, `drawBee`, `drawBug`, `drawStar`, …), HUD/UI, Eingabe.
+- Zustände von `game.state`: `menu`, `banner`, `play`, `dying`, `clear`, `paused`, `over`, `win`.
+- Blatt-Lebenszyklus: `status` wächst von `startSize*DENS` um `decay` pro Tick; ab `DEAD` versunken (Ringe),
+  ab `MAXS` unsichtbar, nach `wait` Ticks taucht es neu auf. Bienen/Käfer betreten nur Blätter unter `SAFE`.
+- `LEVELS`: Tabelle mit 25 Zeilen, je 16 Werte (Feldgröße, Startgröße, Zerfall, Wiederkehr-Verzögerung,
+  Bonus-Chancen, Bienen-/Käfer-Chancen). **Level 1–7 sind eigens abgestimmt**, ab Level 8 stammen die Werte
+  aus Toppler (2005, René Puschinger).
+- `levelFor(n)` liefert die Werte je Modus:
+  - **Wachsend** (`grow`): Tabelle wie sie ist. Obergrenze der Bedeckung 80 % nur in Level 1–7 (`CAP_LEVELS`, `CAP_PLAY`).
+  - **Klassisch** (`fixed`): immer 11 × 7 (`FIXED_COLS/ROWS`), Blätter starten in voller Größe (Zerfall entsprechend
+    schneller), Obergrenze 80 % in allen Leveln, eigener Bienenplan `classicBees` (1. Biene L3, 2. L8, 3. L15, 4. L22)
+    und Tempo `classicBeeSpeed` (+3,5 % je Level).
+- Bestenliste und „Weiter“-Spielstand je Modus getrennt: `scores` / `scores.fixed`, `save` / `save.fixed`.
+
+### Abstimmung, die der Nutzer so gewollt hat (nicht ohne Rückfrage ändern)
+
+- Keine langen Wartezeiten am Anfang, aber auch nicht trivial.
+- Das Feld ist in Level 1–7 (bzw. im Klassisch-Modus immer) **nie ganz voll** (max. 80 %), schwankt aber natürlich.
+- Bienen ab Level 3; im Klassisch-Modus geht es vor allem ums Ausweichen.
+- Vor und nach Änderungen an der Schwierigkeit `tools/test/balance.py` laufen lassen und die Zahlen vergleichen.
+
+## Arbeitsablauf
+
+1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
+2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen. `index.html` geändert → nach `android/app/src/main/assets/` kopieren.
+4. Neue APK nötig → siehe unten.
+5. Commit (Englisch) und direkt auf `main` pushen; GitHub Pages ist 1–2 Minuten später aktuell.
+   Diese Sitzungen können **keine Branches auf GitHub löschen** (Proxy). Branches also vermeiden oder den Nutzer
+   bitten, sie zu löschen.
+
+### APK bauen
+
+```
+python3 tools/build_apk.py index.html tools/icons unsigned.apk
+cp unsigned.apk FrogJump.apk
+jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJump.apk frog
+```
+
+- `versionCode`/`versionName` in `tools/build_apk.py` (Funktion `build_manifest`) vor jedem Release erhöhen (zuletzt 5 / 1.4).
+- Der **Signierschlüssel ist nicht im Repo** (und darf nie hinein, `.gitignore` sperrt `*.keystore`). Sebastian hat ihn in
+  `FrogJump-Android.zip` (Ordner `signing/`, dort steht auch das Passwort). Ohne denselben Schlüssel lässt sich ein Update
+  nicht über die alte App installieren. Fehlt er: nachfragen, nicht einfach einen neuen erzeugen.
+- Die APK zielt auf `targetSdk 28`, `minSdk 24`, v1-Signatur, keine Berechtigungen. Wer `targetSdk ≥ 30` will, braucht
+  APK-Signatur v2 und ausgerichtete Ressourcen (zipalign) – dann besser das Android-SDK/Gradle-Projekt verwenden.
+- Prüfen ohne Gerät: die APK mit einem Parser auslesen (z. B. androguard 3.3.5), `jarsigner -verify`.
+
+## Rechtliches (Stand Dezember 2026)
+
+- **Impressum ohne Anschrift**: bewusste Entscheidung des Nutzers. Begründung „privates, nicht kommerzielles
+  Hobbyprojekt für Familie und Freunde“; dazu passen `noindex`/`robots.txt` und kein öffentliches Bewerben.
+  Nicht stillschweigend „korrigieren“; bei Bedarf den Nutzer auf das Restrisiko hinweisen (c/o-Adresse als Ausweg).
+- **Datenschutzerklärung** beschreibt den jetzigen Stand: Spiel sammelt nichts, nur GitHub protokolliert IP-Adressen;
+  localStorage bleibt auf dem Gerät; APK ohne Berechtigungen/Internet. **Jede neue Funktion, die Daten verarbeitet
+  oder übers Netz geht, muss im selben Commit in `datenschutz.html` beschrieben werden.**
+- Keine externen Ressourcen (Schriften, CDNs, Analytics) einbinden, sonst stimmt die Datenschutzerklärung nicht mehr.
+- Lizenz: MIT, Copyright Sebastian Asen. Dank an Perestroika (Locis, 1990) und Toppler (René Puschinger, 2005) in der README.
+- Grafik und Töne sind selbst gemacht; keine fremden Assets übernehmen.
+
+## Geplante Erweiterungen (Reihenfolge mit dem Nutzer abgestimmt)
+
+1. **Partymodus (2–10 Spieler, ein Gerät, reihum)**: Namen eingeben, alle spielen dasselbe Level mit gleichem Zufall
+   (dafür einen seedbaren Zufallsgenerator statt `Math.random` in `pond` einführen), Rangliste nach jeder Runde,
+   Sieger nach z. B. 5 Runden. Keine Daten, keine Änderung an der Datenschutzerklärung nötig.
+2. **Online-Rangliste**: Supabase mit Rechenzentrum in der EU (Frankfurt), AVV abschließen (macht der Nutzer).
+   Freiwilliges Häkchen „Online eintragen“, Hinweis auf öffentliche Namen und Spitznamen statt Klarnamen,
+   Sebastian löscht Einträge im Supabase-Dashboard. Supabase-URL und anon key kommen vom Nutzer.
+   Datenschutzerklärung erweitern (Daten, Zweck, Rechtsgrundlage, Speicherdauer, Empfänger, Löschung).
+   Der Claude-Artefakt-Link kann keine externen Dienste aufrufen – das geht nur auf GitHub Pages und in der APK
+   (dort dann `INTERNET`-Berechtigung im Manifest von `build_apk.py` ergänzen).
+3. **Online-Multiplayer (bis 10 Spieler, eigene Handys)**: Raumcode, ein Host simuliert und verteilt den Zustand,
+   Verbindung per WebRTC mit kostenlosem Signalisierungsdienst. Klappt nicht in jedem Mobilfunknetz (NAT).
+   Ebenfalls in der Datenschutzerklärung beschreiben.
+4. Ideen ohne Termin: Modus „Frosch gegen Biene“ (ein Spieler steuert die Biene), Koop-Modus.
+
+## Bekannte Grenzen
+
+- Kein echtes Gerät zum Testen: APK und iOS-Web-App nur strukturell bzw. im Headless-Chromium geprüft.
+- iPhone: keine native App ohne Mac und Apple-Developer-Account; nur Web-App über Safari „Zum Home-Bildschirm“.
+- Bestenliste ist bisher nur lokal pro Gerät.
