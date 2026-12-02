@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="FrogTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0d2c47</item>
+        <item name="android:statusBarColor">#0a2238</item>
+        <item name="android:navigationBarColor">#0d2c47</item>
+    </style>
+</resources>

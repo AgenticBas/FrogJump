@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#123a5c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Frog Jump</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Frog Jump">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Hüpf von Blatt zu Blatt und pass auf die Bienen auf! Läuft im Browser, auf Android und iPhone.">
+<meta property="og:title" content="Frog Jump">
+<meta property="og:description" content="Hüpf von Blatt zu Blatt und pass auf die Bienen auf!">
+<meta property="og:image" content="thumb.jpg">
+<style>
+  :root {
+    --bg: #0d2c47;
+    --panel: rgba(9, 30, 50, 0.92);
+    --ink: #f3f7ee;
+    --muted: #a9c2d6;
+    --green: #6cc24a;
+    --green-d: #3f8f2a;
+    --gold: #ffcf3f;
+    --red: #e9533c;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    overflow: hidden; overscroll-behavior: none;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  #app {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  header {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px; background: linear-gradient(#0a2238, #0d2c47);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    font-weight: 700; font-size: 15px;
+  }
+  header .stat { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
+  header .stat small { font-size: 10px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; font-weight: 600; }
+  header .stat b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  #lives { display: flex; gap: 2px; flex-wrap: wrap; max-width: 120px; font-size: 15px; color: var(--red); }
+  header .spacer { flex: 1; }
+  .iconbtn {
+    width: 40px; height: 40px; border-radius: 12px; border: 0;
+    background: rgba(255,255,255,0.1); color: var(--ink); font-size: 18px; cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .iconbtn:active { background: rgba(255,255,255,0.22); }
+  #main { flex: 1 1 auto; display: flex; min-height: 0; }
+  #stage { flex: 1 1 auto; position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 6px; }
+  canvas { display: block; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,0.45); }
+  #pad { flex: 0 0 auto; display: none; place-items: center; padding: 8px 8px 14px; }
+  body.touch #pad { display: grid; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 66px); grid-template-rows: repeat(3, 66px); gap: 6px; }
+  .dpad button {
+    border: 0; border-radius: 18px; font-size: 26px; color: var(--ink);
+    background: rgba(255,255,255,0.12); box-shadow: inset 0 -3px 0 rgba(0,0,0,0.25);
+    touch-action: none;
+  }
+  .dpad button.on { background: rgba(108,194,74,0.55); }
+  .dpad .u { grid-column: 2; grid-row: 1; } .dpad .l { grid-column: 1; grid-row: 2; }
+  .dpad .r { grid-column: 3; grid-row: 2; } .dpad .d { grid-column: 2; grid-row: 3; }
+  @media (orientation: landscape) {
+    #main { flex-direction: row; }
+    body.touch #pad { padding: 8px 14px 8px 4px; }
+  }
+  @media (orientation: portrait) { #main { flex-direction: column; } }
+
+  .overlay {
+    position: absolute; inset: 0; display: none; place-items: center; z-index: 5;
+    background: rgba(5, 18, 32, 0.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  .overlay.show { display: grid; }
+  .card {
+    width: min(92vw, 420px); max-height: 88%; overflow: auto; padding: 22px 22px 18px;
+    background: var(--panel); border-radius: 22px; border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5); text-align: center; touch-action: pan-y;
+  }
+  .card h1 { margin: 4px 0 2px; font-size: 40px; letter-spacing: .02em; color: var(--green); text-shadow: 0 3px 0 #1d4d14; }
+  .card h2 { margin: 2px 0 12px; font-size: 26px; }
+  .card p { color: var(--muted); margin: 6px 0 14px; line-height: 1.45; font-size: 15px; }
+  .card .sub { margin-top: -2px; }
+  .btn {
+    display: block; width: 100%; margin: 9px 0 0; padding: 14px 16px; border: 0; border-radius: 14px;
+    font: inherit; font-weight: 700; font-size: 17px; color: #10240a; cursor: pointer;
+    background: var(--green); box-shadow: inset 0 -4px 0 var(--green-d);
+  }
+  .btn.alt { background: rgba(255,255,255,0.12); color: var(--ink); box-shadow: inset 0 -3px 0 rgba(0,0,0,0.25); }
+  .btn:active { transform: translateY(2px); box-shadow: none; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; margin: 4px 0 6px;
+    background: rgba(255,255,255,0.07); border-radius: 16px; }
+  .modes button { border: 0; border-radius: 12px; padding: 10px 6px; font: inherit; font-weight: 700; font-size: 15px;
+    color: var(--muted); background: transparent; cursor: pointer; line-height: 1.2; }
+  .modes button small { display: block; font-weight: 600; font-size: 12px; opacity: .85; }
+  .modes button.on { background: rgba(108,194,74,0.25); color: var(--ink); box-shadow: inset 0 0 0 2px var(--green); }
+  .help { text-align: left; color: var(--ink); font-size: 14.5px; line-height: 1.5; }
+  .help li { margin: 5px 0; }
+  .help .ic { display: inline-block; width: 1.4em; text-align: center; }
+  table.hs { width: 100%; border-collapse: collapse; margin: 6px 0 4px; font-size: 15px; }
+  table.hs td { padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+  table.hs td:first-child { color: var(--muted); width: 2em; }
+  table.hs td.s { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  table.hs tr.me td { color: var(--gold); }
+  input#name {
+    width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.08); color: var(--ink); font: inherit; font-size: 18px; text-align: center;
+    user-select: text; -webkit-user-select: text; touch-action: auto;
+  }
+  .big { font-size: 34px; font-weight: 800; color: var(--gold); margin: 4px 0 6px; }
+  #banner {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 4;
+    padding: 14px 26px; border-radius: 18px; background: rgba(9,30,50,0.85);
+    font-size: 30px; font-weight: 800; display: none; pointer-events: none; text-align: center;
+  }
+  #banner small { display: block; font-size: 14px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="stat"><small>Level</small><b id="hLevel">1</b></div>
+    <div class="stat" style="min-width:86px"><small>Punkte</small><b id="hScore">0</b></div>
+    <div class="stat"><small>Leben</small><div id="lives"></div></div>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="bSound" aria-label="Ton an oder aus">🔊</button>
+    <button class="iconbtn" id="bPause" aria-label="Pause">⏸</button>
+  </header>
+  <div id="main">
+    <div id="stage">
+      <canvas id="cv"></canvas>
+      <div id="banner"></div>
+
+      <div class="overlay show" id="ovMenu"><div class="card">
+        <h1>Frog Jump</h1>
+        <p class="sub">Hüpf von Blatt zu Blatt bis zum Stern, bevor die Seerosen versinken. Und pass auf die Bienen auf!</p>
+        <div class="modes" role="radiogroup" aria-label="Spielmodus">
+          <button data-mode="grow" role="radio">Wachsend<small>Feld wird größer</small></button>
+          <button data-mode="fixed" role="radio">Klassisch<small>11 × 7 Felder, viele Bienen</small></button>
+        </div>
+        <button class="btn" id="bContinue" style="display:none"></button>
+        <button class="btn" id="bPlay">Neues Spiel</button>
+        <button class="btn alt" id="bHelp">So geht's</button>
+        <button class="btn alt" id="bScores">Bestenliste</button>
+        <button class="btn alt" id="bInstall" style="display:none">📲 Als App installieren</button>
+      </div></div>
+
+      <div class="overlay" id="ovHelp"><div class="card">
+        <h2>So geht's</h2>
+        <ul class="help">
+          <li>Steuern mit den <b>Pfeiltasten</b> (oder WASD). Am Handy <b>wischen</b> oder das Steuerkreuz benutzen.</li>
+          <li>Du startest unten links. Erreiche den <span class="ic">⭐</span> Stern oben rechts.</li>
+          <li>Die Blätter werden kleiner, gelber und versinken, und später tauchen sie woanders wieder auf. Wer im Wasser landet, verliert ein Leben.</li>
+          <li><span class="ic">🐝</span> <b>Bienen</b> jagen dich von Blatt zu Blatt. Versinkt ihr Blatt, ist die Biene weg und lässt ein <span class="ic">❔</span> zurück.</li>
+          <li><span class="ic">🐞</span> <b>Käfer</b> laufen vor dir weg. Fang sie für 7000 Punkte!</li>
+          <li><span class="ic">🔵</span> +300 &nbsp; <span class="ic">🟠</span> +2500 &nbsp; <span class="ic">🟫</span> −1000. Blätter mit 🟫 oder ❔ versinken nicht.</li>
+          <li><span class="ic">❔</span> Überraschung: Punkte, Extraleben, eine neue Biene … oder Pech.</li>
+          <li><b>Wachsend:</b> Das Feld wird von Level zu Level größer. <b>Klassisch:</b> Immer 11 × 7 Felder. Ab Level 3 jagen dich Bienen, es werden mehr, und sie werden mit jedem Level schneller.</li>
+          <li>Alle 40.000 Punkte gibt es ein Extraleben. Ab Level 10 kann der Stern die Ecke wechseln!</li>
+        </ul>
+        <button class="btn" data-close>Alles klar</button>
+      </div></div>
+
+      <div class="overlay" id="ovInstall"><div class="card">
+        <h2>Als App installieren</h2>
+        <ul class="help">
+          <li><b>Android:</b> APK herunterladen, antippen und Installation erlauben.
+            <a class="btn" id="apkLink" href="FrogJump.apk" style="text-decoration:none;margin-top:8px">Android-App laden (APK)</a></li>
+          <li><b>iPhone / iPad:</b> Diese Seite in <b>Safari</b> öffnen, unten auf <b>Teilen</b> (Quadrat mit Pfeil) tippen und <b>„Zum Home-Bildschirm“</b> wählen.</li>
+          <li><b>Android ohne APK:</b> In Chrome über das Menü (⋮) <b>„Zum Startbildschirm hinzufügen“</b>.</li>
+          <li>Danach startet Frog Jump im Vollbild und läuft auch offline.</li>
+        </ul>
+        <button class="btn alt" data-close>Zurück</button>
+      </div></div>
+
+      <div class="overlay" id="ovScores"><div class="card">
+        <h2>Bestenliste</h2>
+        <p id="hsMode" style="margin-top:-6px"></p>
+        <table class="hs" id="hsTable"></table>
+        <button class="btn" data-close>Zurück</button>
+      </div></div>
+
+      <div class="overlay" id="ovPause"><div class="card">
+        <h2>Pause</h2>
+        <button class="btn" id="bResume">Weiterspielen</button>
+        <button class="btn alt" id="bQuit">Zum Menü</button>
+      </div></div>
+
+      <div class="overlay" id="ovOver"><div class="card">
+        <h2 id="overTitle">Game Over</h2>
+        <div class="big" id="overScore">0</div>
+        <p id="overInfo"></p>
+        <div id="nameBox">
+          <p style="margin-bottom:8px">Neuer Eintrag in der Bestenliste! Dein Name:</p>
+          <input id="name" maxlength="12" autocomplete="off">
+        </div>
+        <button class="btn" id="bOverOk">OK</button>
+      </div></div>
+    </div>
+    <div id="pad">
+      <div class="dpad">
+        <button class="u" data-dir="up" aria-label="hoch">▲</button>
+        <button class="l" data-dir="left" aria-label="links">◀</button>
+        <button class="r" data-dir="right" aria-label="rechts">▶</button>
+        <button class="d" data-dir="down" aria-label="runter">▼</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Frog Jump – browser remake of the Perestroika/Toppler pond mechanic.
+   Simulation runs in fixed ticks (60 per second). A lily's "status" grows
+   from small (fresh) to DEAD (sunk); then it waits a delay and respawns.
+   ===================================================================== */
+
+const TICK = 1000 / 60;
+const DENS = 45454;                 // status per lily size step (22 steps)
+const MAXS = 1000000;               // fully gone / invisible
+const DEAD = 20 * DENS;             // at or above this, the lily has sunk
+const SAFE = 18 * DENS;             // bees and beetles only use lilies below this
+const B_SMALL = 300, B_BIG = 2500, B_NEG = -1000, B_ADV = 5500, B_ADVNEG = -5000;
+const B_BUG = 7000, B_LEVEL = 1000, LIFE_EVERY = 40000, MAX_RESERVE = 8;
+const MAX_BEES = 10, MAX_BUGS = 10;
+// Levels 1-7 never let more than 80 % of the pond have lilies at once (the original
+// sometimes filled it almost completely). Coverage still rises and falls naturally.
+// From level 8 on there is no cap, exactly like the original.
+const CAP_LEVELS = 7, CAP_PLAY = 0.80;
+const ANIMAL_TRIGGER = 20000, ANIMAL_MIN = 70, ANIMAL_MAX = 500;
+const END_SWAP_PERIOD = 1400, END_SWAP_FROM = 9;
+const BONUS = { SMALL: 1, BIG: 2, NEG: 3, ADV: 4 };
+
+// Per level: cols, rows, start size, min decay, decay spread, start-lily decay,
+// respawn delay min/max, bonus chances (small, negative, surprise, big) in %,
+// bee chance %, max bees, beetle chance %, max beetles.
+const LEVELS = [
+  // Levels 1-7 are tuned differently from the 2005 original: sunk lilies come back
+  // much sooner (less waiting, more alternative routes) and bees arrive from level 3.
+  [4,5,0,1500,1000,600,120,400,0,0,0,0,0,0,0,0],
+  [5,5,1,1450,1000,580,120,420,5,0,0,0,0,0,0,0],
+  [6,6,2,1400,1000,550,120,440,10,0,1,0,30,1,0,0],
+  [6,6,3,1300,1000,500,120,460,15,0,1,0,50,1,0,0],
+  [7,7,4,1200,1000,450,110,480,17,3,2,1,70,1,0,0],
+  [8,8,5,1050,1050,400,100,500,20,4,4,1,90,1,10,1],
+  [9,9,6,900,1150,360,100,520,20,4,5,2,90,1,20,1],
+  [10,10,7,600,1400,320,100,540,23,4,5,3,95,1,25,1],
+  [10,10,7,580,1250,300,100,520,25,5,5,3,95,1,30,1],
+  [11,10,8,570,1200,300,100,520,27,8,5,4,50,2,37,1],
+  [11,10,8,560,1150,300,100,520,30,10,5,5,60,2,45,1],
+  [12,11,9,550,1000,280,100,510,33,10,5,6,70,2,52,1],
+  [12,11,9,530,950,260,100,500,35,13,5,7,73,2,40,2],
+  [13,12,10,510,900,250,100,500,39,14,7,7,65,2,42,2],
+  [13,12,10,500,870,240,100,500,40,15,7,10,70,2,42,2],
+  [13,13,11,500,850,200,100,500,42,16,7,12,75,2,50,2],
+  [15,14,12,480,820,190,100,500,45,16,7,14,85,2,55,2],
+  [16,16,13,480,800,170,100,500,50,18,8,16,89,2,35,3],
+  [16,16,13,430,800,160,100,500,53,20,8,18,90,2,50,3],
+  [17,18,14,400,800,140,100,480,56,20,8,27,65,3,70,3],
+  [17,18,14,350,750,100,100,480,56,20,8,35,80,3,80,3],
+  [19,18,15,300,700,100,100,420,40,21,8,40,85,3,85,3],
+  [19,18,15,300,700,100,100,420,40,22,8,50,90,3,70,4],
+  [19,18,15,300,700,100,100,420,40,20,5,60,90,3,80,4],
+  [19,18,15,240,610,100,90,420,30,5,6,80,75,4,90,5],
+].map(a => ({ cols:a[0], rows:a[1], startSize:a[2], minDecay:a[3], decaySpread:a[4], startDecay:a[5],
+  delayMin:a[6], delayMax:a[7], pSmall:a[8], pNeg:a[9], pAdv:a[10], pBig:a[11],
+  pBee:a[12], maxBees:a[13], pBug:a[14], maxBugs:a[15] }));
+const NUM_LEVELS = LEVELS.length;
+const FIXED_COLS = 11, FIXED_ROWS = 7;   // "Klassisch": same wide field in every level
+const MODES = { grow: "Wachsend", fixed: "Klassisch" };
+let mode = "grow";
+// Classic mode is about dodging bees: from level 3 there is always a bee, more join
+// over time (up to 4), and every level they get faster.
+const classicBees = n => n < 2 ? 0 : n < 7 ? 1 : n < 14 ? 2 : n < 21 ? 3 : 4;   // 1st bee L3, 2nd L8, 3rd L15, 4th L22
+const classicBeeSpeed = n => 1 + 0.035 * Math.max(0, n - 2);
+// Level settings for the current mode. Classic mode pins a wide field, lets every lily
+// appear at full size (it shrinks proportionally faster, so it lasts as long as in the
+// growing mode) and uses its own bee schedule.
+const levelFor = n => {
+  const L = LEVELS[n];
+  if (mode !== "fixed") return L;
+  const k = 20 / (20 - L.startSize);
+  return { ...L, cols: FIXED_COLS, rows: FIXED_ROWS, startSize: 0,
+    minDecay: Math.round(L.minDecay * k), decaySpread: Math.round(L.decaySpread * k), startDecay: Math.round(L.startDecay * k),
+    pBee: 100, maxBees: classicBees(n), beeMin: 120, beeMax: 380, beeSpeed: classicBeeSpeed(n) };
+};
+const scoresKey = () => mode === "fixed" ? "scores.fixed" : "scores";
+const saveKey = () => mode === "fixed" ? "save.fixed" : "save";
+
+const rnd = n => Math.floor(Math.random() * n);
+const chance = p => rnd(100) < p;
+const $ = id => document.getElementById(id);
+
+/* ------------------------------ storage ------------------------------ */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("frogjump." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("frogjump." + k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem("frogjump." + k); } catch (e) {} },
+};
+
+/* ------------------------------- sound ------------------------------- */
+const Sound = {
+  ctx: null, on: store.get("sound", true),
+  init() {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { this.ctx = null; }
+  },
+  tone(freq, dur, type = "sine", vol = 0.15, slide = 0, delay = 0) {
+    if (!this.on || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime + delay;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+  },
+  noise(dur, vol = 0.2, freq = 900) {
+    if (!this.on || !this.ctx) return;
+    const c = this.ctx, n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate);
+    const d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = buf; f.type = "lowpass"; f.frequency.value = freq; g.gain.value = vol;
+    s.connect(f).connect(g).connect(c.destination); s.start();
+  },
+  hop()   { this.tone(520, 0.08, "triangle", 0.12, 260); },
+  small() { this.tone(880, 0.09, "sine", 0.12); this.tone(1320, 0.12, "sine", 0.1, 0, 0.06); },
+  big()   { [660, 880, 1100, 1320].forEach((f, i) => this.tone(f, 0.12, "triangle", 0.1, 0, i * 0.06)); },
+  neg()   { this.tone(220, 0.25, "sawtooth", 0.08, -120); },
+  buzz()  { this.tone(170, 0.18, "sawtooth", 0.035, 25); },
+  bug()   { this.tone(1200, 0.05, "square", 0.04, 300); },
+  splash(){ this.noise(0.45, 0.25, 1200); this.tone(300, 0.3, "sine", 0.1, -200); },
+  sting() { this.tone(900, 0.07, "square", 0.08, -500); this.noise(0.25, 0.12, 2500); },
+  life()  { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.14, "square", 0.06, 0, i * 0.08)); },
+  level() { [392, 523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.18, "triangle", 0.11, 0, i * 0.09)); },
+  win()   { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.22, "triangle", 0.11, 0, i * 0.12)); },
+};
+
+/* -------------------------------- pond -------------------------------- */
+const pond = {
+  L: null, cols: 0, rows: 0, f: [], bees: [], bugs: [], adv: null,
+  fx: 0, fy: 0, dir: "up", sx: 0, sy: 0, ex: 0, ey: 0, swapCnt: 0,
+
+  fresh() { return this.L.startSize * DENS; },
+  delay() { return rnd(this.L.delayMax - this.L.delayMin) + this.L.delayMin; },
+  dist(x, y) { return (this.fx - x) ** 2 + (this.fy - y) ** 2; },
+  ok(x, y) { return x >= 0 && y >= 0 && x < this.cols && y < this.rows; },
+
+  reset(level) {
+    const L = this.L = levelFor(level);
+    this.cols = L.cols; this.rows = L.rows;
+    this.bees = []; this.bugs = []; this.adv = null; this.swapCnt = 0; this.ticks = 0;
+    this.sx = 0; this.sy = L.rows - 1; this.fx = this.sx; this.fy = this.sy; this.dir = "up";
+    this.ex = L.cols - 1; this.ey = 0;
+    this.f = [];
+    for (let i = 0; i < L.cols; i++) {
+      const col = [];
+      for (let j = 0; j < L.rows; j++) {
+        const c = { s: MAXS, bonus: 0, decay: L.minDecay + rnd(L.decaySpread),
+                    wait: this.delay(), waited: 0, rot: Math.random() * Math.PI * 2 };
+        // about 40 % of the pond starts with lilies of mixed ages; the rest appear within the first seconds
+        if (chance(40)) c.s = this.fresh() + Math.floor(Math.random() * (SAFE - this.fresh()) * 0.6);
+        else c.waited = rnd(c.wait);
+        if (chance(L.pSmall)) c.bonus = BONUS.SMALL;
+        else if (chance(L.pNeg)) c.bonus = BONUS.NEG;
+        else if (!this.adv && chance(L.pAdv)) { c.bonus = BONUS.ADV; this.adv = [i, j]; }
+        else if (chance(L.pBig)) c.bonus = BONUS.BIG;
+        if (c.bonus === BONUS.ADV || c.bonus === BONUS.NEG) c.s = this.fresh();
+        col.push(c);
+      }
+      this.f.push(col);
+    }
+    const st = this.f[this.sx][this.sy]; st.s = this.fresh(); st.bonus = 0; st.decay = L.startDecay;
+    const en = this.f[this.ex][this.ey]; en.s = this.fresh(); en.bonus = 0;
+    for (let i = 0; i < L.maxBees; i++) if (chance(L.pBee)) this.addBee();
+    for (let i = 0; i < L.maxBugs; i++) if (chance(L.pBug)) this.addBug();
+    view.frog = { x: this.fx, y: this.fy, ox: this.fx, oy: this.fy, t: 1 };
+  },
+
+  addBee() {
+    if (this.bees.length >= MAX_BEES) return;
+    const L = this.L, lo = L.beeMin || ANIMAL_MIN, hi = L.beeMax || ANIMAL_MAX;
+    const b = { alive: true, speed: Math.round((rnd(hi - lo) + lo) * (L.beeSpeed || 1)), cnt: 0, last: "y", face: -1 };
+    b.x = chance(80) ? this.cols - 1 : 0;
+    if (b.x === this.cols - 1 && chance(50)) { b.y = this.rows - 1; b.last = "x"; } else b.y = 0;
+    const c = this.f[b.x][b.y]; c.s = this.fresh(); c.decay = this.L.startDecay;
+    b.vx = b.x; b.vy = b.y; b.ox = b.x; b.oy = b.y; b.t = 1; b.phase = Math.random() * 10;
+    this.bees.push(b);
+  },
+
+  addBug() {
+    if (this.bugs.length >= MAX_BUGS) return;
+    const minX = Math.min(4, this.cols - 1), minYspan = Math.max(1, this.rows - 4);
+    const b = { alive: true, speed: rnd(ANIMAL_MAX - ANIMAL_MIN) + ANIMAL_MIN, cnt: 0 };
+    b.x = rnd(this.cols - minX) + minX; b.y = rnd(minYspan);
+    this.f[b.x][b.y].s = this.fresh();
+    b.ox = b.x; b.oy = b.y; b.t = 1; b.phase = Math.random() * 10;
+    this.bugs.push(b);
+  },
+
+  moveBee(b) {
+    const { x, y } = b, f = this.f;
+    let nx = x, ny = y, best = Infinity;
+    const tryStep = (tx, ty) => {
+      if (this.ok(tx, ty) && this.dist(tx, ty) < best && f[tx][ty].s < SAFE) { nx = tx; ny = ty; best = this.dist(tx, ty); }
+    };
+    tryStep(x - 1, y); tryStep(x + 1, y); tryStep(x, y - 1); tryStep(x, y + 1);
+    if (nx === x && ny === y) {               // stuck: sidestep across the last direction
+      if (b.last === "x") {
+        if (y > 0 && f[x][y - 1].s < SAFE) ny--; else if (y < this.rows - 1 && f[x][y + 1].s < SAFE) ny++;
+      } else {
+        if (x > 0 && f[x - 1][y].s < SAFE) nx--; else if (x < this.cols - 1 && f[x + 1][y].s < SAFE) nx++;
+      }
+    }
+    if (nx === x && ny === y && f[x][y].s >= SAFE) this.flee(b);
+    else { b.nx = nx; b.ny = ny; }
+    nx = b.nx; ny = b.ny;
+    if (nx !== x) { b.last = "x"; b.face = nx > x ? 1 : -1; } else if (ny !== y) b.last = "y";
+    this.place(b, nx, ny);
+    const c = f[nx][ny];
+    if (c.bonus === BONUS.SMALL && chance(15)) { c.bonus = BONUS.NEG; c.s = this.fresh(); }
+    if ((nx !== x || ny !== y) && chance(40)) Sound.buzz();
+  },
+
+  // escape to any safe neighbour (shared by bees and beetles)
+  flee(a) {
+    const { x, y } = a, f = this.f;
+    a.nx = x; a.ny = y;
+    if (x > 0 && f[x - 1][y].s < SAFE) a.nx = x - 1;
+    else if (x < this.cols - 1 && f[x + 1][y].s < SAFE) a.nx = x + 1;
+    else if (y > 0 && f[x][y - 1].s < SAFE) a.ny = y - 1;
+    else if (y < this.rows - 1 && f[x][y + 1].s < SAFE) a.ny = y + 1;
+  },
+
+  place(a, nx, ny) {
+    if (nx !== a.x || ny !== a.y) { a.ox = a.x; a.oy = a.y; a.t = 0; }
+    a.x = nx; a.y = ny;
+  },
+
+  moveBug(b) {
+    const { x, y } = b, f = this.f;
+    let nx = x, ny = y, best = 0;
+    const tryStep = (tx, ty, edgeBias) => {
+      if (this.ok(tx, ty) && this.dist(tx, ty) > best && f[tx][ty].s < SAFE) {
+        nx = tx; ny = ty; best = this.dist(tx, ty);
+        if (edgeBias) best += Math.floor(best / 3);   // tends to run away from where the star is
+      }
+    };
+    tryStep(x - 1, y, this.ex === this.cols - 1);
+    tryStep(x + 1, y, this.ex === 0);
+    tryStep(x, y - 1, this.ey === this.rows - 1);
+    tryStep(x, y + 1, this.ey === 0);
+    if (nx === x && ny === y && f[x][y].s >= SAFE) { this.flee(b); nx = b.nx; ny = b.ny; }
+    this.place(b, nx, ny);
+    if ((nx !== x || ny !== y) && chance(40)) Sound.bug();
+  },
+
+  // one simulation tick for the pond
+  advance(level) {
+    const L = this.L;
+    let alive = 0;
+    for (const col of this.f) for (const c of col) if (c.s < DEAD) alive++;
+    const share = (mode === "fixed" || level < CAP_LEVELS) ? CAP_PLAY : 1.01;   // classic: cap in every level
+    const cap = Math.floor(this.cols * this.rows * share);
+    for (let i = 0; i < this.cols; i++) for (let j = 0; j < this.rows; j++) {
+      if (i === this.ex && j === this.ey) continue;                 // the star lily never sinks
+      const c = this.f[i][j];
+      if (c.bonus === BONUS.ADV || c.bonus === BONUS.NEG) continue;  // nor do ❔ and 🟫 lilies
+      if (c.s + c.decay < MAXS) c.s += c.decay;
+      else {
+        c.s = MAXS;
+        if (c.waited++ >= c.wait) {
+          if (alive >= cap) { c.waited = 0; c.wait = 10 + rnd(40); continue; }   // pond is full enough: try again shortly
+          alive++;
+          c.waited = 0; c.wait = this.delay(); c.s = this.fresh(); c.rot = Math.random() * Math.PI * 2;
+          if (i !== this.sx || j !== this.sy) c.decay = L.minDecay + rnd(L.decaySpread);
+        }
+      }
+    }
+    for (const b of this.bees) {
+      if (!b.alive) continue;
+      if ((b.cnt += b.speed) >= ANIMAL_TRIGGER) { b.cnt = 0; this.moveBee(b); }
+      const c = this.f[b.x][b.y];
+      if (c.s >= DEAD) {                         // its lily sank: bee leaves a surprise behind
+        b.alive = false; Sound.buzz();
+        if (this.adv) this.f[this.adv[0]][this.adv[1]].bonus = 0;
+        c.bonus = BONUS.ADV; c.s = this.fresh(); this.adv = [b.x, b.y];
+        view.puff(b.x, b.y, "#ffd54a");
+      }
+    }
+    for (const b of this.bugs) {
+      if (!b.alive) continue;
+      if ((b.cnt += b.speed) >= ANIMAL_TRIGGER) { b.cnt = 0; this.moveBug(b); }
+      const c = this.f[b.x][b.y];
+      if (c.s >= DEAD) { b.alive = false; c.bonus = BONUS.BIG; c.s = this.fresh(); view.puff(b.x, b.y, "#e9533c"); }
+    }
+    if (level >= END_SWAP_FROM && this.swapCnt++ === END_SWAP_PERIOD) {
+      this.swapCnt = 0;
+      const diag = this.cols ** 2 + this.rows ** 2;
+      if (this.dist(this.ex, this.ey) < diag / 4) {
+        const oldX = this.ex, oldY = this.ey;
+        if (chance(20)) this.ex = this.ex === 0 ? this.cols - 1 : 0;
+        if (chance(20)) this.ey = this.ey === 0 ? this.rows - 1 : 0;
+        const c = this.f[this.ex][this.ey]; c.s = this.fresh(); c.bonus = 0;
+        if (oldX !== this.ex || oldY !== this.ey) { view.text(this.ex, this.ey, "Stern weg!", "#ffcf3f"); Sound.neg(); }
+      }
+    }
+  },
+
+  bugEaten() {
+    for (const b of this.bugs) if (b.alive && b.x === this.fx && b.y === this.fy) { b.alive = false; return true; }
+    return false;
+  },
+  beeAtFrog() { return this.bees.some(b => b.alive && b.x === this.fx && b.y === this.fy); },
+  frogSunk() { return this.f[this.fx][this.fy].s >= DEAD; },
+  takeBonus() { const c = this.f[this.fx][this.fy]; const b = c.bonus; c.bonus = 0; return b; },
+  hasBee() { return this.bees.some(b => b.alive); },
+  killBee() { const b = this.bees.find(b => b.alive); if (b) { b.alive = false; view.puff(b.x, b.y, "#ffd54a"); } },
+};
+
+/* -------------------------------- game -------------------------------- */
+const game = {
+  state: "menu", level: 0, score: 0, shown: 0, reserve: 2, earned: 0,
+  timer: 0, deathKind: "", queue: [], acc: 0, last: 0,
+
+  newGame(fromSave) {
+    Sound.init();
+    if (fromSave) { Object.assign(this, { level: fromSave.level, score: fromSave.score, reserve: fromSave.reserve, earned: fromSave.earned }); }
+    else { this.level = 0; this.score = 0; this.reserve = 2; this.earned = 0; }
+    this.shown = this.score;
+    hideOverlays();
+    this.startLevel();
+  },
+
+  startLevel() {
+    pond.reset(this.level);
+    layout();
+    store.set(saveKey(), { level: this.level, score: this.score, reserve: this.reserve, earned: this.earned });
+    this.queue = [];
+    this.state = "banner"; this.timer = 100;
+    showBanner(`Level ${this.level + 1}`, this.level === 0 ? "Hüpf zum Stern!" : (this.level === END_SWAP_FROM ? "Achtung: Der Stern kann jetzt wandern!" : ""));
+    hud();
+  },
+
+  addScore(v) {
+    const old = this.score;
+    this.score = Math.max(0, this.score + v);
+    if (Math.floor(this.score / LIFE_EVERY) > Math.floor(old / LIFE_EVERY) && this.earned < Math.floor(this.score / LIFE_EVERY)) {
+      this.earned++; this.addLife();
+    }
+  },
+  addLife() {
+    if (this.reserve < MAX_RESERVE) { this.reserve++; Sound.life(); view.text(pond.fx, pond.fy, "Extraleben!", "#ff7a7a"); }
+  },
+
+  surprise() {
+    const x = pond.fx, y = pond.fy;
+    switch (rnd(7)) {
+      case 0: this.addScore(B_ADV); Sound.big(); view.text(x, y, "+" + B_ADV, "#ffcf3f"); break;
+      case 1: this.die("trap"); view.text(x, y, "Falle!", "#ff6b6b"); break;
+      case 2: this.addScore(B_ADVNEG); Sound.neg(); view.text(x, y, "Pech! " + B_ADVNEG, "#ff6b6b"); break;
+      case 3: this.addLife(); break;
+      case 4: pond.addBee(); Sound.buzz(); view.text(x, y, "Neue Biene!", "#ffd54a"); break;
+      case 5: pond.addBug(); Sound.bug(); view.text(x, y, "Ein Käfer!", "#ff8a65"); break;
+      case 6: if (pond.hasBee()) { pond.killBee(); Sound.small(); view.text(x, y, "Biene weg!", "#9be37a"); } else this.addLife(); break;
+    }
+  },
+
+  die(kind) {
+    if (this.state !== "play") return;
+    this.state = "dying"; this.deathKind = kind; this.timer = 80;
+    if (kind === "bee") Sound.sting(); else Sound.splash();
+    if (kind === "trap") pond.f[pond.fx][pond.fy].s = DEAD;
+    view.splash(pond.fx, pond.fy, kind === "bee");
+  },
+
+  tick() {
+    view.update();
+    if (this.state === "banner") {
+      if (--this.timer <= 0) { this.state = "play"; hideBanner(); }
+      return;
+    }
+    if (this.state === "dying") {
+      if (--this.timer <= 0) {
+        if (this.reserve === 0) this.gameOver(false);
+        else { this.reserve--; this.startLevel(); }
+      }
+      return;
+    }
+    if (this.state === "clear") {
+      if (--this.timer <= 0) {
+        this.addScore(B_LEVEL);
+        if (++this.level >= NUM_LEVELS) { this.level = NUM_LEVELS - 1; this.gameOver(true); }
+        else this.startLevel();
+      }
+      return;
+    }
+    if (this.state !== "play") return;
+
+    // player input (one hop per key press / swipe)
+    while (this.queue.length && this.state === "play") {
+      const d = this.queue.shift();
+      const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[d];
+      const nx = pond.fx + dx, ny = pond.fy + dy;
+      pond.dir = d;
+      if (!pond.ok(nx, ny)) continue;
+      view.frog = { ox: pond.fx, oy: pond.fy, x: nx, y: ny, t: 0 };
+      pond.fx = nx; pond.fy = ny; Sound.hop();
+      if (this.checkDeath()) return;
+      if (this.checkClear()) return;
+    }
+
+    pond.advance(this.level);
+    if (pond.bugEaten()) { this.addScore(B_BUG); Sound.big(); view.text(pond.fx, pond.fy, "+" + B_BUG, "#ffcf3f"); }
+    if (!pond.frogSunk()) {
+      const b = pond.takeBonus();
+      if (b === BONUS.SMALL) { this.addScore(B_SMALL); Sound.small(); view.text(pond.fx, pond.fy, "+" + B_SMALL, "#7fc8ff"); }
+      else if (b === BONUS.BIG) { this.addScore(B_BIG); Sound.big(); view.text(pond.fx, pond.fy, "+" + B_BIG, "#ffb347"); }
+      else if (b === BONUS.NEG) { this.addScore(B_NEG); Sound.neg(); view.text(pond.fx, pond.fy, String(B_NEG), "#c99a6b"); }
+      else if (b === BONUS.ADV) this.surprise();
+    }
+    if (this.state === "play") this.checkDeath();
+    if (this.state === "play") this.checkClear();
+  },
+
+  checkDeath() {
+    if (pond.beeAtFrog()) { this.die("bee"); return true; }
+    if (pond.frogSunk()) { this.die("water"); return true; }
+    return false;
+  },
+  checkClear() {
+    if (pond.fx === pond.ex && pond.fy === pond.ey) {
+      this.state = "clear"; this.timer = 70; Sound.level();
+      view.burst(pond.ex, pond.ey);
+      return true;
+    }
+    return false;
+  },
+
+  gameOver(won) {
+    this.state = won ? "win" : "over";
+    store.del(saveKey());
+    if (won) Sound.win();
+    const list = store.get(scoresKey(), []);
+    const qualifies = this.score > 0 && (list.length < 10 || this.score > list[list.length - 1].s);
+    $("overTitle").textContent = won ? "Gewonnen! 🎉" : "Game Over";
+    $("overScore").textContent = fmt(this.score) + " Punkte";
+    $("overInfo").textContent = won ? "Du hast alle 25 Level geschafft!" : `Du bist bis Level ${this.level + 1} gekommen.`;
+    $("nameBox").style.display = qualifies ? "block" : "none";
+    $("name").value = store.get("name", "");
+    this.pendingScore = qualifies ? { s: this.score, l: this.level + 1 } : null;
+    showOverlay("ovOver");
+  },
+
+  pause() {
+    if (["play", "banner", "dying", "clear"].includes(this.state)) {
+      this.paused = this.state; this.state = "paused"; showOverlay("ovPause");
+    }
+  },
+  resume() {
+    if (this.state === "paused") { this.state = this.paused; hideOverlays(); this.last = performance.now(); this.acc = 0; }
+  },
+};
+
+/* ---------------------------- presentation ---------------------------- */
+const cv = $("cv"), ctx = cv.getContext("2d");
+let cell = 40, dpr = 1, W = 0, H = 0;
+
+const view = {
+  frog: { x: 0, y: 0, ox: 0, oy: 0, t: 1 },
+  fx: [], time: 0, splashAt: null,
+  update() {
+    this.time++;
+    const f = this.frog; if (f.t < 1) f.t = Math.min(1, f.t + 0.16);
+    for (const a of [...pond.bees, ...pond.bugs]) if (a.t < 1) a.t = Math.min(1, a.t + 0.07);
+    this.fx = this.fx.filter(e => ++e.age < e.life);
+  },
+  text(x, y, txt, col) { this.fx.push({ kind: "text", x, y, txt, col, age: 0, life: 70 }); },
+  puff(x, y, col) { this.fx.push({ kind: "puff", x, y, col, age: 0, life: 30 }); },
+  burst(x, y) { this.fx.push({ kind: "burst", x, y, age: 0, life: 70 }); },
+  splash(x, y, sting) { this.fx.push({ kind: sting ? "sting" : "splash", x, y, age: 0, life: 80 }); },
+};
+
+function layout() {
+  const st = $("stage"), r = st.getBoundingClientRect();
+  const availW = Math.max(100, r.width - 12), availH = Math.max(100, r.height - 12);
+  const cols = pond.cols || 6, rows = pond.rows || 6;
+  cell = Math.max(12, Math.floor(Math.min(availW / cols, availH / rows)));
+  W = cell * cols; H = cell * rows;
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.style.width = W + "px"; cv.style.height = H + "px";
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  waterPattern = null;
+}
+
+let waterPattern = null;
+function makeWater() {
+  const s = 220, o = document.createElement("canvas"); o.width = o.height = s;
+  const g = o.getContext("2d");
+  for (let k = 0; k < 26; k++) {
+    const x = Math.random() * s, y = Math.random() * s, rr = 14 + Math.random() * 34;
+    for (const dx of [-s, 0, s]) for (const dy of [-s, 0, s]) {
+      const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, rr);
+      gr.addColorStop(0, "rgba(255,255,255,0.10)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(x + dx, y + dy, rr, 0, Math.PI * 2); g.fill();
+    }
+  }
+  waterPattern = ctx.createPattern(o, "repeat");
+}
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+const mixCol = (a, b, t) => `rgb(${Math.round(lerp(a[0], b[0], t))},${Math.round(lerp(a[1], b[1], t))},${Math.round(lerp(a[2], b[2], t))})`;
+const center = (x, y) => [x * cell + cell / 2, y * cell + cell / 2];
+
+function drawWater() {
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, "#2f78b5"); g.addColorStop(1, "#1d4f86");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (!waterPattern) makeWater();
+  const t = view.time;
+  ctx.save(); ctx.fillStyle = waterPattern;
+  ctx.translate((t * 0.15) % 220, (t * 0.08) % 220); ctx.fillRect(-220, -220, W + 440, H + 440);
+  ctx.restore();
+  ctx.save(); ctx.fillStyle = waterPattern; ctx.globalAlpha = 0.7;
+  ctx.translate(-(t * 0.1) % 220, (t * 0.13) % 220); ctx.scale(1.4, 1.4); ctx.fillRect(-220, -220, W + 440, H + 440);
+  ctx.restore();
+}
+
+const FRESH = [104, 186, 72], OLD = [196, 182, 74];
+function drawLily(i, j, c) {
+  if (c.s >= MAXS - 20) return;
+  const idx = Math.floor(c.s / DENS);
+  const [cx, cy] = center(i, j);
+  if (idx >= 20) {                       // sinking: ripples
+    const k = (c.s - DEAD) / (MAXS - DEAD);
+    ctx.strokeStyle = `rgba(220,240,255,${0.5 * (1 - k)})`; ctx.lineWidth = Math.max(1, cell * 0.04);
+    ctx.beginPath(); ctx.arc(cx, cy, cell * (0.18 + 0.25 * k), 0, Math.PI * 2); ctx.stroke();
+    return;
+  }
+  const size = 1 - idx * 0.034;
+  const r = cell * 0.46 * size;
+  const age = idx / 19;
+  const steady = (c.bonus === BONUS.ADV || c.bonus === BONUS.NEG);
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(c.rot);
+  ctx.fillStyle = "rgba(0,20,40,0.25)";
+  ctx.beginPath(); ctx.ellipse(r * 0.08, r * 0.12, r, r, 0, 0, Math.PI * 2); ctx.fill();
+  const col = steady ? mixCol(FRESH, [70, 160, 140], 0.4) : mixCol(FRESH, OLD, age * age);
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, 0.32, Math.PI * 2 - 0.05); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(20,60,10,0.45)"; ctx.lineWidth = Math.max(1, r * 0.07); ctx.stroke();
+  if (r > 7) {
+    ctx.strokeStyle = "rgba(255,255,255,0.18)"; ctx.lineWidth = Math.max(0.8, r * 0.045);
+    ctx.beginPath();
+    for (let a = 0.9; a < 6.1; a += 0.95) { ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBonus(i, j, b) {
+  const [cx, cy] = center(i, j), s = cell;
+  ctx.save(); ctx.translate(cx, cy);
+  if (b === BONUS.SMALL) {
+    ctx.fillStyle = "#3aa2ff"; ctx.beginPath(); ctx.arc(0, 0, s * 0.09, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.7)"; ctx.beginPath(); ctx.arc(-s * 0.03, -s * 0.03, s * 0.03, 0, Math.PI * 2); ctx.fill();
+  } else if (b === BONUS.BIG) {
+    const p = 1 + 0.08 * Math.sin(view.time * 0.15);
+    ctx.scale(p, p);
+    ctx.fillStyle = "#ff9b1f"; ctx.beginPath(); ctx.arc(0, 0, s * 0.12, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#ffe08a"; ctx.lineWidth = Math.max(1, s * 0.025); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.beginPath(); ctx.arc(-s * 0.04, -s * 0.04, s * 0.035, 0, Math.PI * 2); ctx.fill();
+  } else if (b === BONUS.NEG) {
+    const h = s * 0.17;
+    ctx.fillStyle = "#7a5133"; ctx.fillRect(-h / 2, -h / 2, h, h);
+    ctx.fillStyle = "#5a3a22"; ctx.fillRect(-h / 2, h * 0.15, h, h * 0.35);
+  } else if (b === BONUS.ADV) {
+    const bob = Math.sin(view.time * 0.1) * s * 0.02;
+    ctx.translate(0, bob);
+    ctx.fillStyle = "#cfd8dc"; ctx.beginPath(); ctx.arc(0, 0, s * 0.14, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#78909c"; ctx.lineWidth = Math.max(1, s * 0.025); ctx.stroke();
+    ctx.fillStyle = "#37474f"; ctx.font = `bold ${Math.round(s * 0.2)}px sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("?", 0, s * 0.01);
+  }
+  ctx.restore();
+}
+
+function starPath(r1, r2) {
+  ctx.beginPath();
+  for (let k = 0; k < 10; k++) {
+    const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? r2 : r1;
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.closePath();
+}
+function drawStar(i, j) {
+  const [cx, cy] = center(i, j), s = cell;
+  const p = 1 + 0.1 * Math.sin(view.time * 0.12);
+  ctx.save(); ctx.translate(cx, cy);
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 0.45);
+  glow.addColorStop(0, "rgba(255,225,90,0.55)"); glow.addColorStop(1, "rgba(255,225,90,0)");
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, s * 0.45 * p, 0, Math.PI * 2); ctx.fill();
+  ctx.rotate(Math.sin(view.time * 0.03) * 0.2); ctx.scale(p, p);
+  starPath(s * 0.24, s * 0.1); ctx.fillStyle = "#ffcf3f"; ctx.fill();
+  ctx.strokeStyle = "#e0532f"; ctx.lineWidth = Math.max(1, s * 0.03); ctx.stroke();
+  ctx.restore();
+}
+
+function drawFrog(x, y, dir, hopT, alpha = 1) {
+  const s = cell * 0.36;
+  const ang = { up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 }[dir];
+  const hop = Math.sin(Math.PI * hopT);
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y);
+  ctx.fillStyle = "rgba(0,20,40,0.28)";
+  ctx.beginPath(); ctx.ellipse(s * 0.1, s * 0.25 + hop * s * 0.25, s * 0.8, s * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.translate(0, -hop * s * 0.5); ctx.scale(1 + hop * 0.22, 1 + hop * 0.22); ctx.rotate(ang);
+  const dark = "#2f7d1f", body = "#5fcf3a", belly = "#a6ec7c";
+  ctx.fillStyle = dark;                                   // legs
+  const stretch = hop * s * 0.5;
+  for (const sx of [-1, 1]) {
+    ctx.beginPath(); ctx.ellipse(sx * s * 0.62, s * 0.55 + stretch, s * 0.2, s * 0.42, sx * 0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(sx * s * 0.55, -s * 0.25, s * 0.13, s * 0.28, -sx * 0.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(0, s * 0.12, s * 0.62, s * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = belly; ctx.beginPath(); ctx.ellipse(0, s * 0.25, s * 0.32, s * 0.38, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = dark;
+  for (const [px, py, pr] of [[-0.25, 0.45, 0.09], [0.3, 0.3, 0.07], [0.05, 0.62, 0.06]]) {
+    ctx.beginPath(); ctx.arc(px * s, py * s, pr * s, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const sx of [-1, 1]) {                             // eyes
+    ctx.fillStyle = body; ctx.beginPath(); ctx.arc(sx * s * 0.32, -s * 0.5, s * 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(sx * s * 0.32, -s * 0.54, s * 0.17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(sx * s * 0.32, -s * 0.6, s * 0.09, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBee(b) {
+  const t = ease(b.t);
+  const [ax, ay] = center(b.ox, b.oy), [bx, by] = center(b.x, b.y);
+  const x = lerp(ax, bx, t), y = lerp(ay, by, t) - cell * 0.12 + Math.sin(view.time * 0.12 + b.phase) * cell * 0.04;
+  const s = cell * 0.25;
+  ctx.save(); ctx.translate(x, y); ctx.scale(b.face || -1, 1);
+  ctx.fillStyle = "rgba(0,20,40,0.2)"; ctx.beginPath(); ctx.ellipse(0, cell * 0.22, s * 0.9, s * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+  const flap = Math.abs(Math.sin(view.time * 0.9 + b.phase));
+  ctx.fillStyle = "rgba(235,248,255,0.8)"; ctx.strokeStyle = "rgba(120,160,190,0.7)"; ctx.lineWidth = Math.max(0.8, s * 0.06);
+  for (const [wx, rot] of [[-0.15, -0.5], [0.25, -0.2]]) {
+    ctx.save(); ctx.translate(wx * s, -s * 0.55); ctx.rotate(rot); ctx.scale(1, 0.35 + flap * 0.65);
+    ctx.beginPath(); ctx.ellipse(0, -s * 0.35, s * 0.32, s * 0.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.beginPath(); ctx.moveTo(-s * 1.05, 0); ctx.lineTo(-s * 0.75, -s * 0.12); ctx.lineTo(-s * 0.75, s * 0.12); ctx.closePath();
+  ctx.fillStyle = "#222"; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, s * 0.85, s * 0.6, 0, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = "#ffcc1f"; ctx.fillRect(-s, -s, 2 * s, 2 * s);
+  ctx.fillStyle = "#1e1e1e";
+  for (const sx of [-0.45, 0.02]) ctx.fillRect(sx * s, -s, s * 0.22, 2 * s);
+  ctx.restore();
+  ctx.strokeStyle = "#1e1e1e"; ctx.lineWidth = Math.max(0.8, s * 0.07);
+  ctx.beginPath(); ctx.ellipse(0, 0, s * 0.85, s * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = "#1e1e1e"; ctx.beginPath(); ctx.arc(s * 0.85, -s * 0.05, s * 0.36, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s * 0.98, -s * 0.14, s * 0.11, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#1e1e1e"; ctx.beginPath();
+  ctx.moveTo(s * 0.95, -s * 0.35); ctx.quadraticCurveTo(s * 1.1, -s * 0.7, s * 1.3, -s * 0.65);
+  ctx.moveTo(s * 0.8, -s * 0.38); ctx.quadraticCurveTo(s * 0.85, -s * 0.75, s * 1.05, -s * 0.8); ctx.stroke();
+  ctx.restore();
+}
+
+function drawBug(b) {
+  const t = ease(b.t);
+  const [ax, ay] = center(b.ox, b.oy), [bx, by] = center(b.x, b.y);
+  const x = lerp(ax, bx, t), y = lerp(ay, by, t);
+  const s = cell * 0.13;
+  const moving = b.t < 1;
+  const ang = moving ? Math.atan2(b.y - b.oy, b.x - b.ox) + Math.PI / 2 : Math.sin(view.time * 0.05 + b.phase) * 0.4;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  ctx.strokeStyle = "#111"; ctx.lineWidth = Math.max(0.8, s * 0.12);
+  const wig = moving ? Math.sin(view.time * 1.2) * 0.3 : 0;
+  ctx.beginPath();
+  for (const sy of [-0.4, 0.1, 0.55]) for (const sx of [-1, 1]) {
+    ctx.moveTo(sx * s * 0.5, sy * s); ctx.lineTo(sx * s * 1.15, (sy + sx * wig) * s);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(0, -s * 0.85, s * 0.42, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#e53a2a"; ctx.beginPath(); ctx.ellipse(0, s * 0.1, s * 0.8, s * 0.95, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, -s * 0.8); ctx.lineTo(0, s * 1.05); ctx.stroke();
+  ctx.fillStyle = "#111";
+  for (const [px, py] of [[-0.4, -0.25], [0.4, -0.25], [-0.45, 0.45], [0.45, 0.45]]) {
+    ctx.beginPath(); ctx.arc(px * s, py * s, s * 0.17, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.beginPath(); ctx.arc(-s * 0.3, -s * 0.45, s * 0.14, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawFx() {
+  for (const e of view.fx) {
+    const [cx, cy] = center(e.x, e.y), k = e.age / e.life;
+    if (e.kind === "text") {
+      ctx.save(); ctx.globalAlpha = 1 - k * k;
+      ctx.font = `800 ${Math.max(13, Math.round(cell * 0.32))}px "Trebuchet MS", sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,20,40,0.8)";
+      const yy = cy - cell * 0.4 - k * cell * 0.9;
+      const xx = Math.min(Math.max(cx, 60), W - 60);
+      ctx.strokeText(e.txt, xx, yy); ctx.fillStyle = e.col; ctx.fillText(e.txt, xx, yy);
+      ctx.restore();
+    } else if (e.kind === "puff") {
+      ctx.save(); ctx.globalAlpha = 1 - k; ctx.fillStyle = e.col;
+      for (let a = 0; a < 6; a++) {
+        const an = a * Math.PI / 3; ctx.beginPath();
+        ctx.arc(cx + Math.cos(an) * cell * 0.4 * k, cy + Math.sin(an) * cell * 0.4 * k, cell * 0.06 * (1 - k), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    } else if (e.kind === "burst") {
+      ctx.save(); ctx.translate(cx, cy);
+      for (let a = 0; a < 12; a++) {
+        const an = a * Math.PI / 6 + k; ctx.save(); ctx.globalAlpha = 1 - k;
+        ctx.translate(Math.cos(an) * cell * 1.6 * k, Math.sin(an) * cell * 1.6 * k); ctx.rotate(k * 6);
+        starPath(cell * 0.12, cell * 0.05); ctx.fillStyle = a % 2 ? "#ffcf3f" : "#ff8a3d"; ctx.fill(); ctx.restore();
+      }
+      ctx.restore();
+    } else if (e.kind === "splash") {
+      ctx.save(); ctx.strokeStyle = `rgba(230,245,255,${1 - k})`; ctx.lineWidth = Math.max(1.5, cell * 0.05);
+      for (let r = 0; r < 3; r++) {
+        const rr = cell * (0.1 + k * 0.7 - r * 0.12); if (rr <= 0) continue;
+        ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(230,245,255,${1 - k})`;
+      for (let a = 0; a < 7; a++) {
+        const an = a * 0.9, d = cell * 0.5 * k, h = Math.sin(Math.PI * Math.min(1, k * 1.6)) * cell * 0.4;
+        ctx.beginPath(); ctx.arc(cx + Math.cos(an) * d, cy + Math.sin(an) * d * 0.6 - h, cell * 0.05, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    } else if (e.kind === "sting") {
+      if (k < 0.7) drawFrog(cx, cy, pond.dir, 0, (1 - k / 0.7) * (Math.floor(e.age / 5) % 2 ? 0.3 : 1));
+      ctx.save(); ctx.globalAlpha = 1 - k;
+      ctx.font = `800 ${Math.max(14, Math.round(cell * 0.36))}px sans-serif`; ctx.textAlign = "center";
+      ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,20,40,0.8)";
+      const xx = Math.min(Math.max(cx, 50), W - 50);
+      ctx.strokeText("Autsch!", xx, cy - cell * 0.5 - k * cell * 0.5);
+      ctx.fillStyle = "#ff6b6b"; ctx.fillText("Autsch!", xx, cy - cell * 0.5 - k * cell * 0.5);
+      ctx.restore();
+    }
+  }
+}
+
+function render() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawWater();
+  if (!pond.L) return;
+  for (let i = 0; i < pond.cols; i++) for (let j = 0; j < pond.rows; j++) drawLily(i, j, pond.f[i][j]);
+  for (let i = 0; i < pond.cols; i++) for (let j = 0; j < pond.rows; j++) {
+    const c = pond.f[i][j];
+    if (c.bonus && c.s < DEAD) drawBonus(i, j, c.bonus);
+  }
+  if (!(game.state === "clear")) drawStar(pond.ex, pond.ey);
+  for (const b of pond.bugs) if (b.alive) drawBug(b);
+  if (game.state !== "dying") {
+    const f = view.frog, t = ease(f.t);
+    const [ax, ay] = center(f.ox, f.oy), [bx, by] = center(f.x, f.y);
+    drawFrog(lerp(ax, bx, t), lerp(ay, by, t), pond.dir, f.t < 1 ? f.t : 0);
+  }
+  for (const b of pond.bees) if (b.alive) drawBee(b);
+  drawFx();
+}
+
+/* ------------------------------- HUD / UI ------------------------------ */
+const fmt = n => n.toLocaleString("de-DE");
+let hudCache = "";
+function hud() {
+  const diff = game.score - game.shown;
+  if (diff) game.shown += Math.sign(diff) * Math.min(Math.abs(diff), Math.max(50, Math.ceil(Math.abs(diff) / 25)));
+  const lives = game.reserve + (game.state === "over" ? 0 : 1);
+  const key = `${game.level}|${game.shown}|${lives}`;
+  if (key === hudCache) return;
+  hudCache = key;
+  $("hLevel").textContent = game.level + 1;
+  $("hScore").textContent = fmt(game.shown);
+  $("lives").textContent = "♥".repeat(Math.max(0, lives));
+}
+
+function showOverlay(id) {
+  document.querySelectorAll(".overlay").forEach(o => o.classList.toggle("show", o.id === id));
+  if (id === "ovScores") renderScores();
+  if (id === "ovMenu") {
+    const sv = store.get(saveKey(), null);
+    const b = $("bContinue");
+    if (sv && sv.level > 0) { b.style.display = "block"; b.textContent = `Weiter: Level ${sv.level + 1}`; }
+    else b.style.display = "none";
+  }
+}
+function hideOverlays() { document.querySelectorAll(".overlay").forEach(o => o.classList.remove("show")); }
+function showBanner(t, sub) { const b = $("banner"); b.innerHTML = t + (sub ? `<small>${sub}</small>` : ""); b.style.display = "block"; }
+function hideBanner() { $("banner").style.display = "none"; }
+
+function renderScores(highlight) {
+  const list = store.get(scoresKey(), []);
+  const tb = $("hsTable");
+  $("hsMode").textContent = "Modus: " + MODES[mode];
+  if (!list.length) { tb.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">Noch keine Einträge. Los geht's!</td></tr>`; return; }
+  tb.innerHTML = "";
+  list.forEach((e, i) => {
+    const tr = document.createElement("tr"); if (i === highlight) tr.className = "me";
+    const cells = [String(i + 1) + ".", e.n, "Lv " + e.l, fmt(e.s)];
+    cells.forEach((v, k) => { const td = document.createElement("td"); td.textContent = v; if (k === 3) td.className = "s"; tr.appendChild(td); });
+    tb.appendChild(tr);
+  });
+}
+
+function finishOver() {
+  let hi;
+  if (game.pendingScore) {
+    const name = ($("name").value.trim() || "Frosch").slice(0, 12);
+    store.set("name", name);
+    const list = store.get(scoresKey(), []);
+    const entry = { n: name, s: game.pendingScore.s, l: game.pendingScore.l };
+    list.push(entry); list.sort((a, b) => b.s - a.s); list.length = Math.min(list.length, 10);
+    store.set(scoresKey(), list); hi = list.indexOf(entry);
+    game.pendingScore = null;
+  }
+  game.state = "menu";
+  if (hi != null && hi >= 0) { showOverlay("ovScores"); renderScores(hi); }
+  else showOverlay("ovMenu");
+}
+
+/* -------------------------------- input -------------------------------- */
+function press(dir) {
+  Sound.init();
+  if (game.state === "play" || game.state === "banner") {
+    if (game.state === "banner") { game.state = "play"; hideBanner(); }
+    if (game.queue.length < 3) game.queue.push(dir);
+  }
+}
+const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+  w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
+window.addEventListener("keydown", e => {
+  if (e.target && e.target.id === "name") { if (e.key === "Enter") finishOver(); return; }
+  if (KEYS[e.key]) { e.preventDefault(); if (!e.repeat) press(KEYS[e.key]); return; }
+  if (e.key === "Escape" || e.key === "p" || e.key === "P") {
+    if (game.state === "paused") game.resume(); else game.pause();
+  }
+  if (e.key === "Enter" || e.key === " ") {
+    if (game.state === "menu" && $("ovMenu").classList.contains("show")) { e.preventDefault(); game.newGame(); }
+  }
+});
+
+document.querySelectorAll(".dpad button").forEach(b => {
+  b.addEventListener("pointerdown", e => {
+    e.preventDefault(); press(b.dataset.dir);
+    b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 120);
+  });
+});
+
+let swipe = null;
+const stage = $("stage");
+stage.addEventListener("pointerdown", e => {
+  if (e.target.closest(".card")) return;
+  swipe = { x: e.clientX, y: e.clientY, id: e.pointerId, done: false };
+});
+stage.addEventListener("pointermove", e => {
+  if (!swipe || swipe.id !== e.pointerId || swipe.done) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  if (Math.hypot(dx, dy) > 22) {
+    press(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+    swipe.x = e.clientX; swipe.y = e.clientY;   // allow chaining several hops in one drag
+  }
+});
+const endSwipe = e => { if (swipe && swipe.id === e.pointerId) swipe = null; };
+stage.addEventListener("pointerup", endSwipe);
+stage.addEventListener("pointercancel", endSwipe);
+
+$("bPlay").onclick = () => game.newGame();
+$("bContinue").onclick = () => { const sv = store.get(saveKey(), null); game.newGame(sv || undefined); };
+$("bHelp").onclick = () => showOverlay("ovHelp");
+$("bScores").onclick = () => showOverlay("ovScores");
+$("bInstall").onclick = () => showOverlay("ovInstall");
+// The install button only appears where the APK sits next to the game (the GitHub Pages site),
+// not inside the Android app itself or on the Claude link.
+if (location.protocol.startsWith("http")) {
+  fetch("FrogJump.apk", { method: "HEAD" }).then(r => { if (r.ok) $("bInstall").style.display = "block"; }).catch(() => {});
+}
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => showOverlay("ovMenu"));
+$("bResume").onclick = () => game.resume();
+$("bQuit").onclick = () => { game.state = "menu"; hideBanner(); showOverlay("ovMenu"); };
+$("bOverOk").onclick = finishOver;
+$("bPause").onclick = () => { if (game.state === "paused") game.resume(); else game.pause(); };
+const soundBtn = $("bSound");
+const syncSound = () => { soundBtn.textContent = Sound.on ? "🔊" : "🔇"; };
+soundBtn.onclick = () => { Sound.on = !Sound.on; store.set("sound", Sound.on); Sound.init(); syncSound(); };
+syncSound();
+
+document.addEventListener("visibilitychange", () => { if (document.hidden) game.pause(); });
+window.addEventListener("resize", () => { layout(); });
+if (window.matchMedia && matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
+window.addEventListener("touchstart", () => { if (!document.body.classList.contains("touch")) { document.body.classList.add("touch"); layout(); } }, { once: true, passive: true });
+
+/* ------------------------------ main loop ------------------------------ */
+function frame(now) {
+  if (!game.last) game.last = now;
+  game.acc += Math.min(250, now - game.last); game.last = now;
+  let steps = 0;
+  while (game.acc >= TICK && steps < 6) {
+    if (game.state !== "paused" && game.state !== "menu" && game.state !== "over" && game.state !== "win") game.tick();
+    else view.time++;
+    game.acc -= TICK; steps++;
+  }
+  if (steps >= 6) game.acc = 0;
+  hud();
+  render();
+  requestAnimationFrame(frame);
+}
+
+// attract screen behind the menu: a small pond with a bee
+function setMode(m) {
+  mode = MODES[m] ? m : "grow"; store.set("mode", mode);
+  document.querySelectorAll(".modes button").forEach(b => {
+    const on = b.dataset.mode === mode; b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
+  });
+  pond.reset(4); layout();
+  if ($("ovMenu").classList.contains("show")) showOverlay("ovMenu");
+}
+document.querySelectorAll(".modes button").forEach(b => b.onclick = () => setMode(b.dataset.mode));
+setMode(store.get("mode", "grow"));
+layout();
+showOverlay("ovMenu");
+requestAnimationFrame(frame);
+
+// offline support when installed as a web app (only over http/https)
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
