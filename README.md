@@ -41,7 +41,15 @@ Steuerung: Pfeiltasten oder WASD, am Handy wischen oder das Steuerkreuz benutzen
 | `tools/build_apk.py` | Baut die APK ohne Android-SDK (danach mit `jarsigner` signieren) |
 | `android/` | Klassisches Android-Studio-Projekt (WebView), alternativ zum Skript |
 
-## Entstehung
+## Entstehung und Dank
 
-Entwickelt zusammen mit **Claude** (KI von Anthropic): Spielregeln aus dem Code des Windows-Remakes
-von 2005 übernommen und neu programmiert, mit eigener Grafik und eigenen Tönen.
+Entwickelt zusammen mit **Claude** (KI von Anthropic). Code, Grafik und Töne sind neu geschrieben;
+aus anderen Projekten wurden keine Bilder, Töne oder Programmteile übernommen.
+
+- **Perestroika** (1990) von Nikita Skripkin, Aleksander Okrug und Dmitry Chikin (Locis, Moskau): das Original-Spielprinzip.
+- **Toppler** (2005) von René Puschinger: Windows-Remake, dessen Spielregeln und Schwierigkeitswerte als Vorlage dienten
+  (Level-Tabelle ab Level 8 im Modus „Wachsend“). Vielen Dank!
+
+## Rechtliches
+
+[Impressum](https://agenticbas.github.io/FrogJump/impressum.html) · [Datenschutz](https://agenticbas.github.io/FrogJump/datenschutz.html)

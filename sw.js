@@ -1,7 +1,7 @@
 // Frog Jump service worker: keeps the game playable offline.
-const CACHE = "frogjump-v2";
+const CACHE = "frogjump-v3";
 const FILES = ["./", "index.html", "manifest.webmanifest", "thumb.jpg",
-  "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
+  "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "impressum.html", "datenschutz.html"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
