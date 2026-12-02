@@ -55,7 +55,7 @@ with sync_playwright() as p:
     j = next(m for m in joins if m["topic"] == f"realtime:frogjump-room-{code}")
     check("phx_join shape", j["payload"]["config"]["broadcast"] == {"self": False, "ack": False}
           and j["payload"]["config"]["presence"]["key"] == r["aId"] and j["payload"]["config"]["private"] is False
-          and j["payload"]["access_token"] == "ANON" and j["ref"] == j["join_ref"] and isinstance(j["ref"], str), j)
+          and "access_token" not in j["payload"] and j["ref"] == j["join_ref"] and isinstance(j["ref"], str), j)
     check("lobby topic", any(m["topic"] == "realtime:frogjump-lobby" for m in joins))
     tr = [f["m"] for f in frames if f["m"]["event"] == "presence" and f["m"]["topic"].endswith(code)]
     check("presence track shape", tr and tr[0]["payload"]["type"] == "presence" and tr[0]["payload"]["event"] == "track"

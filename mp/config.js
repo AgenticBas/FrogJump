@@ -3,5 +3,5 @@
 // The anon key is meant to be public; access is limited to Realtime channels.
 window.FJ_CONFIG = {
   supabaseUrl: "",       // e.g. "https://abcdefghijklmnop.supabase.co"
-  supabaseAnonKey: "",
+  supabaseAnonKey: "",   // the "Publishable key" (sb_publishable_...) or the legacy anon key
 };

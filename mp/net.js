@@ -17,7 +17,7 @@
  *     serializer sends; the server tolerates it). [ASSUMPTION: server accepts join_ref as string]
  *   - Topic "realtime:<channel>".
  *   - phx_join payload: {config:{broadcast:{self:false, ack:false}, presence:{key:<net.id>, enabled:true},
- *     postgres_changes:[], private:false}, access_token:<anon>}. [ASSUMPTION: "enabled:true" is accepted
+ *     postgres_changes:[], private:false}, access_token:<anon> (only for legacy JWT anon keys)}. [ASSUMPTION: "enabled:true" is accepted
  *     (newer servers use it to switch presence on; older ones ignore it)]
  *   - Join reply: event "phx_reply", same ref, payload {status:"ok"|"error", response:{...}}.
  *   - Presence: client sends event "presence" with {type:"presence", event:"track", payload:meta}
@@ -325,18 +325,18 @@
   };
   SupaChannel.prototype._sendJoin = function () {
     this.joinRef = this.sock.ref();
-    this.sock.push({
-      topic: this.topic, event: "phx_join", ref: this.joinRef, join_ref: this.joinRef,
-      payload: {
-        config: {
-          broadcast: { self: false, ack: false },
-          presence: { key: this.key, enabled: true },
-          postgres_changes: [],
-          "private": false
-        },
-        access_token: this.tr.anon
+    var payload = {
+      config: {
+        broadcast: { self: false, ack: false },
+        presence: { key: this.key, enabled: true },
+        postgres_changes: [],
+        "private": false
       }
-    });
+    };
+    // Only a legacy anon key is a JWT and may be sent as access_token. New publishable keys
+    // (sb_publishable_...) are not JWTs; without access_token the server uses the apikey.
+    if (/^eyJ/.test(this.tr.anon || "")) payload.access_token = this.tr.anon;
+    this.sock.push({ topic: this.topic, event: "phx_join", ref: this.joinRef, join_ref: this.joinRef, payload: payload });
   };
   SupaChannel.prototype._rejoinLater = function (ms) {
     var self = this;
