@@ -1,8 +1,14 @@
 # 🐸 Frog Jump
 
+> In meiner Grundschule standen drei Computer, und auf ihnen lief ein kleines Spiel namens **Frog Jump**:
+> Ein Frosch hüpfte von Seerose zu Seerose, die Blätter versanken nach und nach, und irgendwann kamen Bienen dazu.
+> Kaufen konnte man es nirgends, und nach der Grundschulzeit war es verschwunden.
+> Über die Jahre habe ich immer wieder danach gesucht, aber nie wiedergefunden.
+>
+> Auf der Spurensuche stellte sich heraus, dass es ein Nachbau des DOS-Klassikers *Perestroika* (auch *Toppler*, 1990) war.
+> Das Original habe ich zwar gefunden, „mein“ Frog Jump aber nicht. Also habe ich es aus der Erinnerung nachgebaut.
+
 Hüpf von Seerose zu Seerose bis zum Stern, bevor die Blätter versinken, und weich den Bienen aus.
-Ein Remake eines Frosch-Hüpfspiels, wie es um 2006 auf Windows-PCs lief, inspiriert vom
-DOS-Klassiker *Perestroika* (auch *Toppler*, 1990).
 
 **▶ Jetzt spielen:** https://agenticbas.github.io/FrogJump/
 
