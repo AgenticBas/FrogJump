@@ -113,8 +113,9 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
    Datenschutzerklärung erweitern (Daten, Zweck, Rechtsgrundlage, Speicherdauer, Empfänger, Löschung).
    Der Claude-Artefakt-Link kann keine externen Dienste aufrufen – das geht nur auf GitHub Pages und in der APK
    (dort dann `INTERNET`-Berechtigung im Manifest von `build_apk.py` ergänzen).
-3. **Online-Multiplayer (bis 10 Spieler, eigene Handys)**: Raumcode, ein Host simuliert und verteilt den Zustand,
-   Verbindung per WebRTC mit kostenlosem Signalisierungsdienst. Klappt nicht in jedem Mobilfunknetz (NAT).
+3. **Online-Multiplayer (bis 10 Spieler, eigene Handys)**: Konzept mit dem Nutzer abgestimmt, siehe
+   **`docs/multiplayer-konzept.md`** (Raumliste + Code, Host-Einstellungen, jeder auf eigenem Teich mit gleichem Seed,
+   Bienen-Geist beim Führenden mit Bonus-Fressen und Summen, Supabase Realtime in der EU).
    Ebenfalls in der Datenschutzerklärung beschreiben.
 4. Ideen ohne Termin: Modus „Frosch gegen Biene“ (ein Spieler steuert die Biene), Koop-Modus.
 
