@@ -102,7 +102,7 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
 - Der **Signierschlüssel ist nicht im Repo** (und darf nie hinein, `.gitignore` sperrt `*.keystore`). Sebastian hat ihn in
   `FrogJump-Android.zip` (Ordner `signing/`, dort steht auch das Passwort). Ohne denselben Schlüssel lässt sich ein Update
   nicht über die alte App installieren. Fehlt er: nachfragen, nicht einfach einen neuen erzeugen.
-- Die APK zielt auf `targetSdk 28`, `minSdk 24`, v1-Signatur, keine Berechtigungen. Wer `targetSdk ≥ 30` will, braucht
+- Die APK zielt auf `targetSdk 28`, `minSdk 24`, v1-Signatur, nur Berechtigung `INTERNET` (für Mehrspieler). Wer `targetSdk ≥ 30` will, braucht
   APK-Signatur v2 und ausgerichtete Ressourcen (zipalign) – dann besser das Android-SDK/Gradle-Projekt verwenden.
 - Prüfen ohne Gerät: die APK mit einem Parser auslesen (z. B. androguard 3.3.5), `jarsigner -verify`.
 
@@ -121,7 +121,7 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
 ## Geplante Erweiterungen (Reihenfolge mit dem Nutzer abgestimmt)
 
 1. **Partymodus (2–10 Spieler, ein Gerät, reihum)**: Namen eingeben, alle spielen dasselbe Level mit gleichem Zufall
-   (dafür einen seedbaren Zufallsgenerator statt `Math.random` in `pond` einführen), Rangliste nach jeder Runde,
+   (der seedbare Zufall existiert seit dem Mehrspieler-Umbau), Rangliste nach jeder Runde,
    Sieger nach z. B. 5 Runden. Keine Daten, keine Änderung an der Datenschutzerklärung nötig.
 2. **Online-Rangliste**: Supabase mit Rechenzentrum in der EU (Frankfurt), AVV abschließen (macht der Nutzer).
    Freiwilliges Häkchen „Online eintragen“, Hinweis auf öffentliche Namen und Spitznamen statt Klarnamen,
