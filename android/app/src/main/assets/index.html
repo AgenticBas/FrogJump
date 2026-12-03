@@ -1452,7 +1452,7 @@ function renderScores(highlight) {
   const list = store.get(scoresKey(), []);
   const tb = $("hsTable");
   $("hsMode").textContent = "Modus: " + MODES[mode] + (board.ok() ? " · nur dieses Gerät" : "");
-  if (!list.length) { hsMessage("Noch keine Einträge. Los geht's!"); return; }
+  if (!list.length) { hsMessage("Auf diesem Gerät noch keine Einträge im Modus „" + MODES[mode] + "“. Los geht's!"); return; }
   tb.innerHTML = "";
   list.forEach((e, i) => hsRow(tb, [[String(i + 1) + "."], [e.n], ["Lv " + e.l, "lv"], [fmt(e.s), "s"]], i === highlight ? "me" : ""));
 }
@@ -1474,7 +1474,11 @@ async function renderOnline(period, highlightId) {
     box.querySelectorAll("b").forEach((b, i) => b.textContent = names[i]);   // names as text, never as HTML
   }
   const rows = (data && data.rows) || [];
-  if (!rows.length) { hsMessage(period === "day" ? "Heute noch keine Einträge. Sei der Erste!" : "Noch keine Einträge."); return; }
+  if (!rows.length) {
+    hsMessage((period === "day" ? "Heute noch keine Einträge im Modus „" : period === "week" ? "Diese Woche noch keine Einträge im Modus „" : "Noch keine Einträge im Modus „")
+      + MODES[m] + "“. Setz nach einem Spiel das Häkchen „In die Online-Rangliste eintragen“ – dann stehst du hier!");
+    return;
+  }
   const tb = $("hsTable"); tb.innerHTML = "";
   const reported = store.get("reported", []);
   // only players with an own online entry may report (checked again on the server)
