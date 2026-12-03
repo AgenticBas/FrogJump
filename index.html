@@ -450,7 +450,13 @@ const pond = {
 
   fresh() { return this.L.startSize * DENS; },
   delay(r) { return ri(r, this.L.delayMax - this.L.delayMin) + this.L.delayMin; },
-  dist(x, y) { return (this.fx - x) ** 2 + (this.fy - y) ** 2; },
+  dist(x, y) {
+    // shared multiplayer ponds: bees chase / beetles flee the nearest frog of all players on this pond
+    let d = Infinity;
+    if (!mp.peers.length || PAD_FROG.has(game.state)) d = (this.fx - x) ** 2 + (this.fy - y) ** 2;
+    for (const p of mp.peers) d = Math.min(d, (p.x - x) ** 2 + (p.y - y) ** 2);
+    return d;
+  },
   ok(x, y) { return x >= 0 && y >= 0 && x < this.cols && y < this.rows; },
   // rngAnimals: bees, beetles, surprises (depend on the frog, may differ between players)
   ar(n) { return ri(this.ra, n); },
@@ -626,6 +632,16 @@ const pond = {
     }
   },
 
+  // shared pond, follower: no own simulation; lilies age locally between the owner's snapshots
+  followAdvance() {
+    for (let i = 0; i < this.cols; i++) for (let j = 0; j < this.rows; j++) {
+      if (i === this.ex && j === this.ey) continue;
+      const c = this.f[i][j];
+      if (c.bonus === BONUS.ADV || c.bonus === BONUS.NEG) continue;
+      if (c.s < MAXS) c.s = Math.min(MAXS, c.s + c.decay);
+    }
+  },
+
   bugEaten() {
     for (const b of this.bugs) if (b.alive && b.x === this.fx && b.y === this.fy) { b.alive = false; return true; }
     return false;
@@ -640,7 +656,31 @@ const pond = {
 /* ------------------------- multiplayer state ------------------------- */
 // Set by FJ.startMultiplayer (see window.FJ near the end of the script).
 const mp = { active: false, seed: "", cb: {}, savedMode: "grow", finished: false, lastKey: "",
-             leader: false, ghosts: [] };
+             leader: false, ghosts: [],
+             // shared ponds: one player per level ("owner") simulates, the others ("followers")
+             // play on the owner's snapshots and report what they change (docs/mp-contract.md)
+             shared: false, role: "owner", waitSnap: false, peers: [], taken: new Map() };
+const PAD_FROG = new Set(["banner", "play", "clear"]);   // states in which the own frog is on the pond
+const mpFollower = () => mp.active && mp.shared && mp.role === "follower";
+// change to the shared pond: followers send it to the owner, everyone else applies it directly
+function pondOp(op) {
+  if (mpFollower()) { mpCall("onPondOp", Object.assign({ level: game.level + 1 }, op)); return true; }
+  return false;
+}
+function applyPondOpLocal(op) {
+  const ok = (x, y) => Number.isInteger(x) && Number.isInteger(y) && pond.ok(x, y);
+  switch (op.t) {
+    case "bonus": if (ok(op.x, op.y)) pond.f[op.x][op.y].bonus = 0; break;
+    case "sink": if (ok(op.x, op.y)) pond.f[op.x][op.y].s = DEAD; break;
+    case "bug": for (const b of pond.bugs) if (b.alive && b.x === op.x && b.y === op.y) { b.alive = false; break; } break;
+    case "addBee": pond.addBee(); break;
+    case "addBug": pond.addBug(); break;
+    case "killBee": pond.killBee(); break;
+    case "spawn": { const c = pond.f[pond.sx][pond.sy]; if (c.s >= SAFE) c.s = pond.fresh(); c.decay = pond.L.startDecay; break; }
+    default: return false;
+  }
+  return true;
+}
 const mpCall = (name, arg) => { const f = mp.cb && mp.cb[name]; if (typeof f === "function") { try { f(arg); } catch (e) { console.warn("FJ " + name, e); } } };
 const NON_TICKING = new Set(["paused", "menu", "over", "win", "ghost", "done"]);
 
@@ -658,13 +698,28 @@ const game = {
     this.startLevel();
   },
 
-  startLevel() {
+  startLevel(respawn) {
     // multiplayer: same pond for everyone in this level (also on a retry); single player: fresh random seed
-    pond.reset(this.level, mp.active ? mp.seed + ":" + (this.level + 1) : null);
+    if (mp.active && mp.shared) {
+      // ask the multiplayer UI who simulates this level: owner (first one here) or follower
+      let role = "owner";
+      try { role = mp.cb.pondRole ? mp.cb.pondRole(this.level + 1) : "owner"; } catch (e) {}
+      mp.role = role === "follower" ? "follower" : "owner";
+      const keep = respawn && pond.L && (mp.role === "follower" || mp.peers.length);
+      if (keep) {
+        // back to the start lily of the running shared pond
+        pond.fx = pond.sx; pond.fy = pond.sy; pond.dir = "up";
+        view.frog = { x: pond.fx, y: pond.fy, ox: pond.fx, oy: pond.fy, t: 1 };
+        applyPondOpLocal({ t: "spawn" }); pondOp({ t: "spawn" });
+      } else pond.reset(this.level, mp.seed + ":" + (this.level + 1));
+      mp.waitSnap = mp.role === "follower" && !keep;   // stay in the banner until the owner's pond arrives
+      if (mp.role === "follower" && !keep) pondOp({ t: "spawn" });
+      mp.taken.clear();
+    } else pond.reset(this.level, mp.active ? mp.seed + ":" + (this.level + 1) : null);
     layout();
     if (!mp.active) store.set(saveKey(), { level: this.level, score: this.score, reserve: this.reserve, earned: this.earned, ticks: this.playTicks });
     this.queue = [];
-    this.state = "banner"; this.timer = 100;
+    this.state = "banner"; this.timer = 100; this.waitTicks = 0;
     showBanner(`Level ${this.level + 1}`, this.level === 0 ? "Hüpf zum Stern!" : (this.level === END_SWAP_FROM ? "Achtung: Der Stern kann jetzt wandern!" : ""));
     hud();
   },
@@ -687,9 +742,9 @@ const game = {
       case 1: this.die("trap"); view.text(x, y, "Falle!", "#ff6b6b"); break;
       case 2: this.addScore(B_ADVNEG); Sound.neg(); view.text(x, y, "Pech! " + B_ADVNEG, "#ff6b6b"); break;
       case 3: this.addLife(); break;
-      case 4: pond.addBee(); Sound.buzz(); view.text(x, y, "Neue Biene!", "#ffd54a"); break;
-      case 5: pond.addBug(); Sound.bug(); view.text(x, y, "Ein Käfer!", "#ff8a65"); break;
-      case 6: if (pond.hasBee()) { pond.killBee(); Sound.small(); view.text(x, y, "Biene weg!", "#9be37a"); } else this.addLife(); break;
+      case 4: if (!pondOp({ t: "addBee" })) pond.addBee(); Sound.buzz(); view.text(x, y, "Neue Biene!", "#ffd54a"); break;
+      case 5: if (!pondOp({ t: "addBug" })) pond.addBug(); Sound.bug(); view.text(x, y, "Ein Käfer!", "#ff8a65"); break;
+      case 6: if (pond.hasBee()) { if (!pondOp({ t: "killBee" })) pond.killBee(); Sound.small(); view.text(x, y, "Biene weg!", "#9be37a"); } else this.addLife(); break;
     }
   },
 
@@ -698,21 +753,25 @@ const game = {
     this.state = "dying"; this.deathKind = kind; this.timer = 80;
     if (kind === "bee") Sound.sting(); else Sound.splash();
     vibrate(kind === "bee" ? [80, 50, 160] : 220);
-    if (kind === "trap") pond.f[pond.fx][pond.fy].s = DEAD;
+    if (kind === "trap") { pond.f[pond.fx][pond.fy].s = DEAD; pondOp({ t: "sink", x: pond.fx, y: pond.fy }); }
     view.splash(pond.fx, pond.fy, kind === "bee");
   },
 
   tick() {
     view.update();
     this.playTicks++;                               // running game time (for the online plausibility check)
+    // shared pond with other frogs on it: the owner keeps it running while dying / in the banner
+    if (mp.active && mp.shared && mp.role === "owner" && mp.peers.length && this.state !== "play") pond.advance(this.level);
+    else if (mpFollower() && this.state !== "play") pond.followAdvance();
     if (this.state === "banner") {
+      if (mp.waitSnap) { this.timer = Math.max(this.timer, 1); if (++this.waitTicks > 360) mp.waitSnap = false; return; }   // max. 6 s
       if (--this.timer <= 0) { this.state = "play"; hideBanner(); }
       return;
     }
     if (this.state === "dying") {
       if (--this.timer <= 0) {
         if (this.reserve === 0) { if (mp.active) this.mpDead(); else this.gameOver(false); }
-        else { this.reserve--; this.startLevel(); }
+        else { this.reserve--; this.startLevel(true); }
       }
       return;
     }
@@ -740,10 +799,11 @@ const game = {
       if (this.checkClear()) return;
     }
 
-    pond.advance(this.level);
-    if (pond.bugEaten()) { this.addScore(B_BUG); Sound.big(); view.text(pond.fx, pond.fy, "+" + B_BUG, "#ffcf3f"); }
+    if (mpFollower()) pond.followAdvance(); else pond.advance(this.level);
+    if (pond.bugEaten()) { pondOp({ t: "bug", x: pond.fx, y: pond.fy }); this.addScore(B_BUG); Sound.big(); view.text(pond.fx, pond.fy, "+" + B_BUG, "#ffcf3f"); }
     if (!pond.frogSunk()) {
       const b = pond.takeBonus();
+      if (b && mpFollower()) { mp.taken.set(pond.fx + "," + pond.fy, performance.now() + 1500); pondOp({ t: "bonus", x: pond.fx, y: pond.fy }); }
       if (b === BONUS.SMALL) { this.addScore(B_SMALL); Sound.small(); view.text(pond.fx, pond.fy, "+" + B_SMALL, "#7fc8ff"); }
       else if (b === BONUS.BIG) { this.addScore(B_BIG); Sound.big(); view.text(pond.fx, pond.fy, "+" + B_BIG, "#ffb347"); }
       else if (b === BONUS.NEG) { this.addScore(B_NEG); Sound.neg(); view.text(pond.fx, pond.fy, String(B_NEG), "#c99a6b"); }
@@ -1100,7 +1160,7 @@ function drawFx() {
 function render() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawWater();
-  if (spec.on && spec.snap) { renderSpectator(); if (mp.ghosts.length) drawGhosts(); return; }
+  if (spec.on && spec.snap) { renderSpectator(); if (mp.peers.length) drawPeers(); if (mp.ghosts.length) drawGhosts(); return; }
   if (!pond.L) return;
   for (let i = 0; i < pond.cols; i++) for (let j = 0; j < pond.rows; j++) drawLily(i, j, pond.f[i][j]);
   for (let i = 0; i < pond.cols; i++) for (let j = 0; j < pond.rows; j++) {
@@ -1109,6 +1169,7 @@ function render() {
   }
   if (!(game.state === "clear")) drawStar(pond.ex, pond.ey);
   for (const b of pond.bugs) if (b.alive) drawBug(b);
+  if (mp.peers.length) drawPeers();
   if (game.state !== "dying" && game.state !== "ghost") {
     const f = view.frog, t = ease(f.t);
     const [ax, ay] = center(f.ox, f.oy), [bx, by] = center(f.x, f.y);
@@ -1117,6 +1178,46 @@ function render() {
   for (const b of pond.bees) if (b.alive) drawBee(b);
   drawFx();
   if (mp.ghosts.length) drawGhosts();
+}
+
+// Other players' frogs on a shared pond: slightly transparent, name above, crown for the leader.
+// Several frogs on one lily (e.g. at the start) are fanned out so that all of them and their names stay readable.
+const peerPos = {};
+const PEER_FAN = [0, -0.3, 0.3, -0.15, 0.15, -0.38, 0.38, -0.08, 0.08, 0.24];
+function drawPeers() {
+  const slots = {};
+  const ownOn = !spec.on && PAD_FROG.has(game.state);
+  if (ownOn) slots[pond.fx + "," + pond.fy] = 1;               // the own frog keeps the middle
+  const items = [];
+  for (const p of mp.peers) {
+    const id = String(p.id);
+    let q = peerPos[id];
+    if (!q || Math.abs(q.x - p.x) + Math.abs(q.y - p.y) > 3) q = peerPos[id] = { x: p.x, y: p.y };
+    q.x = lerp(q.x, p.x, 0.3); q.y = lerp(q.y, p.y, 0.3);
+    const key = Math.round(p.x) + "," + Math.round(p.y), k = slots[key] || 0;
+    slots[key] = k + 1;
+    items.push({ p, q, off: PEER_FAN[k % PEER_FAN.length], row: k });
+  }
+  for (const { p, q, off } of items) {
+    const [cx, cy] = center(q.x + off, q.y);
+    ctx.save(); ctx.globalAlpha = 0.7;
+    if (off) { ctx.translate(cx, cy); ctx.scale(0.8, 0.8); ctx.translate(-cx, -cy); }
+    drawFrogMP(cx, cy, p.dir || "up", 0, 0, !!p.crown);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.font = `700 ${Math.max(9, Math.round(cell * 0.22))}px system-ui, sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+  ctx.lineWidth = Math.max(2, cell * 0.06); ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.fillStyle = "#e8ffe0";
+  for (const { p, q, off, row } of items) {
+    if (!p.name) continue;
+    const [cx, cy] = center(q.x + off, q.y);
+    const ty = cy - cell * (p.crown ? 0.6 : 0.4) - (row % 2 ? cell * 0.2 : 0);   // neighbours' names on two lines
+    const w = ctx.measureText(p.name).width / 2 + 2, cols = spec.on && spec.snap ? spec.snap.cols : pond.cols;
+    const tx = Math.max(w, Math.min(cols * cell - w, cx));                     // keep names inside the pond
+    ctx.strokeText(p.name, tx, ty); ctx.fillText(p.name, tx, ty);
+  }
+  ctx.restore();
 }
 
 /* ---------------------- multiplayer: drawing helpers ---------------------- */
@@ -1264,7 +1365,7 @@ function renderSpectator() {
   }
   if (Array.isArray(sn.star)) drawStar(sn.star[0], sn.star[1]);
   for (const b of spec.bugs) drawBug(b);
-  if (spec.frog) {
+  if (spec.frog && !sn.noFrog) {
     const f = spec.frog, t = ease(f.t);
     const [ax, ay] = center(f.ox, f.oy), [bx, by] = center(f.x, f.y);
     const dir = Array.isArray(sn.frog) && ["up", "down", "left", "right"].includes(sn.frog[2]) ? sn.frog[2] : "up";
@@ -1614,11 +1715,12 @@ requestAnimationFrame(frame);
 // Contract: docs/mp-contract.md, section 1. Network and UI live in mp/net.js and mp/ui.js.
 function mpProgressData() {
   return { level: game.level + 1, score: game.score, lives: game.state === "ghost" ? 0 : game.reserve + 1,
-           alive: game.state !== "ghost", finished: mp.finished };
+           alive: game.state !== "ghost", finished: mp.finished,
+           own: mp.shared && mp.role === "owner" && game.state !== "ghost" && game.state !== "done" };
 }
 function mpProgress() {
   if (!mp.active) return;
-  const p = mpProgressData(), key = `${p.level}|${p.score}|${p.lives}|${p.alive}|${p.finished}`;
+  const p = mpProgressData(), key = `${p.level}|${p.score}|${p.lives}|${p.alive}|${p.finished}|${p.own}`;
   if (key === mp.lastKey) return;
   mp.lastKey = key; mpCall("onProgress", p);
 }
@@ -1634,6 +1736,7 @@ window.FJ = {
     if (!mp.active) mp.savedMode = mode;          // menu selection, restored in stopMultiplayer
     mp.active = true; mp.seed = String(o.seed == null ? randomSeed() : o.seed);
     mp.cb = o; mp.finished = false; mp.lastKey = ""; mp.leader = false; mp.ghosts = [];
+    mp.shared = !!o.shared; mp.role = "owner"; mp.waitSnap = false; mp.peers = []; mp.taken.clear();
     mode = o.mode === "fixed" ? "fixed" : "grow";   // only for this run, not stored
     spec.on = false; spec.snap = null;
     $("bPause").style.visibility = "hidden";
@@ -1649,6 +1752,7 @@ window.FJ = {
   stopMultiplayer() {
     if (!mp.active) return;
     mp.active = false; mp.cb = {}; mp.leader = false; mp.ghosts = []; mp.finished = false;
+    mp.shared = false; mp.role = "owner"; mp.waitSnap = false; mp.peers = []; mp.taken.clear();
     spec.on = false; spec.snap = null;
     mode = mp.savedMode;
     game.state = "menu"; game.queue = []; game.buzzUntil = 0; game.acc = 0;
@@ -1674,8 +1778,9 @@ window.FJ = {
       star: [pond.ex, pond.ey], frog: [pond.fx, pond.fy, pond.dir],
       hop: view.frog.t < 1 ? Math.round(view.frog.t * 100) / 100 : 0,
       cells, bonus,
-      bees: pond.bees.filter(b => b.alive).map(b => [b.x, b.y, b.face || -1]),
-      bugs: pond.bugs.filter(b => b.alive).map(b => [b.x, b.y]),
+      // bees: [x, y, face, index, speed], bugs: [x, y, index, speed] (index/speed: shared ponds)
+      bees: pond.bees.map((b, i) => b.alive ? [b.x, b.y, b.face || -1, i, b.speed] : null).filter(Boolean),
+      bugs: pond.bugs.map((b, i) => b.alive ? [b.x, b.y, i, b.speed] : null).filter(Boolean),
       buzzUntil: game.buzzed() ? game.buzzUntil : 0,
     };
   },
@@ -1721,6 +1826,73 @@ window.FJ = {
   },
 
   setLeader(isLeader) { mp.leader = !!isLeader; },
+
+  /* ---- shared ponds (settings.ponds = "shared") ---- */
+  // own frog for the others: { level, x, y, dir, on } (on: frog is visible on the pond)
+  frog() {
+    if (!mp.active) return null;
+    return { level: game.level + 1, x: pond.fx, y: pond.fy, dir: pond.dir, on: PAD_FROG.has(game.state) };
+  },
+  // other frogs on my pond: [{ id, name, x, y, dir, crown }]
+  setPeers(list) {
+    mp.peers = (Array.isArray(list) ? list : []).filter(p => p && isFinite(p.x) && isFinite(p.y))
+      .map(p => ({ id: p.id, name: String(p.name || "").slice(0, 12), x: +p.x, y: +p.y, dir: p.dir, crown: !!p.crown }));
+  },
+  role() { return mp.active && mp.shared ? mp.role : null; },
+  // runtime change: "owner" continues the pond as it is now, "follower" waits for snapshots
+  setPondRole(role) {
+    if (!mp.active || !mp.shared) return;
+    mp.role = role === "follower" ? "follower" : "owner";
+    mpProgress();
+  },
+  // follower: take over the owner's snapshot of my level
+  applyPondSnap(sn) {
+    if (!mpFollower() || !sn || !pond.L || sn.level !== game.level + 1 || sn.cols !== pond.cols || sn.rows !== pond.rows) return false;
+    const cells = String(sn.cells || ""), bon = String(sn.bonus || ""), BON = { s: BONUS.SMALL, b: BONUS.BIG, n: BONUS.NEG, a: BONUS.ADV };
+    const t = performance.now();
+    mp.taken.forEach((until, k) => { if (until < t) mp.taken.delete(k); });
+    pond.adv = null;
+    for (let j = 0; j < pond.rows; j++) for (let i = 0; i < pond.cols; i++) {
+      const k = j * pond.cols + i, ch = cells[k], c = pond.f[i][j];
+      if (ch === ".") c.s = MAXS;
+      else if (ch === "r") { if (c.s < DEAD) c.s = DEAD; }
+      else {
+        const idx = SIZE_CHARS.indexOf(ch);
+        if (idx >= 0) {
+          if (c.s >= DEAD) c.rot = Math.random() * Math.PI * 2;      // lily came back
+          const target = idx * DENS + DENS / 2;
+          if (Math.abs(c.s - target) > DENS * 0.75) c.s = target;     // keep the local ageing when close enough
+        }
+      }
+      c.bonus = mp.taken.has(i + "," + j) ? 0 : (BON[bon[k]] || 0);
+      if (c.bonus === BONUS.ADV) pond.adv = [i, j];
+    }
+    if (Array.isArray(sn.star)) { pond.ex = sn.star[0] | 0; pond.ey = sn.star[1] | 0; }
+    const upd = (list, items, isBee) => {
+      const seen = new Set();
+      for (const a of Array.isArray(items) ? items : []) {
+        const idx = (isBee ? a[3] : a[2]) | 0;
+        if (idx < 0 || idx > 40) continue;
+        seen.add(idx);
+        while (list.length <= idx) list.push({ alive: false, x: 0, y: 0, ox: 0, oy: 0, t: 1, phase: 0, speed: 0, cnt: 0, last: "y", face: -1 });
+        const b = list[idx];
+        if (!b.alive) Object.assign(b, { alive: true, x: a[0], y: a[1], ox: a[0], oy: a[1], t: 1, phase: Math.random() * 10, cnt: 0 });
+        else pond.place(b, a[0], a[1]);
+        b.speed = (isBee ? a[4] : a[3]) | 0 || b.speed;
+        if (isBee) b.face = a[2] || -1;
+      }
+      list.forEach((b, i) => { if (!seen.has(i)) b.alive = false; });
+    };
+    upd(pond.bees, sn.bees, true);
+    upd(pond.bugs, sn.bugs, false);
+    mp.waitSnap = false;
+    return true;
+  },
+  // owner: a follower changed the shared pond ({ t: "bonus"|"sink"|"bug"|"addBee"|"addBug"|"killBee"|"spawn", x, y })
+  applyPondOp(op) {
+    if (!mp.active || !mp.shared || mp.role !== "owner" || !op || !pond.L || op.level !== game.level + 1) return false;
+    return applyPondOpLocal({ t: String(op.t), x: Math.round(Number(op.x)), y: Math.round(Number(op.y)) });
+  },
 };
 
 // offline support when installed as a web app (only over http/https)

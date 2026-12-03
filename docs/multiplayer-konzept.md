@@ -54,6 +54,26 @@ und ärgert den Führenden; die Runde endet, wenn alle tot sind.
 - Läuft auf GitHub Pages und in der APK (dort `INTERNET`-Berechtigung ergänzen), **nicht** im Claude-Artefakt.
 - Supabase-URL und anon key liefert Sebastian; Zugriffsregeln so, dass nur Realtime-Kanäle genutzt werden.
 
+## Gemeinsame Teiche (Host-Einstellung „Teiche“, Dezember 2026)
+- „Jeder eigener“ (Standard): wie oben, jeder auf seinem eigenen Teich mit gleichem Seed.
+- „Gemeinsam“: Alle im selben Level hüpfen auf **einem** Teich und sehen sich (halbdurchsichtige Frösche mit Namen,
+  mehrere auf einem Blatt werden aufgefächert). Wer ein Level nicht schafft, bleibt dort; wer weiterkommt, trifft
+  die, die schon im nächsten Level sind.
+- Ein Gerät pro Level rechnet („Besitzer“ = wer zuerst dort ist, bei Gleichstand kleinere ID). Es schickt ca. 8×/s den
+  Teich; die anderen („Folgende“) spielen darauf, prüfen Tod/Stern selbst und melden Änderungen (Bonus genommen,
+  Käfer gefressen, Falle, Überraschungen, Wiedereinstieg am Startblatt) an den Besitzer.
+- Bienen jagen den nächsten Frosch, Käfer fliehen vor dem nächsten, der Stern weicht dem nächsten aus.
+- Verlässt der Besitzer das Level (Stern, Tod, Verbindung weg), übernimmt der Folgende mit der kleinsten ID mit
+  seiner Kopie des Teichs (Blattgrößen leicht gerundet, kaum sichtbar).
+- Ein verlorenes Leben bringt einen zurück aufs Startblatt **desselben** Teichs (frisches Startblatt), solange noch andere dort sind.
+
+## Geister (Anpassung Dezember 2026, Wunsch von Sebastian)
+- Geister ärgern weiterhin nur den Führenden (bei gemeinsamen Teichen: in dessen Level) – sonst könnte man Einzelne gezielt mobben;
+  durch das Level des Führenden müssen früher oder später alle.
+- Höchstens **5 Geister gleichzeitig** (die zuerst Ausgeschiedenen); weitere schauen nur zu.
+- Geister fliegen langsamer (4,5 statt 7 Felder/s).
+- Abklingzeit beim Summen steigt mit der Zahl der Geister: +30 % je weiterem Geist (Normal 5 s → 6,5 s bei 2, 11 s bei 5).
+
 ## Datenschutz (im selben Schritt umsetzen)
 - Neu: Spitzname, Raumname/-code, Spielstände der Runde und Verbindungsdaten (IP) bei Supabase, nur für die Dauer
   der Runde, nichts dauerhaft gespeichert.

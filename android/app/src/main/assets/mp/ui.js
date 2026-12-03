@@ -17,8 +17,11 @@
   const PROGRESS_GAP = 500;      // progress at most 2x per second
   const COUNTDOWN_MS = 3000;      // 3-2-1 before every round
   const TICK_MS = 125;           // snapshots ~8x per second, ghost position at most 8x per second
-  const GHOST_SPEED = 7;         // cells per second for keys / d-pad
-  const MSG_EVENTS = ["settings", "start", "progress", "snap", "ghost", "act", "buzzed", "end", "lobby"];
+  const GHOST_SPEED = 4.5;       // cells per second for keys / d-pad
+  const MAX_GHOSTS = 5;          // at most 5 bee ghosts at a time; further dead players only watch
+  const BUZZ_PER_GHOST = 0.3;    // buzz cooldown grows by 30 % for every further active ghost
+  const FROG_STALE = 3000;       // other frogs on a shared pond disappear after 3 s without news
+  const MSG_EVENTS = ["settings", "start", "progress", "snap", "ghost", "act", "buzzed", "end", "lobby", "frog", "pop"];
 
   /* ------------------------------- helpers ------------------------------- */
   const now = () => performance.now();
@@ -260,6 +263,8 @@
   const segLives = seg([["1", "1 Leben"], ["3", "3 Leben"]], v => hostSet("lives", +v));
   const segMode = seg([["grow", "Wachsend"], ["fixed", "Klassisch"]], v => hostSet("mode", v));
   const segBuzz = seg([["off", "Aus"], ["soft", "Sanft"], ["normal", "Normal"]], v => hostSet("buzz", v));
+  const segPonds = seg([["own", "Jeder eigener"], ["shared", "Gemeinsam"]], v => hostSet("ponds", v));
+  const pondsHint = el("div", { class: "mp-hint" });
   const roomWait = el("p", { class: "mp-wait" });
   const bStart = el("button", { class: "btn", type: "button", text: "Start" });
   const bInvite = el("button", { class: "mp-invite", type: "button", text: "📤 Freunde einladen" });
@@ -274,6 +279,7 @@
     playersUl,
     el("div", { class: "mp-label", text: "Leben" }), segLives,
     el("div", { class: "mp-label", text: "Modus" }), segMode,
+    el("div", { class: "mp-label", text: "Teiche" }), segPonds, pondsHint,
     el("div", { class: "mp-label", text: "Summen der Geister" }), segBuzz,
     roomWait,
     bStart,
@@ -318,7 +324,7 @@
 
   /* -------------------------------- state -------------------------------- */
   let net = null, room = null, unwatch = null, myName = "";
-  let settings = { lives: 3, mode: "grow", buzz: "soft" };
+  let settings = { lives: 3, mode: "grow", buzz: "soft", ponds: "own" };
   let roundNo = 0;
   let G = null;            // state of the current round (null when no round is running)
   let lastRanking = null;
@@ -330,6 +336,7 @@
       lives: s.lives === 1 ? 1 : 3,
       mode: s.mode === "fixed" ? "fixed" : "grow",
       buzz: BUZZ.hasOwnProperty(s.buzz) ? s.buzz : "soft",
+      ponds: s.ponds === "shared" ? "shared" : "own",
     };
   }
   function sanitizeProg(p) {
@@ -337,6 +344,7 @@
     return {
       level: clamp(Math.floor(num(p.level, 1)), 1, 99), score: Math.floor(num(p.score, 0)),
       lives: Math.floor(num(p.lives, 0)), alive: p.alive !== false, finished: !!p.finished,
+      own: !!p.own, outAt: num(p.outAt, 0),
     };
   }
   const players = () => (room ? room.players() : []);
@@ -534,6 +542,10 @@
     segLives.set(settings.lives, !host);
     segMode.set(settings.mode, !host);
     segBuzz.set(settings.buzz, !host);
+    segPonds.set(settings.ponds, !host);
+    pondsHint.textContent = settings.ponds === "shared"
+      ? "Alle im selben Level hüpfen auf demselben Teich und sehen sich."
+      : "Jeder hat seinen eigenen Teich (gleiche Blätter für alle).";
     bStart.style.display = host ? "" : "none";
     bStart.disabled = ps.length < 1;
     const hn = (ps.find(p => p.isHost) || {}).name;
@@ -634,9 +646,25 @@
       update();
     },
     snap(p, from) {
-      if (!G || !G.ghost || from !== G.leaderId) return;
+      if (!G) return;
       if (!(p.cols > 0 && p.rows > 0 && p.cols <= 64 && p.rows <= 64) || typeof p.cells !== "string") return;
-      G.snap = p;
+      if (!shared()) { if (G.ghost && from === G.leaderId) G.snap = p; return; }
+      const lv = Math.floor(num(p.level, 0));
+      if (from !== ownerOf(lv)) return;
+      const me = G.prog[net.id];
+      if (!G.ghost && me && lv === me.level && FJ.role && FJ.role() === "follower") { try { FJ.applyPondSnap(p); } catch (e) {} }
+      if (G.ghost && lv === leaderLevel()) G.snap = Object.assign({}, p, { noFrog: true });   // frogs come as peers
+    },
+    frog(p, from) {
+      if (!G || !G.roster.has(from)) return;
+      const x = num(p.x, NaN), y = num(p.y, NaN);
+      if (!isFinite(x) || !isFinite(y)) return;
+      G.frogs.set(from, { level: Math.floor(num(p.level, 0)), x, y, dir: String(p.dir || "up"), on: !!p.on, t: now() });
+    },
+    pop(p, from) {
+      // a follower changed the shared pond I simulate
+      if (!G || G.ended || !G.roster.has(from) || !FJ.role || FJ.role() !== "owner") return;
+      try { FJ.applyPondOp(p); } catch (e) {}
     },
     ghost(p, from) {
       if (!G || !G.roster.has(from)) return;
@@ -647,28 +675,31 @@
       else G.ghosts.set(from, { x, y, px: x, py: y, t });
     },
     act(p, from) {
-      if (!G || G.ended || !amLeader() || !G.roster.has(from)) return;
+      if (!G || G.ended || !G.roster.has(from)) return;
       const pr = G.prog[from];
       if (!pr || active(pr)) return;              // only ghosts may act
+      if (!activeGhosts().includes(from)) return; // and only the (max. 5) active ones
       if (p.type === "eat") {
+        if (!handlesEat()) return;
         const x = Math.round(num(p.x, -1)), y = Math.round(num(p.y, -1));
         if (x < 0 || y < 0 || x > 63 || y > 63) return;
         try { FJ.applyGhostAction({ type: "eat", x, y }); } catch (e) {}
       } else if (p.type === "buzz") {
         const b = BUZZ[G.settings.buzz];
-        if (!b || now() < G.buzzEnd) return;
+        if (!amLeader() || !b || now() < G.buzzEnd) return;
         let done = false;
         try { done = FJ.applyGhostAction({ type: "buzz", ms: b.ms }) !== false; } catch (e) {}
         if (!done) return;
-        G.buzzEnd = now() + b.cd;
-        send("buzzed", { until: Date.now() + b.cd, left: b.cd });
+        const cd = buzzCooldown(b);
+        G.buzzEnd = now() + cd;
+        send("buzzed", { until: Date.now() + cd, left: cd });
         renderGhostButtons();
       }
     },
     buzzed(p, from) {
       if (!G || !G.roster.has(from)) return;
       // device clocks differ: prefer the relative "left", fall back to the absolute time
-      const left = clamp(num(p.left, num(p.until, 0) - Date.now()), 0, 15000);
+      const left = clamp(num(p.left, num(p.until, 0) - Date.now()), 0, 30000);
       G.buzzEnd = Math.max(G.buzzEnd, now() + left);
       renderGhostButtons();
     },
@@ -688,6 +719,47 @@
   /* -------------------------------- round -------------------------------- */
   const active = pr => pr.alive && !pr.finished;
   const amLeader = () => !!G && !!net && G.leaderId === net.id && !G.ghost;
+  const shared = () => !!G && G.settings.ponds === "shared";
+  const leaderLevel = () => { const p = G && G.leaderId ? G.prog[G.leaderId] : null; return p ? p.level : 0; };
+  // shared ponds: the player who simulates a level (claims "own"; on a tie the smaller id wins)
+  function ownerOf(level, excludeMe) {
+    let best = null;
+    G.roster.forEach((info, id) => {
+      const p = G.prog[id];
+      if (info.gone || !p || !active(p) || !p.own || p.level !== level || (excludeMe && id === net.id)) return;
+      if (best === null || id < best) best = id;
+    });
+    return best;
+  }
+  function pondRole(level) { return G && shared() && ownerOf(level, true) ? "follower" : "owner"; }
+  // eat requests go to whoever simulates the pond the leader is on
+  function handlesEat() {
+    if (!shared()) return amLeader();
+    const me = G.prog[net.id];
+    return !G.ghost && !!me && me.level === leaderLevel() && FJ.role && FJ.role() === "owner";
+  }
+  // dead/finished players, earliest first; only the first MAX_GHOSTS are bee ghosts
+  function activeGhosts() {
+    const out = [];
+    G.roster.forEach((info, id) => { const p = G.prog[id]; if (!info.gone && p && !active(p)) out.push([p.outAt || Infinity, id]); });
+    return out.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)).slice(0, MAX_GHOSTS).map(e => e[1]);
+  }
+  const amActiveGhost = () => !!G && G.ghost && activeGhosts().includes(net.id);
+  const buzzCooldown = b => Math.round(b.cd * (1 + BUZZ_PER_GHOST * Math.max(0, activeGhosts().length - 1)));
+  // shared ponds: settle who simulates my level (two owners -> smaller id stays; no owner -> smallest follower takes over)
+  function settleRole() {
+    if (!shared() || G.ghost || !FJ.role) return;
+    const me = net.id, p = G.prog[me], role = FJ.role();
+    if (!p || !active(p) || !role) return;
+    if (role === "owner") {
+      const other = ownerOf(p.level, true);
+      if (other && other < me) { try { FJ.setPondRole("follower"); } catch (e) {} }
+    } else if (!ownerOf(p.level, true)) {
+      let first = me;
+      G.roster.forEach((info, id) => { const q = G.prog[id]; if (!info.gone && q && active(q) && q.level === p.level && id < first) first = id; });
+      if (first === me) { try { FJ.setPondRole("owner"); } catch (e) {} }
+    }
+  }
 
   function beginRound(seed, round) {
     endRound();
@@ -701,7 +773,8 @@
     const g = G = {
       round, seed, settings: Object.assign({}, settings), roster, prog,
       leaderId: null, wasLeader: false, ghost: false, ended: false,
-      snap: null, ghosts: new Map(), my: { x: -1, y: -1, sentX: NaN, sentY: NaN, sentAt: 0 },
+      snap: null, ghosts: new Map(), frogs: new Map(), frogSent: "", frogAt: 0,
+      my: { x: -1, y: -1, sentX: NaN, sentY: NaN, sentAt: 0 },
       buzzEnd: 0, lastProg: 0, progTimer: 0, tick: 0, raf: 0, endTimer: 0, rankKey: "", lastFrame: now(),
     };
     hideAll();
@@ -713,7 +786,9 @@
     // 3-2-1 so that everybody really starts together
     countdown(g, () => {
       FJ.startMultiplayer({
-        seed, mode: g.settings.mode, lives: g.settings.lives,
+        seed, mode: g.settings.mode, lives: g.settings.lives, shared: g.settings.ponds === "shared",
+        pondRole: lv => (G === g ? pondRole(lv) : "owner"),
+        onPondOp: safe(op => { if (G === g) send("pop", op); }),
         onProgress: safe(p => { if (G === g) onMyProgress(p); }),
         onDead: safe(() => { if (G === g) onMyOut("dead"); }),
         onFinished: safe(() => { if (G === g) onMyOut("finished"); }),
@@ -757,6 +832,7 @@
     clearInterval(g.tick); clearTimeout(g.progTimer); clearTimeout(g.endTimer); cancelAnimationFrame(g.raf);
     try { FJ.setLeader(false); } catch (e) {}
     try { FJ.setGhosts([]); } catch (e) {}
+    try { if (FJ.setPeers) FJ.setPeers([]); } catch (e) {}
     G = null;
     held.clear(); drag = null;
     document.body.classList.remove("mp-game", "mp-ghost");
@@ -765,7 +841,7 @@
 
   function onMyProgress(p) {
     const me = net.id, prev = G.prog[me], cur = sanitizeProg(p);
-    if (G.ghost) { cur.alive = prev.alive; cur.finished = prev.finished; }   // stays a ghost
+    if (G.ghost) { cur.alive = prev.alive; cur.finished = prev.finished; cur.outAt = prev.outAt; cur.own = false; }   // stays a ghost
     G.prog[me] = cur;
     const important = !prev || prev.alive !== cur.alive || prev.finished !== cur.finished || prev.level !== cur.level || prev.lives !== cur.lives;
     sendProgress(important);
@@ -775,6 +851,7 @@
     const pr = G.prog[net.id];
     if (kind === "dead") pr.alive = false; else pr.finished = true;
     if (kind === "dead") pr.lives = 0;
+    pr.outAt = Date.now();
     becomeGhost();
     sendProgress(true);
     update();
@@ -796,11 +873,7 @@
     });
     return best;
   }
-  function ghostIds() {
-    const out = [];
-    G.roster.forEach((info, id) => { const p = G.prog[id]; if (!info.gone && p && !active(p) && id !== G.leaderId) out.push(id); });
-    return out;
-  }
+  function ghostIds() { return activeGhosts().filter(id => id !== G.leaderId); }
 
   function update() {
     if (!G) return;
@@ -815,6 +888,7 @@
       try { FJ.setLeader(leaderNow); } catch (e) {}
       if (!leaderNow) { try { FJ.setGhosts([]); } catch (e) {} }
     }
+    settleRole();
     renderBar();
     if (isHost()) checkEnd();
   }
@@ -873,7 +947,7 @@
     const rows = [];
     G.roster.forEach((info, id) => rows.push({ id, info, p: G.prog[id] || { level: 1, score: 0, alive: true } }));
     rows.sort((a, b) => b.p.level - a.p.level || b.p.score - a.p.score || (a.id < b.id ? -1 : 1));
-    const key = rows.map(r => [r.id, r.info.gone, r.p.level, r.p.score, r.p.alive, r.p.finished].join(",")).join("|") + "#" + G.leaderId + G.ghost;
+    const key = rows.map(r => [r.id, r.info.gone, r.p.level, r.p.score, r.p.alive, r.p.finished].join(",")).join("|") + "#" + G.leaderId + G.ghost + amActiveGhost();
     if (key !== G.rankKey) {
       G.rankKey = key;
       rankBox.textContent = "";
@@ -889,14 +963,15 @@
     if (G.ghost) {
       const lead = G.leaderId ? G.roster.get(G.leaderId) : null;
       ghostLbl.textContent = "";
-      if (lead) ghostLbl.append("👻 Du bist ein Geist. Ärgere ", el("b", { text: lead.name }), "!");
-      else ghostLbl.append("👻 Alle sind raus – gleich gibt es die Rangliste.");
+      if (!lead) ghostLbl.append("👻 Alle sind raus – gleich gibt es die Rangliste.");
+      else if (!amActiveGhost()) ghostLbl.append("👀 Alle " + MAX_GHOSTS + " Geisterplätze sind belegt – du schaust ", el("b", { text: lead.name }), " zu.");
+      else ghostLbl.append("👻 Du bist ein Geist. Ärgere ", el("b", { text: lead.name }), "!");
       renderGhostButtons();
     }
   }
   function renderGhostButtons() {
     if (!G || !G.ghost) return;
-    const noLeader = !G.leaderId;
+    const noLeader = !G.leaderId || !amActiveGhost();
     bEat.disabled = noLeader;
     if (!BUZZ[G.settings.buzz]) { bBuzz.style.display = "none"; return; }
     const left = G.buzzEnd - now();
@@ -906,12 +981,12 @@
   }
   function flash(b) { b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 180); }
   bEat.addEventListener("click", safe(() => {
-    if (!G || !G.ghost || !G.leaderId || G.my.x < 0) return;
+    if (!G || !amActiveGhost() || !G.leaderId || G.my.x < 0) return;
     send("act", { type: "eat", x: Math.round(G.my.x), y: Math.round(G.my.y) });
     flash(bEat);
   }));
   bBuzz.addEventListener("click", safe(() => {
-    if (!G || !G.ghost || !G.leaderId || !BUZZ[G.settings.buzz] || now() < G.buzzEnd) return;
+    if (!G || !amActiveGhost() || !G.leaderId || !BUZZ[G.settings.buzz] || now() < G.buzzEnd) return;
     send("act", { type: "buzz" });
     flash(bBuzz);
   }));
@@ -975,19 +1050,34 @@
   }
   function ghostList(includeMe) {
     const out = [], t = now();
+    const act = activeGhosts();
     G.ghosts.forEach((g, id) => {
       const info = G.roster.get(id), p = G.prog[id];
-      if (!info || info.gone || !p || active(p) || id === net.id) return;
+      if (!info || info.gone || !p || active(p) || id === net.id || !act.includes(id)) return;
       const k = Math.min(1, (t - g.t) / 130);
       out.push({ id, name: info.name, x: g.px + (g.x - g.px) * k, y: g.py + (g.y - g.py) * k, me: false });
     });
-    if (includeMe && G.my.x >= 0) out.push({ id: net.id, name: myName, x: G.my.x, y: G.my.y, me: true });
+    if (includeMe && G.my.x >= 0 && act.includes(net.id)) out.push({ id: net.id, name: myName, x: G.my.x, y: G.my.y, me: true });
     return out;
   }
 
+  // other frogs on the same shared pond (for followers/owners: my level; for ghosts: the leader's level)
+  function peerList(level) {
+    const out = [], t = now();
+    G.frogs.forEach((f, id) => {
+      const info = G.roster.get(id), p = G.prog[id];
+      if (id === net.id || !info || info.gone || !p || !active(p) || !f.on || f.level !== level || t - f.t > FROG_STALE) return;
+      out.push({ id, name: info.name, x: f.x, y: f.y, dir: f.dir, crown: id === G.leaderId });
+    });
+    return out;
+  }
   function frame() {
     const t = now(), dt = Math.min(0.1, (t - G.lastFrame) / 1000);
     G.lastFrame = t;
+    if (shared() && FJ.setPeers) {
+      const me = G.prog[net.id];
+      try { FJ.setPeers(G.ghost ? peerList(leaderLevel()) : peerList(me ? me.level : 0)); } catch (e) {}
+    }
     if (G.ghost) {
       if (G.snap) {
         clampGhost();
@@ -1000,6 +1090,10 @@
         }
         try { FJ.showSpectator(G.snap, ghostList(true)); } catch (e) {}
       }
+    } else if (shared()) {
+      // everyone on the leader's pond sees the ghosts
+      const me = G.prog[net.id];
+      try { FJ.setGhosts(me && me.level === leaderLevel() ? ghostList(false) : []); } catch (e) {}
     } else if (amLeader()) {
       try { FJ.setGhosts(ghostList(false)); } catch (e) {}
     }
@@ -1007,12 +1101,28 @@
 
   function tick() {
     const t = now();
-    if (amLeader() && ghostIds().length) {
+    if (shared()) {
+      const me = G.prog[net.id];
+      if (!G.ghost && me && active(me)) {
+        // my frog for the others on my pond
+        let f = null; try { f = FJ.frog(); } catch (e) {}
+        if (f) {
+          const key = [f.level, f.x, f.y, f.dir, f.on].join(",");
+          if (key !== G.frogSent || t - G.frogAt > 1000) { G.frogSent = key; G.frogAt = t; send("frog", f); }
+        }
+        // I simulate my level: snapshots for the other frogs here, and for the ghosts if the leader is here
+        if (FJ.role && FJ.role() === "owner") {
+          const others = peerList(me.level).length > 0;
+          const watched = me.level === leaderLevel() && activeGhosts().length > 0;
+          if (others || watched) { let s = null; try { s = FJ.snapshot(); } catch (e) {} if (s) send("snap", s); }
+        }
+      }
+    } else if (amLeader() && ghostIds().length) {
       let s = null;
       try { s = FJ.snapshot(); } catch (e) { s = null; }
       if (s) send("snap", s);
     }
-    if (G.ghost && G.my.x >= 0 && G.leaderId) {
+    if (amActiveGhost() && G.my.x >= 0 && G.leaderId) {
       const m = G.my;
       const moved = Math.abs(m.x - m.sentX) > 0.01 || Math.abs(m.y - m.sentY) > 0.01;
       if (moved || t - m.sentAt > 1000) {
@@ -1028,7 +1138,8 @@
   window.FJMP = {
     state: () => ({
       inRoom: !!room, host: isHost(), code: room && room.code, settings: Object.assign({}, settings),
-      round: G ? { round: G.round, leader: G.leaderId, ghost: G.ghost, hasSnap: !!G.snap, prog: JSON.parse(JSON.stringify(G.prog)), my: Object.assign({}, G.my), buzzLeft: Math.max(0, G.buzzEnd - now()) } : null,
+      round: G ? { round: G.round, leader: G.leaderId, ghost: G.ghost, hasSnap: !!G.snap,
+        role: FJ.role ? FJ.role() : null, activeGhosts: activeGhosts(), peers: shared() ? peerList((G.prog[net.id] || {}).level).length : 0, prog: JSON.parse(JSON.stringify(G.prog)), my: Object.assign({}, G.my), buzzLeft: Math.max(0, G.buzzEnd - now()) } : null,
       ranking: lastRanking,
     }),
   };

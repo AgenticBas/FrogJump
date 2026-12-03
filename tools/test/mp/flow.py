@@ -73,7 +73,7 @@ try:
         A.click("#ovMpRoom .mp-seg [data-v='1']")   # lives 1
         A.click("#ovMpRoom .mp-seg [data-v='normal']")
         time.sleep(0.8)
-        check(st(B)["settings"] == {"lives": 1, "mode": "grow", "buzz": "normal"}, f"settings at B {st(B)['settings']}")
+        check(st(B)["settings"] == {"lives": 1, "mode": "grow", "buzz": "normal", "ponds": "own"}, f"settings at B {st(B)['settings']}")
         check(st(C)["settings"]["buzz"] == "normal", "settings at C")
         check(len(A.query_selector_all(".mp-players li")) == 3, "3 players listed")
         check(not B.is_visible("#ovMpRoom .btn:not(.alt)"), "non-host has no start")

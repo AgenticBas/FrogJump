@@ -63,6 +63,19 @@ FJ.setLeader(isLeader)             // Krone über dem eigenen Frosch anzeigen
 ```
 Geister werden als halbdurchsichtige Bienen in Grau/Lila gezeichnet, der eigene Geist hervorgehoben, Name klein darüber.
 
+Gemeinsame Teiche (`startMultiplayer({ shared: true, pondRole(level) -> "owner"|"follower", onPondOp(op) })`):
+```js
+FJ.role()                          // "owner" | "follower" | null (nicht gemeinsam)
+FJ.setPondRole(role)               // Laufzeit-Wechsel; "owner" rechnet ab dem jetzigen Teich weiter
+FJ.frog()                          // { level, x, y, dir, on }  eigener Frosch für die anderen
+FJ.setPeers([{ id, name, x, y, dir, crown }])   // andere Frösche auf meinem Teich (zeichnen + Bienen-Ziel)
+FJ.applyPondSnap(snapshot)         // Folgender: Teich des Besitzers übernehmen (gleiches Level)
+FJ.applyPondOp(op)                 // Besitzer: { level, t: "bonus"|"sink"|"bug"|"addBee"|"addBug"|"killBee"|"spawn", x, y }
+```
+- Fortschritt enthält zusätzlich `own` (ich rechne mein Level) und `outAt` (Zeitpunkt des Ausscheidens, für die 5 aktiven Geister).
+- Snapshot-Tiere zusätzlich mit Index und Tempo: `bees: [[x, y, face, index, speed]]`, `bugs: [[x, y, index, speed]]`.
+- `snapshot.noFrog`: Zuschauer zeichnen den Frosch des Snapshots nicht (bei gemeinsamen Teichen kommen alle Frösche als Peers).
+
 ## 2. Netzwerk: `window.FJNet` (in `mp/net.js`)
 
 ```js
@@ -99,10 +112,12 @@ room.leave()
 
 | Event | Von | Payload |
 |---|---|---|
-| `settings` | Host | `{ lives, mode, buzz: "off"|"soft"|"normal" }` (bei jeder Änderung und für Neue) |
+| `settings` | Host | `{ lives, mode, buzz: "off"|"soft"|"normal", ponds: "own"|"shared" }` (bei jeder Änderung und für Neue) |
 | `start` | Host | `{ seed, settings, round }` |
 | `progress` | jeder | `{ level, score, lives, alive, finished }` (bei Änderung, höchstens 2×/s) |
-| `snap` | Führender | `FJ.snapshot()` (ca. 8×/s, nur wenn es Geister gibt) |
+| `snap` | Führender bzw. Besitzer | `FJ.snapshot()` (ca. 8×/s): eigene Teiche: Führender, wenn es Geister gibt; gemeinsame Teiche: Besitzer eines Levels, wenn dort andere Frösche sind oder der Führende dort ist und es Geister gibt |
+| `frog` | jeder (gemeinsame Teiche) | `FJ.frog()` bei Änderung, sonst 1×/s |
+| `pop` | Folgender | Teich-Änderung `{ level, t, x, y }` an den Besitzer des Levels |
 | `ghost` | Geist | `{ x, y }` (höchstens 10×/s) |
 | `act` | Geist | `{ type: "eat", x, y }` oder `{ type: "buzz" }` (an den Führenden) |
 | `buzzed` | Führender | `{ until, left }` (Ende der gemeinsamen Abklingzeit; `left` = verbleibende ms, bevorzugt wegen abweichender Geräte-Uhren) |
@@ -116,6 +131,8 @@ Snapshot-Felder `cells`/`bonus` sind zeilenweise (Index = y*cols + x).
 
 Regeln in `mp/ui.js`:
 - Führender = lebender Spieler mit höchstem Level, dann höchsten Punkten (Gleichstand: kleinere ID).
-- Summen: gemeinsame Abklingzeit, geprüft vom Führenden. off = aus; soft = 600 ms, Abklingzeit 8 s; normal = 1000 ms, 5 s.
+- Summen: gemeinsame Abklingzeit, geprüft vom Führenden. off = aus; soft = 600 ms, Abklingzeit 8 s; normal = 1000 ms, 5 s;
+  Abklingzeit +30 % je weiterem aktiven Geist. Höchstens 5 aktive Geister (früheste `outAt`), weitere schauen nur zu.
+- Fressen prüft, wer den Teich des Führenden rechnet (eigene Teiche: der Führende; gemeinsame: Besitzer seines Levels).
 - Rundenende: Host erkennt, wenn alle tot oder fertig sind, und sendet `end`. Rangliste: Level absteigend, dann Punkte.
 - Verbindung verloren / Raum verlassen während der Runde = tot.
