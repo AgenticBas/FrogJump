@@ -132,7 +132,7 @@ Snapshot-Felder `cells`/`bonus` sind zeilenweise (Index = y*cols + x).
 Regeln in `mp/ui.js`:
 - Führender = lebender Spieler mit höchstem Level, dann höchsten Punkten (Gleichstand: kleinere ID).
 - Summen: gemeinsame Abklingzeit, geprüft vom Führenden. off = aus; soft = 600 ms, Abklingzeit 8 s; normal = 1000 ms, 5 s;
-  Abklingzeit +30 % je weiterem aktiven Geist. Höchstens 5 aktive Geister (früheste `outAt`), weitere schauen nur zu.
+  Abklingzeit −5 % je weiterem aktiven Geist. Höchstens 5 aktive Geister (früheste `outAt`), weitere schauen nur zu.
 - Fressen prüft, wer den Teich des Führenden rechnet (eigene Teiche: der Führende; gemeinsame: Besitzer seines Levels).
 - Rundenende: Host erkennt, wenn alle tot oder fertig sind, und sendet `end`. Rangliste: Level absteigend, dann Punkte.
 - Verbindung verloren / Raum verlassen während der Runde = tot.

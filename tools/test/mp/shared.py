@@ -4,7 +4,7 @@
 Checks: host setting, exactly one pond owner per level, followers see the owner's pond and
 each other, a follower's bonus pickup reaches the owner, respawn stays on the shared pond,
 owner leaves -> a follower takes over, newcomer on a level becomes follower, ghosts get the
-leader's pond, buzz cooldown grows with the number of ghosts, no JS errors.
+leader's pond, buzz cooldown shrinks a little with the number of ghosts, no JS errors.
 
     python3 tools/test/mp/shared.py
 """
@@ -146,7 +146,7 @@ try:
         check(wait(lambda: rnd(rest)["peers"] >= 1), "newcomer sees the frog already on level 2")
         rest.screenshot(path="/tmp/frogjump-shared-level2.png")
 
-        # two ghosts: they watch the leader's pond, buzz cooldown grows (normal 5 s -> 6.5 s with 2 ghosts)
+        # two ghosts: they watch the leader's pond, buzz cooldown shrinks a little (normal 5 s -> 4.75 s with 2 ghosts)
         for pg in (new_owner, rest):
             pg.evaluate("game.state = 'play'; game.reserve = 0; game.die('water')")
         for pg in (new_owner, rest):
@@ -155,7 +155,7 @@ try:
         check(wait(lambda: rnd(rest)["hasSnap"], 5), "ghost gets the leader's pond")
         owner.evaluate("game.state = 'play'")
         rest.click("#mpBar .mp-gb button:nth-child(2)")
-        check(wait(lambda: rnd(rest)["buzzLeft"] > 6000, 3), f"buzz cooldown grows with the ghosts ({rnd(rest)['buzzLeft']:.0f} ms)")
+        check(wait(lambda: 4000 < rnd(rest)["buzzLeft"] <= 4800, 3), f"buzz cooldown shrinks a little with 2 ghosts (4.75 s) ({rnd(rest)['buzzLeft']:.0f} ms)")
         check(owner.evaluate("game.buzzUntil > Date.now() - 3000"), "leader was buzzed")
         rest.screenshot(path="/tmp/frogjump-shared-ghost.png")
         br.close()

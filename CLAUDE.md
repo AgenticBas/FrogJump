@@ -42,6 +42,7 @@ Entscheidungen und geplante Erweiterungen.
 | `android/` | Klassisches Gradle-Projekt (Alternative, nicht verwendet). `android/app/src/main/assets/index.html` = Kopie von `index.html` |
 | `tools/test/smoke.py` | Rauchtest mit Playwright (keine JS-Fehler, beide Modi, alle Level, Service Worker) |
 | `tools/test/balance.py` | Schwierigkeits-Bot: Erfolgsquote, Todesursachen, Bedeckung je Level |
+| `tools/test/ghost_buzz.py` | Simulation: wie stark summende Geister den Führenden stören, je Abklingzeit-Regel und Geisterzahl |
 | `tools/test/feedback.py` | Test des Feedback-Formulars mit nachgebautem Supabase |
 | `tools/test/board.py` | Test der Online-Rangliste mit nachgebautem Supabase (Eintragen, Namensfehler, Reiter, Melden, kein HTML in Namen) |
 | `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `shared.py` (gemeinsame Teiche), `invite.py` (Einladungslink), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
@@ -85,7 +86,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 - Host-Einstellung **Teiche**: „Jeder eigener“ (jeder spielt seinen Teich mit Seed `seed:level`) oder „Gemeinsam“
   (alle im selben Level auf einem Teich; ein Gerät pro Level rechnet und schickt Snapshots, die anderen folgen, Übergabe beim Verlassen).
   Spiel-Zustände `ghost` (tot, zuschauen) und `done` (L25 geschafft).
-- Geister nur beim Führenden (gewollt, gegen Mobbing), max. 5 gleichzeitig, 4,5 Felder/s, Summen-Abklingzeit +30 % je weiterem Geist.
+- Geister nur beim Führenden (gewollt, gegen Mobbing), max. 5 gleichzeitig, 4,5 Felder/s, Summen-Abklingzeit −5 % je weiterem Geist (simuliert mit `tools/test/ghost_buzz.py --smart`).
 - Supabase-Projekt `FrogJump` (Ref `gypcyqancymdgqzbqjdg`, Region EU), Publishable key in `mp/config.js` (öffentlich gedacht).
   Ohne Werte zeigt „Mehrspieler“ einen Hinweis. `?mp=local` erzwingt immer den lokalen Test-Transport (mehrere Tabs).
   Verbindung zu Supabase erst beim Öffnen von „Mehrspieler“, nie beim Laden des Spiels.
@@ -105,7 +106,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v12). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v13). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`.
 4. Neue APK nötig → siehe unten.

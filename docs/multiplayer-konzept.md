@@ -72,7 +72,10 @@ und ärgert den Führenden; die Runde endet, wenn alle tot sind.
   durch das Level des Führenden müssen früher oder später alle.
 - Höchstens **5 Geister gleichzeitig** (die zuerst Ausgeschiedenen); weitere schauen nur zu.
 - Geister fliegen langsamer (4,5 statt 7 Felder/s).
-- Abklingzeit beim Summen steigt mit der Zahl der Geister: +30 % je weiterem Geist (Normal 5 s → 6,5 s bei 2, 11 s bei 5).
+- Abklingzeit beim Summen **sinkt** leicht mit der Zahl der Geister: −5 % je weiterem Geist (Normal 5 s → 4 s bei 5, Sanft 8 s → 6,4 s).
+  Simulation (`tools/test/ghost_buzz.py --smart`): Eine steigende Abklingzeit (zuerst +30 %) hätte das Summen mit mehr Geistern
+  *seltener* gemacht (Normal 9,8 → 6,3/min). Mit −5 % steigt es moderat von ~10 auf ~14/min (16 % → 24 % der Zeit kein Sprung).
+  Mehr Geister reagieren schneller, deshalb steigt die Rate auch bei gleicher Abklingzeit etwas.
 
 ## Datenschutz (im selben Schritt umsetzen)
 - Neu: Spitzname, Raumname/-code, Spielstände der Runde und Verbindungsdaten (IP) bei Supabase, nur für die Dauer

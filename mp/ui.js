@@ -19,7 +19,9 @@
   const TICK_MS = 125;           // snapshots ~8x per second, ghost position at most 8x per second
   const GHOST_SPEED = 4.5;       // cells per second for keys / d-pad
   const MAX_GHOSTS = 5;          // at most 5 bee ghosts at a time; further dead players only watch
-  const BUZZ_PER_GHOST = 0.3;    // buzz cooldown grows by 30 % for every further active ghost
+  // buzz cooldown shrinks by 5 % for every further active ghost (more ghosts = harder, but bounded:
+  // Normal 5 s -> 4 s with 5 ghosts, ~10 -> 14 buzzes per minute; see tools/test/ghost_buzz.py)
+  const BUZZ_PER_GHOST = -0.05;
   const FROG_STALE = 3000;       // other frogs on a shared pond disappear after 3 s without news
   const MSG_EVENTS = ["settings", "start", "progress", "snap", "ghost", "act", "buzzed", "end", "lobby", "frog", "pop"];
 
