@@ -6,6 +6,7 @@ Schema: `supabase/migrations/20261203120000_leaderboard.sql`. Client: `mp/leader
 ## Was Spieler sehen
 
 - Nach einem Spiel (Punkte > 0) erscheint das Häkchen **„In die Online-Rangliste eintragen“** (Standard: aus, die Wahl wird gemerkt).
+  Rechtlich ist das keine Einwilligung, sondern die Bitte des Spielers, eingetragen zu werden (Art. 6 Abs. 1 lit. b DSGVO); daneben steht nur ein Hinweis.
 - Bestenliste mit Reitern **Gerät · Heute · Woche · Gesamt**, je Modus (Wachsend/Klassisch) getrennt.
   - Pro Gerät zählt nur das beste Ergebnis im Zeitraum. Reihenfolge: Punkte, dann Level, dann wer zuerst da war.
   - Oben: **🏆 Sieger gestern** und **🏆 Sieger letzte Woche** (Zeitzone Europe/Berlin, Woche ab Montag).

@@ -129,7 +129,7 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
   Nicht stillschweigend „korrigieren“; bei Bedarf den Nutzer auf das Restrisiko hinweisen (c/o-Adresse als Ausweg).
 - **Datenschutzerklärung** beschreibt den jetzigen Stand: Einzelspiel sammelt nichts, GitHub protokolliert IP-Adressen;
   localStorage bleibt auf dem Gerät; Mehrspieler ohne Speicherung; Online-Rangliste (Punkt 6) speichert Spitzname, Ergebnis und
-  zufällige Geräte-Kennung nach Einwilligung per Häkchen, Löschung per E-Mail; APK mit Internet-Berechtigung (Mehrspieler und Rangliste). **Jede neue Funktion, die Daten verarbeitet
+  zufällige Geräte-Kennung, wenn der Spieler das Häkchen setzt (Rechtsgrundlage Art. 6 Abs. 1 lit. b, keine Einwilligung), Löschung per E-Mail; APK mit Internet-Berechtigung (Mehrspieler und Rangliste). **Jede neue Funktion, die Daten verarbeitet
   oder übers Netz geht, muss im selben Commit in `datenschutz.html` beschrieben werden.**
 - Keine externen Ressourcen (Schriften, CDNs, Analytics) einbinden, sonst stimmt die Datenschutzerklärung nicht mehr.
 - Lizenz: MIT, Copyright Sebastian Asen. Dank an Perestroika (Locis, 1990) und Toppler (René Puschinger, 2005) in der README.
