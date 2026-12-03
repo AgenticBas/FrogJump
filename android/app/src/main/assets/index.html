@@ -119,6 +119,23 @@
   table.hs td:first-child { color: var(--muted); width: 2em; }
   table.hs td.s { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
   table.hs tr.me td { color: var(--gold); }
+  table.hs td.lv { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  table.hs td.f { width: 1.6em; padding: 0; text-align: right; }
+  table.hs td.f button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; padding: 6px 2px; cursor: pointer; opacity: .55; }
+  table.hs td.f button.ask { opacity: 1; color: #ff9b9b; white-space: nowrap; }
+  table.hs tr.gap td { border: 0; color: var(--muted); text-align: center; padding: 2px; }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; margin: 0 0 8px;
+    background: rgba(255,255,255,0.07); border-radius: 14px; }
+  .tabs button { border: 0; border-radius: 10px; padding: 8px 2px; font: inherit; font-weight: 700; font-size: 14px;
+    color: var(--muted); background: transparent; cursor: pointer; }
+  .tabs button.on { background: rgba(108,194,74,0.25); color: var(--ink); box-shadow: inset 0 0 0 2px var(--green); }
+  #hsChamps { display: none; margin: 0 0 6px; padding: 8px 10px; border-radius: 12px; background: rgba(255,207,63,0.1);
+    color: var(--ink); font-size: 13.5px; line-height: 1.5; text-align: left; }
+  #hsChamps b { color: var(--gold); }
+  .card p.note { font-size: 13px; margin: 6px 0 0; }
+  .chk { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 12px 0 2px; font-size: 15px; cursor: pointer; }
+  .chk input { width: 20px; height: 20px; accent-color: var(--green); }
+  .card p.err { color: #ff9b9b; font-size: 14px; margin: 8px 0 0; min-height: 0; }
   input#name {
     width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
     background: rgba(255,255,255,0.08); color: var(--ink); font: inherit; font-size: 18px; text-align: center;
@@ -195,8 +212,13 @@
 
       <div class="overlay" id="ovScores"><div class="card">
         <h2>Bestenliste</h2>
+        <div class="tabs" id="hsTabs" style="display:none">
+          <button data-p="local">Gerät</button><button data-p="day">Heute</button><button data-p="week">Woche</button><button data-p="all">Gesamt</button>
+        </div>
         <p id="hsMode" style="margin-top:-6px"></p>
+        <div id="hsChamps"></div>
         <table class="hs" id="hsTable"></table>
+        <p class="note" id="hsNote"></p>
         <button class="btn" data-close>Zurück</button>
       </div></div>
 
@@ -211,8 +233,11 @@
         <div class="big" id="overScore">0</div>
         <p id="overInfo"></p>
         <div id="nameBox">
-          <p style="margin-bottom:8px">Neuer Eintrag in der Bestenliste! Dein Name:</p>
+          <p style="margin-bottom:8px" id="nameLead">Neuer Eintrag in der Bestenliste! Dein Name:</p>
           <input id="name" maxlength="12" autocomplete="off">
+          <label class="chk" id="onlineBox" style="display:none"><input type="checkbox" id="onlineChk"> In die Online-Rangliste eintragen</label>
+          <p class="note" id="onlineHint" style="display:none">Der Name ist dann für alle sichtbar – nimm lieber einen Spitznamen.<span id="onlineLegal" style="display:none"> <a href="datenschutz.html#rangliste" style="color:var(--muted)">Datenschutz</a></span></p>
+          <p class="err" id="nameErr"></p>
         </div>
         <button class="btn" id="bOverOk">OK</button>
       </div></div>
@@ -587,12 +612,12 @@ const NON_TICKING = new Set(["paused", "menu", "over", "win", "ghost", "done"]);
 /* -------------------------------- game -------------------------------- */
 const game = {
   state: "menu", level: 0, score: 0, shown: 0, reserve: 2, earned: 0,
-  timer: 0, deathKind: "", queue: [], acc: 0, last: 0, buzzUntil: 0,
+  timer: 0, deathKind: "", queue: [], acc: 0, last: 0, buzzUntil: 0, playTicks: 0,
 
   newGame(fromSave) {
     Sound.init();
-    if (fromSave) { Object.assign(this, { level: fromSave.level, score: fromSave.score, reserve: fromSave.reserve, earned: fromSave.earned }); }
-    else { this.level = 0; this.score = 0; this.reserve = 2; this.earned = 0; }
+    if (fromSave) { Object.assign(this, { level: fromSave.level, score: fromSave.score, reserve: fromSave.reserve, earned: fromSave.earned, playTicks: fromSave.ticks || 0 }); }
+    else { this.level = 0; this.score = 0; this.reserve = 2; this.earned = 0; this.playTicks = 0; }
     this.shown = this.score;
     hideOverlays();
     this.startLevel();
@@ -602,7 +627,7 @@ const game = {
     // multiplayer: same pond for everyone in this level (also on a retry); single player: fresh random seed
     pond.reset(this.level, mp.active ? mp.seed + ":" + (this.level + 1) : null);
     layout();
-    if (!mp.active) store.set(saveKey(), { level: this.level, score: this.score, reserve: this.reserve, earned: this.earned });
+    if (!mp.active) store.set(saveKey(), { level: this.level, score: this.score, reserve: this.reserve, earned: this.earned, ticks: this.playTicks });
     this.queue = [];
     this.state = "banner"; this.timer = 100;
     showBanner(`Level ${this.level + 1}`, this.level === 0 ? "Hüpf zum Stern!" : (this.level === END_SWAP_FROM ? "Achtung: Der Stern kann jetzt wandern!" : ""));
@@ -644,6 +669,7 @@ const game = {
 
   tick() {
     view.update();
+    this.playTicks++;                               // running game time (for the online plausibility check)
     if (this.state === "banner") {
       if (--this.timer <= 0) { this.state = "play"; hideBanner(); }
       return;
@@ -715,9 +741,16 @@ const game = {
     $("overTitle").textContent = won ? "Gewonnen! 🎉" : "Game Over";
     $("overScore").textContent = fmt(this.score) + " Punkte";
     $("overInfo").textContent = won ? "Du hast alle 25 Level geschafft!" : `Du bist bis Level ${this.level + 1} gekommen.`;
-    $("nameBox").style.display = qualifies ? "block" : "none";
+    const online = this.score > 0 && board.ok();
+    $("nameBox").style.display = qualifies || online ? "block" : "none";
+    $("nameLead").textContent = qualifies ? "Neuer Eintrag in der Bestenliste! Dein Name:" : "Dein Name:";
+    $("onlineBox").style.display = $("onlineHint").style.display = online ? "" : "none";
+    $("onlineChk").checked = online && store.get("online", false);
+    $("onlineLegal").style.display = $("legal").style.display === "block" ? "" : "none";
+    $("nameErr").textContent = "";
     $("name").value = store.get("name", "");
     this.pendingScore = qualifies ? { s: this.score, l: this.level + 1 } : null;
+    this.pendingOnline = online ? { score: this.score, level: this.level + 1, mode, won, duration: this.playTicks * TICK / 1000 } : null;
     showOverlay("ovOver");
   },
 
@@ -1225,7 +1258,7 @@ function hud() {
 
 function showOverlay(id) {
   document.querySelectorAll(".overlay").forEach(o => o.classList.toggle("show", o.id === id));
-  if (id === "ovScores") renderScores();
+  if (id === "ovScores") renderBoard();
   if (id === "ovMenu") {
     const sv = store.get(saveKey(), null);
     const b = $("bContinue");
@@ -1237,33 +1270,133 @@ function hideOverlays() { document.querySelectorAll(".overlay").forEach(o => o.c
 function showBanner(t, sub) { const b = $("banner"); b.innerHTML = t + (sub ? `<small>${sub}</small>` : ""); b.style.display = "block"; }
 function hideBanner() { $("banner").style.display = "none"; }
 
+/* ------------------------------ Bestenliste ------------------------------ */
+// Local top 10 per device plus, when Supabase is configured (mp/leaderboard.js), online lists
+// for today, this week and all time with the winners of yesterday and last week.
+const board = {
+  ok: () => !!(window.FJBoard && FJBoard.available()),
+  tab: store.get("boardTab", "day"),
+  req: 0,
+};
+const ONLINE_ERRORS = {
+  name_length: "Der Name braucht mindestens 2 Zeichen.",
+  name_chars: "Bitte nur Buchstaben, Zahlen, Leerzeichen, - und _ verwenden.",
+  name_banned: "Dieser Name ist nicht erlaubt. Bitte nimm einen anderen.",
+  name_taken: "Diesen Namen nutzt schon jemand anderes. Bitte nimm einen anderen.",
+  rate: "Gerade zu viele Einträge – bitte später nochmal. Tippe OK, um ohne Online-Eintrag weiterzumachen.",
+  implausible: "Dieser Punktestand kann nicht online eingetragen werden. Tippe OK zum Weitermachen.",
+  invalid: "Das hat nicht geklappt. Tippe OK zum Weitermachen.",
+  network: "Keine Verbindung zur Online-Rangliste. Tippe OK, um nur auf diesem Gerät zu speichern.",
+};
+
+function hsRow(tb, cells, cls) {
+  const tr = document.createElement("tr"); if (cls) tr.className = cls;
+  cells.forEach(([v, c]) => { const td = document.createElement("td"); if (v instanceof Node) td.appendChild(v); else td.textContent = v; if (c) td.className = c; tr.appendChild(td); });
+  tb.appendChild(tr); return tr;
+}
+function hsMessage(text) {
+  const tb = $("hsTable"); tb.innerHTML = "";
+  const td = hsRow(tb, [[text]]).firstChild;
+  td.colSpan = 5; td.style.cssText = "text-align:center;color:var(--muted);padding:18px";
+}
+
+function renderBoard(highlight) {
+  const online = board.ok();
+  $("hsTabs").style.display = online ? "" : "none";
+  if (!online) board.tab = "local";
+  $("hsTabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.p === board.tab));
+  $("hsChamps").style.display = "none"; $("hsNote").textContent = "";
+  if (board.tab === "local") renderScores(highlight);
+  else renderOnline(board.tab, highlight);
+}
+$("hsTabs").querySelectorAll("button").forEach(b => b.onclick = () => { board.tab = b.dataset.p; store.set("boardTab", board.tab); renderBoard(); });
+
 function renderScores(highlight) {
   const list = store.get(scoresKey(), []);
   const tb = $("hsTable");
-  $("hsMode").textContent = "Modus: " + MODES[mode];
-  if (!list.length) { tb.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">Noch keine Einträge. Los geht's!</td></tr>`; return; }
+  $("hsMode").textContent = "Modus: " + MODES[mode] + (board.ok() ? " · nur dieses Gerät" : "");
+  if (!list.length) { hsMessage("Noch keine Einträge. Los geht's!"); return; }
   tb.innerHTML = "";
-  list.forEach((e, i) => {
-    const tr = document.createElement("tr"); if (i === highlight) tr.className = "me";
-    const cells = [String(i + 1) + ".", e.n, "Lv " + e.l, fmt(e.s)];
-    cells.forEach((v, k) => { const td = document.createElement("td"); td.textContent = v; if (k === 3) td.className = "s"; tr.appendChild(td); });
-    tb.appendChild(tr);
-  });
+  list.forEach((e, i) => hsRow(tb, [[String(i + 1) + "."], [e.n], ["Lv " + e.l, "lv"], [fmt(e.s), "s"]], i === highlight ? "me" : ""));
 }
 
-function finishOver() {
+async function renderOnline(period, highlightId) {
+  const req = ++board.req, m = mode;
+  $("hsMode").textContent = "Modus: " + MODES[m] + " · " + { day: "heute", week: "diese Woche", all: "alle Zeiten" }[period];
+  hsMessage("Lade …");
+  let data, champs;
+  try { [data, champs] = await Promise.all([FJBoard.board(m, period), FJBoard.champions(m)]); }
+  catch (e) { if (req === board.req) hsMessage("Keine Verbindung zur Online-Rangliste."); return; }
+  if (req !== board.req) return;                  // tab changed meanwhile
+  const ch = [];
+  if (champs && champs.yesterday) ch.push(`🏆 Sieger gestern: <b></b> · ${fmt(champs.yesterday.score)}`);
+  if (champs && champs.last_week) ch.push(`🏆 Sieger letzte Woche: <b></b> · ${fmt(champs.last_week.score)}`);
+  if (ch.length) {
+    const box = $("hsChamps"); box.innerHTML = ch.join("<br>"); box.style.display = "block";
+    const names = [champs.yesterday, champs.last_week].filter(Boolean).map(c => c.name);
+    box.querySelectorAll("b").forEach((b, i) => b.textContent = names[i]);   // names as text, never as HTML
+  }
+  const rows = (data && data.rows) || [];
+  if (!rows.length) { hsMessage(period === "day" ? "Heute noch keine Einträge. Sei der Erste!" : "Noch keine Einträge."); return; }
+  const tb = $("hsTable"); tb.innerHTML = "";
+  const reported = store.get("reported", []);
+  const addRow = r => hsRow(tb, [[r.rank + "."], [r.name], ["Lv " + r.level, "lv"], [fmt(r.score), "s"], [r.me ? "" : flagButton(r.id, reported), "f"]],
+    r.me || r.id === highlightId ? "me" : "");
+  rows.forEach(addRow);
+  if (data.mine && !rows.some(r => r.me)) { hsRow(tb, [["…"]], "gap").firstChild.colSpan = 5; addRow(data.mine); }
+  $("hsNote").textContent = "Pro Gerät zählt das beste Ergebnis. ⚑ meldet einen unpassenden Namen.";
+}
+
+// Report a name: first tap asks, second tap sends. Three reports hide the entry until it is checked.
+function flagButton(id, reported) {
+  const b = document.createElement("button");
+  b.setAttribute("aria-label", "Namen melden");
+  if (reported.includes(id)) { b.textContent = "✓"; b.disabled = true; return b; }
+  b.textContent = "⚑";
+  b.onclick = async () => {
+    if (!b.classList.contains("ask")) { b.classList.add("ask"); b.textContent = "Melden?"; setTimeout(() => { if (b.classList.contains("ask")) { b.classList.remove("ask"); b.textContent = "⚑"; } }, 4000); return; }
+    b.classList.remove("ask"); b.disabled = true; b.textContent = "…";
+    try { await FJBoard.report(id); store.set("reported", store.get("reported", []).concat(id).slice(-200)); b.textContent = "✓"; }
+    catch (e) { b.textContent = "⚑"; b.disabled = false; }
+  };
+  return b;
+}
+
+let finishing = false;
+async function finishOver() {
+  if (finishing) return;
+  const raw = $("name").value.trim();
+  const name = (raw || "Frosch").slice(0, 12);
+  let onlineId = null;
+  const wantOnline = game.pendingOnline && $("onlineChk").checked;
+  if (game.pendingOnline) store.set("online", $("onlineChk").checked);
+  if (wantOnline) {
+    const err = !raw || raw.length < 2 ? "name_length" : /^[A-Za-zÄÖÜäöüßÀ-ÿ0-9 _-]+$/.test(raw) ? null : "name_chars";
+    if (err) { $("nameErr").textContent = ONLINE_ERRORS[err]; return; }
+    finishing = true; const ok = $("bOverOk"); ok.textContent = "Wird eingetragen …"; ok.disabled = true;
+    let res;
+    try { res = await FJBoard.submit({ name, ...game.pendingOnline }); } catch (e) { res = { ok: false, error: "network" }; }
+    finishing = false; ok.textContent = "OK"; ok.disabled = false;
+    if (!res || !res.ok) {
+      const code = (res && res.error) || "invalid";
+      $("nameErr").textContent = ONLINE_ERRORS[code] || ONLINE_ERRORS.invalid;
+      if (!/^name_/.test(code)) $("onlineChk").checked = false;   // next OK continues offline
+      return;
+    }
+    onlineId = res.id;
+  }
+  store.set("name", name);
   let hi;
   if (game.pendingScore) {
-    const name = ($("name").value.trim() || "Frosch").slice(0, 12);
-    store.set("name", name);
     const list = store.get(scoresKey(), []);
     const entry = { n: name, s: game.pendingScore.s, l: game.pendingScore.l };
     list.push(entry); list.sort((a, b) => b.s - a.s); list.length = Math.min(list.length, 10);
     store.set(scoresKey(), list); hi = list.indexOf(entry);
-    game.pendingScore = null;
   }
+  game.pendingScore = game.pendingOnline = null;
   game.state = "menu";
-  if (hi != null && hi >= 0) { showOverlay("ovScores"); renderScores(hi); }
+  if (onlineId != null) { board.tab = "day"; store.set("boardTab", "day"); showOverlay("ovScores"); renderBoard(onlineId); }
+  else if (hi != null && hi >= 0) { board.tab = "local"; showOverlay("ovScores"); renderBoard(hi); }
   else showOverlay("ovMenu");
 }
 
@@ -1511,5 +1644,6 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 <script src="mp/config.js"></script>
 <script src="mp/net.js"></script>
 <script src="mp/ui.js"></script>
+<script src="mp/leaderboard.js"></script>
 </body>
 </html>

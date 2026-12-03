@@ -28,6 +28,9 @@ Entscheidungen und geplante Erweiterungen.
 | `mp/config.js` | Supabase-URL und anon key (leer = Mehrspieler „noch nicht eingerichtet“) |
 | `mp/net.js` | `window.FJNet`: Lobby, Räume, Presence, Host-Wahl; Transport Supabase Realtime (Phoenix-Websocket, ohne Bibliothek) oder `local` (BroadcastChannel, für Tests) |
 | `mp/ui.js` | Mehrspieler-Oberfläche und Ablauf (Raumliste, Warteraum, Mini-Rangliste, Geister, Rundenende) |
+| `mp/leaderboard.js` | `window.FJBoard`: Online-Rangliste über Supabase-RPC (fetch, ohne Bibliothek) |
+| `supabase/migrations/` | Datenbank-Schema der Online-Rangliste (Tabellen, Namensfilter, Funktionen) |
+| `docs/rangliste.md` | Online-Rangliste: Regeln, Namensfilter, Moderation im Dashboard, Ideen |
 | `docs/multiplayer-konzept.md`, `docs/mp-contract.md` | Abgestimmtes Konzept und Schnittstellen zwischen Kern, Netz und Oberfläche |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Web-App (Home-Bildschirm, offline). Bei jeder Änderung an gecachten Dateien `CACHE` in `sw.js` hochzählen (`frogjump-vN`) |
 | `impressum.html`, `datenschutz.html` | Rechtliches (siehe unten) |
@@ -37,6 +40,7 @@ Entscheidungen und geplante Erweiterungen.
 | `android/` | Klassisches Gradle-Projekt (Alternative, nicht verwendet). `android/app/src/main/assets/index.html` = Kopie von `index.html` |
 | `tools/test/smoke.py` | Rauchtest mit Playwright (keine JS-Fehler, beide Modi, alle Level, Service Worker) |
 | `tools/test/balance.py` | Schwierigkeits-Bot: Erfolgsquote, Todesursachen, Bedeckung je Level |
+| `tools/test/board.py` | Test der Online-Rangliste mit nachgebautem Supabase (Eintragen, Namensfehler, Reiter, Melden, kein HTML in Namen) |
 | `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `invite.py` (Einladungslink), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
 
 `index.html` (+ `mp/*.js`) ist die einzige Quelle für das Spiel. Dieselbe Datei läuft im Browser, als Web-App und in der APK:
@@ -61,6 +65,11 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
     schneller), Obergrenze 80 % in allen Leveln, eigener Bienenplan `classicBees` (1. Biene L3, 2. L8, 3. L15, 4. L22)
     und Tempo `classicBeeSpeed` (+3,5 % je Level).
 - Bestenliste und „Weiter“-Spielstand je Modus getrennt: `scores` / `scores.fixed`, `save` / `save.fixed`.
+- Online-Rangliste (Dezember 2026, siehe `docs/rangliste.md`): freiwilliges Häkchen beim Game Over, Reiter Gerät/Heute/Woche/Gesamt,
+  Sieger gestern/letzte Woche, ⚑ Melden. `game.playTicks` zählt die Spielzeit (auch im Spielstand) für die Plausibilitätsprüfung.
+  Supabase-Funktionen `fj_submit_score`, `fj_leaderboard`, `fj_champions`, `fj_report_score`; Tabellen nur über diese erreichbar.
+  Sperrwörter stehen nur in der Tabelle `fj_banned_words`, nicht im Repo. Schema-Änderungen als neue Datei in `supabase/migrations/`
+  und per Supabase-MCP (`apply_migration`) einspielen.
 - Versionsnummer `APP_VERSION` steht unten im Menü. Übernimmt ein neuer Service Worker, erscheint „Neue Version verfügbar“
   mit Knopf zum Neuladen (`#updateNote`). Vibration (`vibrate()`) beim Sterben und beim Gesummt-Werden (nur Android).
 - Zufall: `mulberry32` mit String-Seed; pro Level zwei Ströme (`pond.rp` Blätter/Stern, `pond.ra` Tiere/Überraschungen),
@@ -89,8 +98,9 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v7). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v8). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `net_local.py` und `invite.py` laufen lassen.
+   Bestenliste geändert → `tools/test/board.py`.
 4. Neue APK nötig → siehe unten.
 5. Commit (Englisch) und direkt auf `main` pushen; GitHub Pages ist 1–2 Minuten später aktuell.
    Diese Sitzungen können **keine Branches auf GitHub löschen** (Proxy). Branches also vermeiden oder den Nutzer
@@ -117,8 +127,9 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
 - **Impressum ohne Anschrift**: bewusste Entscheidung des Nutzers. Begründung „privates, nicht kommerzielles
   Hobbyprojekt für Familie und Freunde“; dazu passen `noindex`/`robots.txt` und kein öffentliches Bewerben.
   Nicht stillschweigend „korrigieren“; bei Bedarf den Nutzer auf das Restrisiko hinweisen (c/o-Adresse als Ausweg).
-- **Datenschutzerklärung** beschreibt den jetzigen Stand: Spiel sammelt nichts, nur GitHub protokolliert IP-Adressen;
-  localStorage bleibt auf dem Gerät; APK mit Internet-Berechtigung (nur für Mehrspieler). **Jede neue Funktion, die Daten verarbeitet
+- **Datenschutzerklärung** beschreibt den jetzigen Stand: Einzelspiel sammelt nichts, GitHub protokolliert IP-Adressen;
+  localStorage bleibt auf dem Gerät; Mehrspieler ohne Speicherung; Online-Rangliste (Punkt 6) speichert Spitzname, Ergebnis und
+  zufällige Geräte-Kennung nach Einwilligung per Häkchen, Löschung per E-Mail; APK mit Internet-Berechtigung (Mehrspieler und Rangliste). **Jede neue Funktion, die Daten verarbeitet
   oder übers Netz geht, muss im selben Commit in `datenschutz.html` beschrieben werden.**
 - Keine externen Ressourcen (Schriften, CDNs, Analytics) einbinden, sonst stimmt die Datenschutzerklärung nicht mehr.
 - Lizenz: MIT, Copyright Sebastian Asen. Dank an Perestroika (Locis, 1990) und Toppler (René Puschinger, 2005) in der README.
@@ -129,12 +140,9 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
 1. **Partymodus (2–10 Spieler, ein Gerät, reihum)**: Namen eingeben, alle spielen dasselbe Level mit gleichem Zufall
    (der seedbare Zufall existiert seit dem Mehrspieler-Umbau), Rangliste nach jeder Runde,
    Sieger nach z. B. 5 Runden. Keine Daten, keine Änderung an der Datenschutzerklärung nötig.
-2. **Online-Rangliste**: Supabase mit Rechenzentrum in der EU (Frankfurt), AVV abschließen (macht der Nutzer).
-   Freiwilliges Häkchen „Online eintragen“, Hinweis auf öffentliche Namen und Spitznamen statt Klarnamen,
-   Sebastian löscht Einträge im Supabase-Dashboard. Supabase-URL und anon key kommen vom Nutzer.
-   Datenschutzerklärung erweitern (Daten, Zweck, Rechtsgrundlage, Speicherdauer, Empfänger, Löschung).
-   Der Claude-Artefakt-Link kann keine externen Dienste aufrufen – das geht nur auf GitHub Pages und in der APK
-   (dort dann `INTERNET`-Berechtigung im Manifest von `build_apk.py` ergänzen).
+2. **Online-Rangliste**: **umgesetzt** (Dezember 2026), Datenbank eingespielt, Datenschutzerklärung erweitert.
+   Läuft auf GitHub Pages sofort; die APK braucht dafür einen Neubau (Signierschlüssel vom Nutzer).
+   Ideen und Moderation: `docs/rangliste.md`.
 3. **Online-Multiplayer (bis 10 Spieler, eigene Handys)**: **umgesetzt** (Dezember 2026), Supabase eingerichtet,
    wartet auf den ersten Test mit echten Geräten. Einladungslink und Countdown sind drin. Weitere Ideen: Wiedereinstieg als Geist,
    Zuschauen in laufenden Runden, Emoji-Reaktionen, Spieler entfernen. Konzept siehe
@@ -147,5 +155,6 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
 
 - Kein echtes Gerät zum Testen: APK und iOS-Web-App nur strukturell bzw. im Headless-Chromium geprüft.
 - iPhone: keine native App ohne Mac und Apple-Developer-Account; nur Web-App über Safari „Zum Home-Bildschirm“.
-- Bestenliste ist bisher nur lokal pro Gerät.
+- Online-Rangliste: Schummeln lässt sich in einem reinen Browserspiel nicht ganz verhindern (nur Plausibilitätsprüfung + Melden).
+- APK 1.6 enthält die Online-Rangliste noch nicht (Neubau nötig).
 - Mehrspieler: Supabase-Transport nie gegen einen echten Server getestet; Wiedereinstieg nach Verbindungsabbruch fehlt noch.

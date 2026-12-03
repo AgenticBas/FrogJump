@@ -25,7 +25,8 @@
 
   <p class="short"><b>Kurz gesagt:</b> Frog Jump sammelt im Einzelspiel keine Daten. Es gibt keine Cookies, kein Tracking, keine Werbung und keine Konten.
   Bestenliste und Spielstand bleiben auf deinem Gerät. Der Webhoster GitHub verarbeitet beim Aufruf der Seite technisch notwendige Daten wie deine IP-Adresse.
-  Nur wenn du <b>Mehrspieler</b> nutzt, werden dein Spitzname und deine Spielstände über den Dienst Supabase (Server in der EU) an die anderen Spieler im Raum übertragen und nicht dauerhaft gespeichert.</p>
+  Nur wenn du <b>Mehrspieler</b> nutzt, werden dein Spitzname und deine Spielstände über den Dienst Supabase (Server in der EU) an die anderen Spieler im Raum übertragen und nicht dauerhaft gespeichert.
+  Nur wenn du nach einem Spiel das Häkchen <b>„In die Online-Rangliste eintragen“</b> setzt, werden Spitzname und Ergebnis bei Supabase gespeichert und für alle sichtbar angezeigt.</p>
 
   <h2>1. Verantwortlicher</h2>
   <p>Verantwortlich für dieses Angebot ist die im <a href="impressum.html">Impressum</a> genannte Person.</p>
@@ -42,17 +43,18 @@
 
   <h2>3. Keine Cookies, kein Tracking, keine externen Inhalte</h2>
   <p>Das Spiel setzt keine Cookies, verwendet keine Analyse- oder Werbedienste und lädt keine Inhalte von Drittanbietern nach (zum Beispiel keine externen Schriftarten).
-  Eine Verbindung zu einem weiteren Dienst entsteht nur, wenn du den Mehrspielermodus öffnest (siehe Punkt 5).</p>
+  Eine Verbindung zu einem weiteren Dienst entsteht nur, wenn du den Mehrspielermodus öffnest (siehe Punkt 5) oder die Online-Rangliste nutzt (siehe Punkt 6).</p>
 
   <h2>4. Speicherung auf deinem Gerät</h2>
   <p>Damit das Spiel funktioniert, speichert es folgende Angaben im lokalen Speicher deines Browsers bzw. der App (localStorage):</p>
   <ul>
     <li>Bestenliste mit den von dir eingegebenen Namen, Punkten und Leveln,</li>
     <li>den zuletzt verwendeten Namen,</li>
-    <li>den Spielstand für „Weiter“, den gewählten Spielmodus und die Toneinstellung.</li>
+    <li>den Spielstand für „Weiter“, den gewählten Spielmodus und die Toneinstellung,</li>
+    <li>für die Online-Rangliste: eine zufällige Geräte-Kennung, deine Wahl beim Häkchen und welche Einträge du gemeldet hast.</li>
   </ul>
   <p>Damit das Spiel auch offline läuft, legt der Browser zusätzlich eine Kopie der Spieldateien im Zwischenspeicher ab.
-  Diese Daten verlassen dein Gerät nicht und werden nicht an mich oder Dritte übertragen. Du kannst sie jederzeit löschen,
+  Diese Daten verlassen dein Gerät nicht und werden nicht an mich oder Dritte übertragen (Ausnahme: die Geräte-Kennung, wenn du die Online-Rangliste nutzt, siehe Punkt 6). Du kannst sie jederzeit löschen,
   indem du die Website-Daten in deinem Browser entfernst oder die App deinstallierst.
   Rechtsgrundlage ist § 25 Abs. 2 Nr. 2 TDDDG, weil die Speicherung für das von dir genutzte Spiel unbedingt erforderlich ist.</p>
 
@@ -74,13 +76,31 @@
   Mehr dazu im <a href="https://supabase.com/privacy">Datenschutzhinweis von Supabase</a>.</p>
   <p>Wenn du Mehrspieler nicht öffnest, findet keine Verbindung zu Supabase statt.</p>
 
-  <h2>6. Android-App</h2>
-  <p>Die Android-App (FrogJump.apk) enthält dasselbe Spiel. Sie benötigt die Berechtigung „Internetzugriff“ nur für den Mehrspielermodus
+  <h2 id="rangliste">6. Online-Rangliste</h2>
+  <p><b>Eintragen ist freiwillig.</b> Nur wenn du nach einem Spiel das Häkchen „In die Online-Rangliste eintragen“ setzt und mit OK bestätigst,
+  speichert das Spiel in einer Datenbank bei Supabase (Projekt in der Region EU, Frankfurt am Main; Vertragspartner wie unter Punkt 5):</p>
+  <ul>
+    <li>deinen selbst gewählten Spitznamen,</li>
+    <li>Punkte, erreichtes Level, Spielmodus, ob du gewonnen hast, die Spieldauer und den Zeitpunkt des Eintrags,</li>
+    <li>die zufällige Geräte-Kennung aus Punkt 4. Sie dient dazu, pro Gerät nur das beste Ergebnis zu zeigen, Massen-Einträge zu bremsen und einen Spitznamen 30 Tage lang für dein Gerät freizuhalten. Sie lässt keinen Rückschluss auf deine Person zu und wird nicht angezeigt.</li>
+  </ul>
+  <p>Spitzname, Punkte, Level und Datum sind danach <b>für alle sichtbar</b>, die das Spiel öffnen (Ranglisten für heute, diese Woche und alle Zeiten sowie die Sieger des Vortags und der Vorwoche).
+  Bitte verwende einen Spitznamen und nicht deinen vollen echten Namen. Deine IP-Adresse speichere ich nicht in der Rangliste; Supabase verarbeitet sie technisch bedingt beim Verbindungsaufbau.</p>
+  <p>Namen werden beim Eintragen automatisch auf unzulässige Wörter geprüft. Mit ⚑ kann jeder einen unpassenden Namen melden; dabei wird die Geräte-Kennung des Meldenden zusammen mit dem gemeldeten Eintrag gespeichert,
+  damit jedes Gerät nur einmal melden kann. Nach drei Meldungen wird ein Eintrag bis zur Prüfung ausgeblendet.</p>
+  <p>Wenn du die Ranglisten nur ansiehst, ruft das Spiel sie bei Supabase ab und übermittelt dabei die Geräte-Kennung, damit dein eigener Platz markiert werden kann; gespeichert wird dabei nichts.</p>
+  <p>Rechtsgrundlage für das Eintragen ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du jederzeit mit Wirkung für die Zukunft widerrufen kannst.
+  Für das Anzeigen der Ranglisten und das Melden ist es Art. 6 Abs. 1 lit. f DSGVO; das berechtigte Interesse liegt darin, eine faire Rangliste ohne beleidigende Namen anzubieten.
+  Die Einträge bleiben gespeichert, bis du die Löschung verlangst, ich sie entferne (etwa wegen eines unpassenden Namens) oder das Projekt eingestellt wird; Meldungen werden mit dem Eintrag gelöscht.
+  <b>Löschung:</b> Schreib mir an die im <a href="impressum.html">Impressum</a> genannte E-Mail-Adresse, mit Spitzname, Modus und ungefährem Datum, dann lösche ich deine Einträge.</p>
+
+  <h2>7. Android-App</h2>
+  <p>Die Android-App (FrogJump.apk) enthält dasselbe Spiel. Sie benötigt die Berechtigung „Internetzugriff“ nur für den Mehrspielermodus und die Online-Rangliste
   und speichert ansonsten nur die unter Punkt 4 genannten Angaben auf deinem Gerät.</p>
 
-  <h2>7. Deine Rechte</h2>
-  <p>Du hast nach der DSGVO das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung, auf Datenübertragbarkeit sowie auf Widerspruch gegen eine Verarbeitung, die auf Art. 6 Abs. 1 lit. f DSGVO beruht.
-  Da ich selbst keine personenbezogenen Daten von dir speichere, betreffen solche Anfragen in der Praxis vor allem die Verarbeitung durch GitHub und Supabase.
+  <h2>8. Deine Rechte</h2>
+  <p>Du hast nach der DSGVO das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung, auf Datenübertragbarkeit, auf Widerruf einer Einwilligung sowie auf Widerspruch gegen eine Verarbeitung, die auf Art. 6 Abs. 1 lit. f DSGVO beruht.
+  Gespeichert werden bei mir nur die Einträge der Online-Rangliste (Punkt 6); im Übrigen betreffen solche Anfragen die Verarbeitung durch GitHub und Supabase.
   Außerdem hast du das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren.</p>
 
   <p style="margin-top:26px;color:#a9c2d6">Stand: Dezember 2026</p>

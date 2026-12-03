@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Online leaderboard test (needs Python Playwright with Chromium).
+
+Runs the real mp/leaderboard.js, but answers the Supabase RPC calls with a fake
+server via request interception, so no network is needed. Checks: nothing is sent
+on load, opt-in checkbox, name errors keep the dialog open, a successful entry opens
+"Heute" with the entry highlighted, winners box, names are rendered as text (no HTML),
+report button, local tab, offline message, no JS errors.
+
+    python3 tools/test/board.py
+"""
+import asyncio
+import functools
+import http.server
+import json
+import os
+import socketserver
+import sys
+import threading
+
+from playwright.async_api import async_playwright
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+
+def serve():
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+    httpd = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd, f"http://127.0.0.1:{httpd.server_address[1]}/"
+
+EVIL = '<img src=x onerror="window.__xss=1">'
+
+
+async def main():
+    httpd, url = serve()
+    calls = []
+    state = {"offline": False}
+
+    async def fake(route, request):
+        fn = request.url.rsplit("/", 1)[-1]
+        body = json.loads(request.post_data or "{}")
+        calls.append((fn, body))
+        if state["offline"]:
+            await route.abort()
+            return
+        if fn == "fj_submit_score":
+            res = {"ok": False, "error": "name_banned"} if body["p_name"] == "Boese" else {"ok": True, "id": 42}
+        elif fn == "fj_leaderboard":
+            res = {"rows": [
+                {"rank": 1, "id": 7, "name": EVIL, "score": 30000, "level": 5, "won": False, "me": False},
+                {"rank": 2, "id": 42, "name": "Oma", "score": 12345, "level": 3, "won": False, "me": True},
+            ], "mine": None}
+        elif fn == "fj_champions":
+            res = {"yesterday": {"name": EVIL, "score": 99999, "level": 9}, "last_week": None, "all_time": None}
+        elif fn == "fj_report_score":
+            res = {"ok": True}
+        else:
+            res = {}
+        await route.fulfill(status=200, content_type="application/json", body=json.dumps(res),
+                            headers={"Access-Control-Allow-Origin": "*"})
+
+    errors = []
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        page = await b.new_page(viewport={"width": 390, "height": 844})
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        await page.route("**/rest/v1/rpc/*", fake)
+        await page.goto(url + "index.html")
+        await page.wait_for_timeout(800)
+        assert not calls, f"requests on load: {calls}"
+
+        # game over with an online-capable score
+        await page.evaluate("() => { game.score = 12345; game.level = 2; game.playTicks = 60 * 120; game.gameOver(false); }")
+        assert await page.is_visible("#onlineBox"), "opt-in checkbox missing"
+        assert not await page.is_checked("#onlineChk"), "opt-in must start unticked"
+        await page.check("#onlineChk")
+
+        await page.fill("#name", "a.b")                       # invalid characters: caught locally
+        await page.click("#bOverOk")
+        assert "Buchstaben" in await page.text_content("#nameErr")
+        assert not calls
+
+        await page.fill("#name", "Boese")                     # server refuses the name
+        await page.click("#bOverOk")
+        await page.wait_for_timeout(300)
+        assert "nicht erlaubt" in await page.text_content("#nameErr"), await page.text_content("#nameErr")
+        assert await page.is_visible("#ovOver"), "dialog must stay open"
+
+        await page.fill("#name", "Oma")
+        await page.click("#bOverOk")
+        await page.wait_for_selector("#ovScores.show")
+        await page.wait_for_function("document.querySelectorAll('#hsTable tr').length >= 2")
+        sub = [c for c in calls if c[0] == "fj_submit_score"][-1][1]
+        assert sub["p_score"] == 12345 and sub["p_level"] == 3 and sub["p_mode"] in ("grow", "fixed"), sub
+        assert sub["p_duration"] == 120 and len(sub["p_device"]) == 36, sub
+        assert await page.get_attribute("#hsTabs button.on", "data-p") == "day"
+        me = await page.text_content("#hsTable tr.me")
+        assert "Oma" in me and "12.345" in me, me
+        champs = await page.text_content("#hsChamps")
+        assert "Sieger gestern" in champs and EVIL in champs, champs
+        assert await page.evaluate("!window.__xss && !document.querySelector('#ovScores img')"), "name rendered as HTML"
+        await page.screenshot(path="/tmp/frogjump-board.png")
+
+        # report: first tap asks, second sends
+        flag = page.locator("#hsTable tr:not(.me) td.f button").first
+        await flag.click()
+        assert (await flag.text_content()) == "Melden?"
+        await flag.click()
+        await page.wait_for_timeout(300)
+        assert any(c[0] == "fj_report_score" and c[1]["p_id"] == 7 for c in calls)
+        assert (await flag.text_content()) == "✓"
+
+        # local tab
+        await page.click("#hsTabs button[data-p=local]")
+        assert "Oma" in await page.text_content("#hsTable")
+
+        # offline
+        state["offline"] = True
+        await page.click("#hsTabs button[data-p=week]")
+        await page.wait_for_timeout(500)
+        assert "Keine Verbindung" in await page.text_content("#hsTable")
+
+        # without a Supabase project: no tabs, no checkbox
+        page2 = await b.new_page()
+        await page2.route("**/mp/config.js", lambda r: r.fulfill(status=200, content_type="text/javascript", body="window.FJ_CONFIG={};"))
+        await page2.goto(url + "index.html")
+        await page2.evaluate("() => { game.score = 500; game.level = 0; game.gameOver(false); }")
+        assert not await page2.is_visible("#onlineBox")
+        await page2.evaluate("() => showOverlay('ovScores')")
+        assert not await page2.is_visible("#hsTabs")
+        await b.close()
+    httpd.shutdown()
+    print("errors:", errors or "none")
+    print("board test passed" if not errors else "board test FAILED")
+    sys.exit(1 if errors else 0)
+
+
+asyncio.run(main())
