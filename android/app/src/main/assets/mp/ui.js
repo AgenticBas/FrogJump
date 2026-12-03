@@ -353,8 +353,11 @@
     if (net) return net;
     const cfg = window.FJ_CONFIG || {};
     let n = null;
-    try { n = FJNet.create({ transport: "auto", supabaseUrl: cfg.supabaseUrl, supabaseAnonKey: cfg.supabaseAnonKey }); }
-    catch (e) { console.warn("[mp] net", e); n = null; }
+    // ?mp=local always uses the local test transport, even when Supabase is configured
+    if (!wantLocal()) {
+      try { n = FJNet.create({ transport: "auto", supabaseUrl: cfg.supabaseUrl, supabaseAnonKey: cfg.supabaseAnonKey }); }
+      catch (e) { console.warn("[mp] net", e); n = null; }
+    }
     if (!n && wantLocal() && location.protocol !== "file:") {
       try { n = FJNet.create({ transport: "local" }); } catch (e) { console.warn("[mp] local net", e); n = null; }
     }

@@ -66,11 +66,13 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 - Zufall: `mulberry32` mit String-Seed; pro Level zwei Ströme (`pond.rp` Blätter/Stern, `pond.ra` Tiere/Überraschungen),
   jedes Blatt hat zusätzlich einen eigenen Generator. Einzelspiel: neuer zufälliger Seed je Levelstart.
 
-### Mehrspieler (umgesetzt, Supabase noch nicht eingerichtet)
+### Mehrspieler (umgesetzt, Supabase-Projekt eingerichtet)
 
 - Ablauf und Regeln: `docs/multiplayer-konzept.md`; Schnittstellen und Nachrichten: `docs/mp-contract.md`.
 - Jeder spielt seinen eigenen Teich mit Seed `seed:level`; Spiel-Zustände `ghost` (tot, zuschauen) und `done` (L25 geschafft).
-- Ohne `mp/config.js`-Werte zeigt „Mehrspieler“ einen Hinweis; zum Testen über http mit `?mp=local` (mehrere Tabs).
+- Supabase-Projekt `FrogJump` (Ref `gypcyqancymdgqzbqjdg`, Region EU), Publishable key in `mp/config.js` (öffentlich gedacht).
+  Ohne Werte zeigt „Mehrspieler“ einen Hinweis. `?mp=local` erzwingt immer den lokalen Test-Transport (mehrere Tabs).
+  Verbindung zu Supabase erst beim Öffnen von „Mehrspieler“, nie beim Laden des Spiels.
 - Einladungslink `?raum=CODE` (Knopf „Freunde einladen“, Web-Share oder Zwischenablage; aus der APK mit der GitHub-Pages-Adresse):
   öffnet direkt die Namenseingabe und tritt danach dem Raum bei. Vor jeder Runde Countdown 3‑2‑1 (`COUNTDOWN_MS`).
 - Supabase-Teil nur gegen einen nachgebauten Server getestet; die offenen Protokoll-Annahmen stehen oben in `mp/net.js`.
@@ -87,7 +89,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v6). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v7). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `net_local.py` und `invite.py` laufen lassen.
 4. Neue APK nötig → siehe unten.
 5. Commit (Englisch) und direkt auf `main` pushen; GitHub Pages ist 1–2 Minuten später aktuell.
@@ -133,8 +135,8 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
    Datenschutzerklärung erweitern (Daten, Zweck, Rechtsgrundlage, Speicherdauer, Empfänger, Löschung).
    Der Claude-Artefakt-Link kann keine externen Dienste aufrufen – das geht nur auf GitHub Pages und in der APK
    (dort dann `INTERNET`-Berechtigung im Manifest von `build_apk.py` ergänzen).
-3. **Online-Multiplayer (bis 10 Spieler, eigene Handys)**: **umgesetzt** (Dezember 2026), wartet auf Supabase-Zugangsdaten
-   und einen Test mit echten Geräten. Einladungslink und Countdown sind drin. Weitere Ideen: Wiedereinstieg als Geist,
+3. **Online-Multiplayer (bis 10 Spieler, eigene Handys)**: **umgesetzt** (Dezember 2026), Supabase eingerichtet,
+   wartet auf den ersten Test mit echten Geräten. Einladungslink und Countdown sind drin. Weitere Ideen: Wiedereinstieg als Geist,
    Zuschauen in laufenden Runden, Emoji-Reaktionen, Spieler entfernen. Konzept siehe
    **`docs/multiplayer-konzept.md`** (Raumliste + Code, Host-Einstellungen, jeder auf eigenem Teich mit gleichem Seed,
    Bienen-Geist beim Führenden mit Bonus-Fressen und Summen, Supabase Realtime in der EU).
