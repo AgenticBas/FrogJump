@@ -1340,11 +1340,13 @@ async function renderOnline(period, highlightId) {
   if (!rows.length) { hsMessage(period === "day" ? "Heute noch keine Einträge. Sei der Erste!" : "Noch keine Einträge."); return; }
   const tb = $("hsTable"); tb.innerHTML = "";
   const reported = store.get("reported", []);
-  const addRow = r => hsRow(tb, [[r.rank + "."], [r.name], ["Lv " + r.level, "lv"], [fmt(r.score), "s"], [r.me ? "" : flagButton(r.id, reported), "f"]],
+  // only players with an own online entry may report (checked again on the server)
+  const canReport = !!data.mine || rows.some(r => r.me) || store.get("onlineEntry", false);
+  const addRow = r => hsRow(tb, [[r.rank + "."], [r.name], ["Lv " + r.level, "lv"], [fmt(r.score), "s"], [r.me || !canReport ? "" : flagButton(r.id, reported), "f"]],
     r.me || r.id === highlightId ? "me" : "");
   rows.forEach(addRow);
   if (data.mine && !rows.some(r => r.me)) { hsRow(tb, [["…"]], "gap").firstChild.colSpan = 5; addRow(data.mine); }
-  $("hsNote").textContent = "Pro Gerät zählt das beste Ergebnis. ⚑ meldet einen unpassenden Namen.";
+  $("hsNote").textContent = "Pro Gerät zählt das beste Ergebnis." + (canReport ? " ⚑ meldet einen unpassenden Namen." : "");
 }
 
 // Report a name: first tap asks, second tap sends. Three reports hide the entry until it is checked.
@@ -1356,8 +1358,11 @@ function flagButton(id, reported) {
   b.onclick = async () => {
     if (!b.classList.contains("ask")) { b.classList.add("ask"); b.textContent = "Melden?"; setTimeout(() => { if (b.classList.contains("ask")) { b.classList.remove("ask"); b.textContent = "⚑"; } }, 4000); return; }
     b.classList.remove("ask"); b.disabled = true; b.textContent = "…";
-    try { await FJBoard.report(id); store.set("reported", store.get("reported", []).concat(id).slice(-200)); b.textContent = "✓"; }
-    catch (e) { b.textContent = "⚑"; b.disabled = false; }
+    let res = null;
+    try { res = await FJBoard.report(id); } catch (e) {}
+    if (res && res.ok) { store.set("reported", store.get("reported", []).concat(id).slice(-200)); b.textContent = "✓"; }
+    else if (res && res.error === "not_allowed") { b.textContent = ""; store.set("onlineEntry", false); }
+    else { b.textContent = "⚑"; b.disabled = false; }
   };
   return b;
 }
@@ -1384,6 +1389,7 @@ async function finishOver() {
       return;
     }
     onlineId = res.id;
+    store.set("onlineEntry", true);
   }
   store.set("name", name);
   let hi;

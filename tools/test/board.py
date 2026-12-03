@@ -37,7 +37,7 @@ EVIL = '<img src=x onerror="window.__xss=1">'
 async def main():
     httpd, url = serve()
     calls = []
-    state = {"offline": False}
+    state = {"offline": False, "mine": True}
 
     async def fake(route, request):
         fn = request.url.rsplit("/", 1)[-1]
@@ -51,8 +51,8 @@ async def main():
         elif fn == "fj_leaderboard":
             res = {"rows": [
                 {"rank": 1, "id": 7, "name": EVIL, "score": 30000, "level": 5, "won": False, "me": False},
-                {"rank": 2, "id": 42, "name": "Oma", "score": 12345, "level": 3, "won": False, "me": True},
-            ], "mine": None}
+            ] + ([{"rank": 2, "id": 42, "name": "Oma", "score": 12345, "level": 3, "won": False, "me": True}] if state["mine"] else []),
+               "mine": None}
         elif fn == "fj_champions":
             res = {"yesterday": {"name": EVIL, "score": 99999, "level": 9}, "last_week": None, "all_time": None}
         elif fn == "fj_report_score":
@@ -104,7 +104,7 @@ async def main():
         assert await page.evaluate("!window.__xss && !document.querySelector('#ovScores img')"), "name rendered as HTML"
         await page.screenshot(path="/tmp/frogjump-board.png")
 
-        # report: first tap asks, second sends
+        # report: first tap asks, second sends (allowed because this device has an own entry)
         flag = page.locator("#hsTable tr:not(.me) td.f button").first
         await flag.click()
         assert (await flag.text_content()) == "Melden?"
@@ -112,6 +112,15 @@ async def main():
         await page.wait_for_timeout(300)
         assert any(c[0] == "fj_report_score" and c[1]["p_id"] == 7 for c in calls)
         assert (await flag.text_content()) == "✓"
+
+        # a device without own entry sees no report buttons
+        await page.evaluate("() => { localStorage.removeItem('frogjump.onlineEntry'); }")
+        state["mine"] = False
+        await page.click("#hsTabs button[data-p=all]")
+        await page.wait_for_function("document.querySelectorAll('#hsTable tr').length >= 1 && !document.querySelector('#hsTable').textContent.includes('Lade')")
+        assert await page.locator("#hsTable td.f button").count() == 0, "report button without own entry"
+        assert "⚑" not in await page.text_content("#hsNote")
+        state["mine"] = True
 
         # local tab
         await page.click("#hsTabs button[data-p=local]")

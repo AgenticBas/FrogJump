@@ -177,12 +177,17 @@ begin
   return res;
 end $$;
 
--- Anyone may report an entry once; three reports from different devices hide it until reviewed.
+-- Players with an own visible entry may report another entry once; three reports from
+-- different devices hide it until reviewed. Own entries cannot be reported.
 create or replace function public.fj_report_score(p_id bigint, p_device uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare cnt integer;
 begin
   if p_id is null or p_device is null then return jsonb_build_object('ok', false); end if;
+  if not exists (select 1 from public.fj_scores where device = p_device and not hidden)
+     or exists (select 1 from public.fj_scores where id = p_id and device = p_device) then
+    return jsonb_build_object('ok', false, 'error', 'not_allowed');
+  end if;
   if (select count(*) from public.fj_reports where device = p_device and created_at > now() - interval '1 day') >= 20 then
     return jsonb_build_object('ok', false, 'error', 'rate');
   end if;

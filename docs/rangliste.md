@@ -11,7 +11,7 @@ Schema: `supabase/migrations/20261203120000_leaderboard.sql`. Client: `mp/leader
   - Pro Gerät zählt nur das beste Ergebnis im Zeitraum. Reihenfolge: Punkte, dann Level, dann wer zuerst da war.
   - Oben: **🏆 Sieger gestern** und **🏆 Sieger letzte Woche** (Zeitzone Europe/Berlin, Woche ab Montag).
   - Der eigene Platz ist gelb; steht man nicht in den Top 20, wird er unten angehängt.
-  - **⚑** neben fremden Namen: zweimal tippen meldet den Namen.
+  - **⚑** neben fremden Namen (nur wer selbst online eingetragen ist): zweimal tippen meldet den Namen.
 - Ohne Supabase-Konfiguration oder offline: nur die lokale Liste bzw. „Keine Verbindung“.
 
 ## Schutz gegen Quatsch- und verbotene Namen
@@ -26,7 +26,9 @@ Mehrere Ebenen, alle auf dem Server (der Client prüft nur Zeichen vorab, damit 
    - `contains`: Wort darf nirgends im Namen vorkommen (nur für Wörter, die normalisiert ≥ 3 Buchstaben haben).
    - `exact`: nur der ganze Name ist gesperrt (für kurze oder mehrdeutige Wörter wie `ss`, `dick`, `anal`).
 3. **Namensschutz:** Ein Name gehört 30 Tage lang dem Gerät, das ihn zuletzt benutzt hat (gegen „Ich trag mich als Sebastian ein“).
-4. **Melden:** Jedes Gerät kann einen Eintrag einmal melden; ab **3 Meldungen** wird er automatisch ausgeblendet (`hidden = true`).
+4. **Melden:** Nur Geräte mit eigenem sichtbaren Online-Eintrag dürfen melden (eigene Einträge nicht), jedes Gerät einen Eintrag einmal;
+   ab **3 Meldungen** wird er automatisch ausgeblendet (`hidden = true`). Restrisiko: Wer drei Geräte-Kennungen jeweils mit einem echten
+   Eintrag anlegt, kann weiterhin ausblenden – dann im Dashboard `hidden = false` setzen.
 5. **Bremse:** pro Gerät höchstens 1 Eintrag je 20 s und 40 pro Tag, insgesamt 600 pro Stunde; Meldungen max. 20 pro Gerät und Tag.
 6. **Plausibilität:** Level 1–25, höchstens 60 000 Punkte je Level, mindestens ~5 s Spielzeit je Level, „gewonnen“ nur mit Level 25.
 
