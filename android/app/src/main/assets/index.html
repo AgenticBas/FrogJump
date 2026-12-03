@@ -60,7 +60,7 @@
   #stage { flex: 1 1 auto; position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 6px; }
   canvas { display: block; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,0.45); }
   #pad { flex: 0 0 auto; display: none; place-items: center; padding: 8px 8px 14px; }
-  body.touch #pad { display: grid; }
+  body.touch.ingame #pad { display: grid; }
   .dpad { display: grid; grid-template-columns: repeat(3, 66px); grid-template-rows: repeat(3, 66px); gap: 6px; }
   .dpad button {
     border: 0; border-radius: 18px; font-size: 26px; color: var(--ink);
@@ -72,7 +72,7 @@
   .dpad .r { grid-column: 3; grid-row: 2; } .dpad .d { grid-column: 2; grid-row: 3; }
   @media (orientation: landscape) {
     #main { flex-direction: row; }
-    body.touch #pad { padding: 8px 14px 8px 4px; }
+    body.touch.ingame #pad { padding: 8px 14px 8px 4px; }
   }
   @media (orientation: portrait) { #main { flex-direction: column; } }
 
@@ -157,6 +157,15 @@
     font-size: 30px; font-weight: 800; display: none; pointer-events: none; text-align: center;
   }
   #banner small { display: block; font-size: 14px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  /* short screens: keep the menu on one screen without scrolling */
+  @media (max-height: 720px) {
+    .card { padding: 16px 18px 14px; max-height: 94%; }
+    .card h1 { font-size: 34px; margin: 0; }
+    .card p.sub { margin: 4px 0 8px; font-size: 14px; line-height: 1.35; }
+    .btn { padding: 11px 14px; margin-top: 7px; }
+    .modes button { padding: 8px 6px; }
+    .linkbtn { margin-top: 6px; }
+  }
 </style>
 </head>
 <body>
@@ -1568,8 +1577,15 @@ function step(now) {
   if (steps >= maxSteps) game.acc = 0;
   if (mp.active) mpProgress();
 }
+// The d-pad only takes room while a level is being played; menus get the full height.
+const PAD_STATES = new Set(["banner", "play", "dying", "clear", "paused", "ghost", "done"]);  // ghost/done: steer the bee ghost
+function syncPad() {
+  const on = PAD_STATES.has(game.state);
+  if (document.body.classList.contains("ingame") !== on) { document.body.classList.toggle("ingame", on); layout(); }
+}
 function frame(now) {
   step(now);
+  syncPad();
   hud();
   render();
   requestAnimationFrame(frame);
