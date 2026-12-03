@@ -10,6 +10,7 @@
 //   board(mode, period)               -> {rows:[{rank,id,name,score,level,won,at,me}], mine}
 //   champions(mode)                   -> {yesterday, last_week, all_time} (each {name, score, level} or null)
 //   report(id)                        -> {ok}
+//   feedback({kind, message, version, platform, client}) -> {ok} | {ok:false, error}   (write-only, fj_submit_feedback)
 // Tests can replace window.FJBoard before the game uses it (see tools/test/board.py).
 (function () {
   "use strict";
@@ -59,5 +60,9 @@
     board: (mode, period) => rpc("fj_leaderboard", { p_mode: mode, p_period: period, p_device: device(), p_limit: 20 }),
     champions: mode => rpc("fj_champions", { p_mode: mode }),
     report: id => rpc("fj_report_score", { p_id: id, p_device: device() }),
+    feedback: f => rpc("fj_submit_feedback", {
+      p_kind: f.kind, p_message: f.message, p_version: f.version || "",
+      p_platform: f.platform || "", p_client: f.client || "", p_device: device(),
+    }),
   };
 })();

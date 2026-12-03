@@ -136,6 +136,15 @@
   .chk { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 12px 0 2px; font-size: 15px; cursor: pointer; }
   .chk input { width: 20px; height: 20px; accent-color: var(--green); }
   .card p.err { color: #ff9b9b; font-size: 14px; margin: 8px 0 0; min-height: 0; }
+  .linkbtn { display: none; margin: 12px auto 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px;
+    font-weight: 600; cursor: pointer; padding: 6px 10px; border-radius: 10px; }
+  .linkbtn:active { background: rgba(255,255,255,0.08); }
+  #fbKinds { grid-template-columns: repeat(4, 1fr); }
+  textarea#fbText { width: 100%; min-height: 120px; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.08); color: var(--ink); font: inherit; font-size: 16px; resize: vertical;
+    user-select: text; -webkit-user-select: text; touch-action: auto; box-sizing: border-box; }
+  #fbCount { text-align: right; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .card p.ok { color: var(--green); font-size: 15px; margin: 8px 0 0; }
   input#name {
     width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
     background: rgba(255,255,255,0.08); color: var(--ink); font: inherit; font-size: 18px; text-align: center;
@@ -178,6 +187,7 @@
         <button class="btn alt" id="bHelp">So geht's</button>
         <button class="btn alt" id="bScores">Bestenliste</button>
         <button class="btn alt" id="bInstall" style="display:none">📲 Als App installieren</button>
+        <button class="linkbtn" id="bFeedback">💬 Feedback geben</button>
         <div class="legal" id="legal"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></div>
         <div class="ver" id="appVersion"></div>
       </div></div>
@@ -220,6 +230,22 @@
         <table class="hs" id="hsTable"></table>
         <p class="note" id="hsNote"></p>
         <button class="btn" data-close>Zurück</button>
+      </div></div>
+
+      <div class="overlay" id="ovFeedback"><div class="card">
+        <h2>Feedback</h2>
+        <p style="margin-top:-6px">Fehler entdeckt, eine Idee oder einfach Lust, was zu sagen? Ich freu mich!</p>
+        <div class="tabs" id="fbKinds">
+          <button data-k="bug">🐞 Fehler</button><button data-k="idea">💡 Idee</button><button data-k="praise">💚 Lob</button><button data-k="other">✉️ Sonst.</button>
+        </div>
+        <textarea id="fbText" maxlength="1000" placeholder="Was ist dir aufgefallen?"></textarea>
+        <div id="fbCount">0 / 1000</div>
+        <p class="note">Bitte keine persönlichen Daten. Mitgeschickt werden nur Spielversion und grob das Gerät (z. B. „Android · Chrome“).
+          Wenn du eine Antwort möchtest, schreib mir an die E-Mail-Adresse aus dem Impressum.</p>
+        <p class="err" id="fbErr"></p>
+        <p class="ok" id="fbOk"></p>
+        <button class="btn" id="bFbSend">Abschicken</button>
+        <button class="btn alt" data-close>Zurück</button>
       </div></div>
 
       <div class="overlay" id="ovPause"><div class="card">
@@ -1260,6 +1286,7 @@ function showOverlay(id) {
   document.querySelectorAll(".overlay").forEach(o => o.classList.toggle("show", o.id === id));
   if (id === "ovScores") renderBoard();
   if (id === "ovMenu") {
+    $("bFeedback").style.display = board.ok() ? "block" : "none";
     const sv = store.get(saveKey(), null);
     const b = $("bContinue");
     if (sv && sv.level > 0) { b.style.display = "block"; b.textContent = `Weiter: Level ${sv.level + 1}`; }
@@ -1366,6 +1393,51 @@ function flagButton(id, reported) {
   };
   return b;
 }
+
+/* ------------------------------- Feedback ------------------------------- */
+// Write-only: entries land in the Supabase table fj_feedback (see docs/feedback.md).
+const feedback = { kind: "bug", busy: false };
+const FB_ERRORS = {
+  short: "Schreib bitte ein paar Worte mehr.",
+  long: "Das ist zu lang (höchstens 1000 Zeichen).",
+  rate: "Danke! Bitte warte kurz, bevor du noch etwas schickst.",
+  invalid: "Das hat nicht geklappt. Bitte versuch es später nochmal.",
+  network: "Keine Verbindung. Bitte versuch es später nochmal.",
+};
+function clientInfo() {
+  const ua = navigator.userAgent;
+  const os = /iPhone|iPad|iPod/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows"
+    : /Mac OS X/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "anderes";
+  const br = /Edg\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung" : /Firefox|FxiOS/.test(ua) ? "Firefox"
+    : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "anderer";
+  return `${os} · ${br} · ${innerWidth}×${innerHeight}`;
+}
+function platformInfo() {
+  if (location.protocol === "file:") return "apk";
+  const standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
+  return standalone ? "webapp" : "web";
+}
+function setFbKind(k) { feedback.kind = k; $("fbKinds").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.k === k)); }
+$("fbKinds").querySelectorAll("button").forEach(b => b.onclick = () => setFbKind(b.dataset.k));
+$("fbText").oninput = () => { $("fbCount").textContent = `${$("fbText").value.length} / 1000`; $("fbErr").textContent = ""; $("fbOk").textContent = ""; };
+$("bFeedback").onclick = () => {
+  setFbKind(feedback.kind); $("fbErr").textContent = ""; $("fbOk").textContent = "";
+  $("fbCount").textContent = `${$("fbText").value.length} / 1000`;
+  showOverlay("ovFeedback");
+};
+$("bFbSend").onclick = async () => {
+  if (feedback.busy) return;
+  const message = $("fbText").value.trim();
+  $("fbErr").textContent = ""; $("fbOk").textContent = "";
+  if (message.length < 3) { $("fbErr").textContent = FB_ERRORS.short; return; }
+  feedback.busy = true; const b = $("bFbSend"); b.disabled = true; b.textContent = "Wird gesendet …";
+  let res;
+  try { res = await FJBoard.feedback({ kind: feedback.kind, message, version: APP_VERSION, platform: platformInfo(), client: clientInfo() }); }
+  catch (e) { res = { ok: false, error: "network" }; }
+  feedback.busy = false; b.disabled = false; b.textContent = "Abschicken";
+  if (res && res.ok) { $("fbText").value = ""; $("fbCount").textContent = "0 / 1000"; $("fbOk").textContent = "Danke für dein Feedback! 🐸"; }
+  else $("fbErr").textContent = FB_ERRORS[(res && res.error) || "invalid"] || FB_ERRORS.invalid;
+};
 
 let finishing = false;
 async function finishOver() {
@@ -1518,6 +1590,8 @@ document.querySelectorAll(".modes button").forEach(b => b.onclick = () => setMod
 setMode(store.get("mode", "grow"));
 layout();
 showOverlay("ovMenu");
+// mp/leaderboard.js loads after this script: refresh the menu (feedback button) once it is there
+addEventListener("load", () => { if ($("ovMenu").classList.contains("show")) showOverlay("ovMenu"); });
 requestAnimationFrame(frame);
 
 /* ---------------------- multiplayer hooks: window.FJ ---------------------- */
