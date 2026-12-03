@@ -22,6 +22,8 @@
   // buzz cooldown shrinks by 5 % for every further active ghost (more ghosts = harder, but bounded:
   // Normal 5 s -> 4 s with 5 ghosts, ~10 -> 14 buzzes per minute; see tools/test/ghost_buzz.py)
   const BUZZ_PER_GHOST = -0.05;
+  const BUZZ_RANGE = 1.5;        // a ghost can only buzz within 1.5 cells of the leader's frog
+  const BUZZ_SLACK = 0.75;       // extra distance the leader accepts (positions arrive ~0.1-0.2 s late)
   const FROG_STALE = 3000;       // other frogs on a shared pond disappear after 3 s without news
   const MSG_EVENTS = ["settings", "start", "progress", "snap", "ghost", "act", "buzzed", "end", "lobby", "frog", "pop"];
 
@@ -149,6 +151,7 @@
   #mpBar .mp-gb button:active { transform:translateY(2px); box-shadow:none; }
   #mpBar .mp-gb button:disabled { opacity:.5; cursor:default; transform:none; }
   #mpBar .mp-gb button.flash { background:rgba(108,194,74,.55); }
+  #mpBar .mp-gb button.ready { box-shadow:0 0 0 2px #ffd54a, 0 0 12px rgba(255,213,74,.55); }
   body.mp-game #bPause { visibility:hidden; }
   .mp-offline-note { position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:6; pointer-events:none;
     padding:6px 12px; border-radius:12px; background:rgba(233,83,60,.9); color:#fff; font-size:13px; font-weight:700;
@@ -689,6 +692,9 @@
       } else if (p.type === "buzz") {
         const b = BUZZ[G.settings.buzz];
         if (!amLeader() || !b || now() < G.buzzEnd) return;
+        let f = null; try { f = FJ.frog(); } catch (e) {}
+        const gx = num(p.x, NaN), gy = num(p.y, NaN);
+        if (!f || !isFinite(gx) || !isFinite(gy) || Math.hypot(gx - f.x, gy - f.y) > BUZZ_RANGE + BUZZ_SLACK) return;
         let done = false;
         try { done = FJ.applyGhostAction({ type: "buzz", ms: b.ms }) !== false; } catch (e) {}
         if (!done) return;
@@ -747,6 +753,16 @@
     return out.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)).slice(0, MAX_GHOSTS).map(e => e[1]);
   }
   const amActiveGhost = () => !!G && G.ghost && activeGhosts().includes(net.id);
+  // where the leader's frog is, as a ghost sees it (own ponds: leader's snapshot; shared: its frog message)
+  function leaderFrogPos() {
+    if (!G || !G.leaderId) return null;
+    if (shared()) { const f = G.frogs.get(G.leaderId); return f ? [f.x, f.y] : null; }
+    return G.snap && Array.isArray(G.snap.frog) ? [G.snap.frog[0], G.snap.frog[1]] : null;
+  }
+  function inBuzzRange() {
+    const f = leaderFrogPos();
+    return !!f && G.my.x >= 0 && Math.hypot(G.my.x - f[0], G.my.y - f[1]) <= BUZZ_RANGE;
+  }
   const buzzCooldown = b => Math.round(b.cd * (1 + BUZZ_PER_GHOST * Math.max(0, activeGhosts().length - 1)));
   // shared ponds: settle who simulates my level (two owners -> smaller id stays; no owner -> smallest follower takes over)
   function settleRole() {
@@ -967,7 +983,7 @@
       ghostLbl.textContent = "";
       if (!lead) ghostLbl.append("👻 Alle sind raus – gleich gibt es die Rangliste.");
       else if (!amActiveGhost()) ghostLbl.append("👀 Alle " + MAX_GHOSTS + " Geisterplätze sind belegt – du schaust ", el("b", { text: lead.name }), " zu.");
-      else ghostLbl.append("👻 Du bist ein Geist. Ärgere ", el("b", { text: lead.name }), "!");
+      else ghostLbl.append("👻 Flieg zu ", el("b", { text: lead.name }), " und mach Ärger!");
       renderGhostButtons();
     }
   }
@@ -976,10 +992,11 @@
     const noLeader = !G.leaderId || !amActiveGhost();
     bEat.disabled = noLeader;
     if (!BUZZ[G.settings.buzz]) { bBuzz.style.display = "none"; return; }
-    const left = G.buzzEnd - now();
-    const txt = left > 0 ? "🐝 " + Math.ceil(left / 1000) + " s" : "🐝 Summen";
+    const left = G.buzzEnd - now(), near = inBuzzRange();
+    const txt = left > 0 ? "🐝 " + Math.ceil(left / 1000) + " s" : near ? "🐝 Summen" : "🐝 Näher ran";
     if (bBuzz.textContent !== txt) bBuzz.textContent = txt;
-    bBuzz.disabled = noLeader || left > 0;
+    bBuzz.disabled = noLeader || left > 0 || !near;
+    bBuzz.classList.toggle("ready", !bBuzz.disabled);
   }
   function flash(b) { b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 180); }
   bEat.addEventListener("click", safe(() => {
@@ -988,8 +1005,8 @@
     flash(bEat);
   }));
   bBuzz.addEventListener("click", safe(() => {
-    if (!G || !amActiveGhost() || !G.leaderId || !BUZZ[G.settings.buzz] || now() < G.buzzEnd) return;
-    send("act", { type: "buzz" });
+    if (!G || !amActiveGhost() || !G.leaderId || !BUZZ[G.settings.buzz] || now() < G.buzzEnd || !inBuzzRange()) return;
+    send("act", { type: "buzz", x: Math.round(G.my.x * 100) / 100, y: Math.round(G.my.y * 100) / 100 });
     flash(bBuzz);
   }));
 
@@ -1091,6 +1108,7 @@
           clampGhost();
         }
         try { FJ.showSpectator(G.snap, ghostList(true)); } catch (e) {}
+        renderGhostButtons();
       }
     } else if (shared()) {
       // everyone on the leader's pond sees the ghosts
@@ -1138,6 +1156,7 @@
 
   // small handle for debugging and tests
   window.FJMP = {
+    ghostTo(x, y) { if (G) { G.my.x = +x; G.my.y = +y; } },   // tests: put the own ghost somewhere
     state: () => ({
       inRoom: !!room, host: isHost(), code: room && room.code, settings: Object.assign({}, settings),
       round: G ? { round: G.round, leader: G.leaderId, ghost: G.ghost, hasSnap: !!G.snap,

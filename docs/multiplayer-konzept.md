@@ -76,6 +76,10 @@ und ärgert den Führenden; die Runde endet, wenn alle tot sind.
   Simulation (`tools/test/ghost_buzz.py --smart`): Eine steigende Abklingzeit (zuerst +30 %) hätte das Summen mit mehr Geistern
   *seltener* gemacht (Normal 9,8 → 6,3/min). Mit −5 % steigt es moderat von ~10 auf ~14/min (16 % → 24 % der Zeit kein Sprung).
   Mehr Geister reagieren schneller, deshalb steigt die Rate auch bei gleicher Abklingzeit etwas.
+- **Summen nur in der Nähe**: Der Geist muss höchstens 1,5 Felder vom Frosch des Führenden entfernt sein (Knopf zeigt sonst
+  „Näher ran“; der Führende prüft mit 0,75 Feldern Spielraum wegen Verzögerung). Simulation mit fliegenden, ungenau steuernden
+  Geistern (`--range=1.5`, auch mit 3 statt 4,5 Feldern/s): Die Häufigkeit ändert sich kaum (Normal ~10 → ~15/min bei 1 → 5 Geistern),
+  weil ein Geist den Frosch während der Abklingzeit einholt – aber es braucht Geschick, und der Führende sieht die Geister kommen.
 
 ## Datenschutz (im selben Schritt umsetzen)
 - Neu: Spitzname, Raumname/-code, Spielstände der Runde und Verbindungsdaten (IP) bei Supabase, nur für die Dauer

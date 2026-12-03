@@ -119,7 +119,7 @@ room.leave()
 | `frog` | jeder (gemeinsame Teiche) | `FJ.frog()` bei Änderung, sonst 1×/s |
 | `pop` | Folgender | Teich-Änderung `{ level, t, x, y }` an den Besitzer des Levels |
 | `ghost` | Geist | `{ x, y }` (höchstens 10×/s) |
-| `act` | Geist | `{ type: "eat", x, y }` oder `{ type: "buzz" }` (an den Führenden) |
+| `act` | Geist | `{ type: "eat", x, y }` oder `{ type: "buzz", x, y }` (Summen nur bis 1,5 Felder vom Frosch des Führenden; er prüft mit +0,75) |
 | `buzzed` | Führender | `{ until, left }` (Ende der gemeinsamen Abklingzeit; `left` = verbleibende ms, bevorzugt wegen abweichender Geräte-Uhren) |
 | `end` | Host | `{ ranking: [{ id, name, level, score }] }` |
 | `lobby` | Host | `{ round }` „Neue Runde“: alle zurück in den Warteraum |

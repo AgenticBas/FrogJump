@@ -109,8 +109,15 @@ try:
         shot(C, pre + "09_ghost")
         # leader page receives ghost: B is leader (level 3)
         B.wait_for_function("FJMP.state().round.leader === FJMP.state().round && true || true")
-        # buzz
+        # buzz: only close to the leader's frog
         B.evaluate("game.state='play'")
+        fx, fy = B.evaluate("[pond.fx, pond.fy]")
+        C.evaluate(f"FJMP.ghostTo({fx} + 4, {fy})")
+        time.sleep(0.4)
+        check(C.is_disabled("#mpBar .mp-gb button:nth-child(2)"), "buzz disabled when far from the leader")
+        check("Näher" in C.inner_text("#mpBar .mp-gb button:nth-child(2)"), "button says to get closer")
+        C.evaluate(f"FJMP.ghostTo({fx} + 1, {fy})")
+        time.sleep(0.4)
         C.click("#mpBar .mp-gb button:nth-child(2)")
         time.sleep(0.6)
         bl = st(C)["round"]["buzzLeft"]
