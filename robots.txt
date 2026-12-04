@@ -1,2 +1,11 @@
+# Not for search engines (index.html also has <meta name="robots" content="noindex">).
+# The start page and the preview image stay reachable so that link previews
+# (Teams, WhatsApp, Signal, ...) can show title and picture.
 User-agent: *
+Allow: /FrogJump/$
+Allow: /FrogJump/index.html
+Allow: /FrogJump/thumb.jpg
+Allow: /$
+Allow: /index.html
+Allow: /thumb.jpg
 Disallow: /

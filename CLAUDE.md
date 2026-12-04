@@ -36,7 +36,7 @@ Entscheidungen und geplante Erweiterungen.
 | `docs/multiplayer-konzept.md`, `docs/mp-contract.md` | Abgestimmtes Konzept und Schnittstellen zwischen Kern, Netz und Oberfläche |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Web-App (Home-Bildschirm, offline). Bei jeder Änderung an gecachten Dateien `CACHE` in `sw.js` hochzählen (`frogjump-vN`) |
 | `impressum.html`, `datenschutz.html` | Rechtliches (siehe unten) |
-| `robots.txt` + `<meta name="robots" content="noindex">` | Bewusst nicht für Suchmaschinen freigegeben |
+| `robots.txt` + `<meta name="robots" content="noindex">` | Bewusst nicht für Suchmaschinen freigegeben; Startseite und `thumb.jpg` bleiben für Link-Vorschauen (Teams, WhatsApp) erreichbar, `og:image` mit absoluter URL |
 | `FrogJump.apk` | Fertige Android-App (WebView mit `assets/index.html`) |
 | `tools/build_apk.py`, `tools/icons/` | Baut die APK **ohne Android-SDK** (binäres Manifest, handgeschriebene `classes.dex`, `resources.arsc` mit Icon) |
 | `android/` | Klassisches Gradle-Projekt (Alternative, nicht verwendet). `android/app/src/main/assets/index.html` = Kopie von `index.html` |
@@ -108,7 +108,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v17). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v18). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`.
 4. Neue APK nötig → siehe unten.
