@@ -68,6 +68,8 @@ und ärgert den Führenden; die Runde endet, wenn alle tot sind.
 - Ein verlorenes Leben bringt einen zurück aufs Startblatt **desselben** Teichs (frisches Startblatt), solange noch andere dort sind.
 
 ## Geister (Anpassung Dezember 2026, Wunsch von Sebastian)
+- Im Spiel heißt „Summen“ jetzt **„Erschrecken“** (selbsterklärender); der Hinweistext erklärt kurz: ganz nah dran → x s kein Sprung;
+  Fressen schnappt blaue Punkte weg. Am Handy liegen die Knöpfe in den unteren Ecken des Steuerkreuzes (Erschrecken links, Fressen rechts).
 - Geister ärgern weiterhin nur den Führenden (bei gemeinsamen Teichen: in dessen Level) – sonst könnte man Einzelne gezielt mobben;
   durch das Level des Führenden müssen früher oder später alle.
 - Höchstens **5 Geister gleichzeitig** (die zuerst Ausgeschiedenen); weitere schauen nur zu.

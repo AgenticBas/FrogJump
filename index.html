@@ -1822,6 +1822,7 @@ window.FJ = {
       if (!live) return false;
       const ms = Math.max(100, Math.min(5000, Number(a.ms) || 800));
       game.buzzUntil = Date.now() + ms; game.queue = [];
+      view.text(pond.fx, pond.fy, "Erschreckt!", "#d7b8ff");
       Sound.tone(150, Math.min(0.6, ms / 1000), "sawtooth", 0.05, 40); Sound.buzz();
       vibrate([40, 30, 40, 30, 40]);
       return true;

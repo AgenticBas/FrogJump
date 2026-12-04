@@ -119,7 +119,7 @@ room.leave()
 | `frog` | jeder (gemeinsame Teiche) | `FJ.frog()` bei Änderung, sonst 1×/s |
 | `pop` | Folgender | Teich-Änderung `{ level, t, x, y }` an den Besitzer des Levels |
 | `ghost` | Geist | `{ x, y }` (höchstens 10×/s) |
-| `act` | Geist | `{ type: "eat", x, y }` oder `{ type: "buzz", x, y }` (Summen nur bis 1,5 Felder vom Frosch des Führenden; er prüft mit +0,75) |
+| `act` | Geist | `{ type: "eat", x, y }` oder `{ type: "buzz", x, y }` (Erschrecken („buzz“) nur bis 1,5 Felder vom Frosch des Führenden; er prüft mit +0,75) |
 | `buzzed` | Führender | `{ until, left }` (Ende der gemeinsamen Abklingzeit; `left` = verbleibende ms, bevorzugt wegen abweichender Geräte-Uhren) |
 | `end` | Host | `{ ranking: [{ id, name, level, score }] }` |
 | `lobby` | Host | `{ round }` „Neue Runde“: alle zurück in den Warteraum |
@@ -131,7 +131,7 @@ Snapshot-Felder `cells`/`bonus` sind zeilenweise (Index = y*cols + x).
 
 Regeln in `mp/ui.js`:
 - Führender = lebender Spieler mit höchstem Level, dann höchsten Punkten (Gleichstand: kleinere ID).
-- Summen: gemeinsame Abklingzeit, geprüft vom Führenden. off = aus; soft = 600 ms, Abklingzeit 8 s; normal = 1000 ms, 5 s;
+- Erschrecken (intern „buzz“, früher „Summen“): gemeinsame Abklingzeit, geprüft vom Führenden. off = aus; soft = 600 ms, Abklingzeit 8 s; normal = 1000 ms, 5 s;
   Abklingzeit −5 % je weiterem aktiven Geist. Höchstens 5 aktive Geister (früheste `outAt`), weitere schauen nur zu.
 - Fressen prüft, wer den Teich des Führenden rechnet (eigene Teiche: der Führende; gemeinsame: Besitzer seines Levels).
 - Rundenende: Host erkennt, wenn alle tot oder fertig sind, und sendet `end`. Rangliste: Level absteigend, dann Punkte.

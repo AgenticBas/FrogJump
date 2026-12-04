@@ -151,7 +151,18 @@
   #mpBar .mp-gb button:active { transform:translateY(2px); box-shadow:none; }
   #mpBar .mp-gb button:disabled { opacity:.5; cursor:default; transform:none; }
   #mpBar .mp-gb button.flash { background:rgba(108,194,74,.55); }
-  #mpBar .mp-gb button.ready { box-shadow:0 0 0 2px #ffd54a, 0 0 12px rgba(255,213,74,.55); }
+  #mpBar .mp-gb button.ready, .dpad .mp-gbtn.ready { box-shadow:0 0 0 2px #ffd54a, 0 0 12px rgba(255,213,74,.55); }
+  /* touch: the ghost buttons sit in the empty bottom corners of the d-pad (thumb reach):
+     Erschrecken bottom left, Fressen bottom right */
+  .dpad .mp-gbtn { display:none; flex-direction:column; align-items:center; justify-content:center; gap:1px; padding:2px;
+    font-size:11px; font-weight:700; line-height:1.1; background:rgba(127,140,255,.35); color:var(--ink); }
+  .dpad .mp-gbtn .i { font-size:22px; line-height:1; }
+  .dpad .mp-gbtn:disabled { opacity:.45; }
+  .dpad .mp-gbtn.flash { background:rgba(108,194,74,.55); }
+  .dpad .mp-gb-buzz { grid-column:1; grid-row:3; }
+  .dpad .mp-gb-eat { grid-column:3; grid-row:3; }
+  body.touch.mp-ghost .dpad .mp-gbtn { display:flex; }
+  body.touch.mp-ghost #mpBar .mp-gb { display:none; }
   body.mp-game #bPause { visibility:hidden; }
   .mp-offline-note { position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:6; pointer-events:none;
     padding:6px 12px; border-radius:12px; background:rgba(233,83,60,.9); color:#fff; font-size:13px; font-weight:700;
@@ -268,6 +279,7 @@
   const segLives = seg([["1", "1 Leben"], ["3", "3 Leben"]], v => hostSet("lives", +v));
   const segMode = seg([["grow", "Wachsend"], ["fixed", "Klassisch"]], v => hostSet("mode", v));
   const segBuzz = seg([["off", "Aus"], ["soft", "Sanft"], ["normal", "Normal"]], v => hostSet("buzz", v));
+  const buzzHint = el("div", { class: "mp-hint" });
   const segPonds = seg([["own", "Jeder eigener"], ["shared", "Gemeinsam"]], v => hostSet("ponds", v));
   const pondsHint = el("div", { class: "mp-hint" });
   const roomWait = el("p", { class: "mp-wait" });
@@ -285,7 +297,7 @@
     el("div", { class: "mp-label", text: "Leben" }), segLives,
     el("div", { class: "mp-label", text: "Modus" }), segMode,
     el("div", { class: "mp-label", text: "Teiche" }), segPonds, pondsHint,
-    el("div", { class: "mp-label", text: "Summen der Geister" }), segBuzz,
+    el("div", { class: "mp-label", text: "Geister dürfen erschrecken" }), segBuzz, buzzHint,
     roomWait,
     bStart,
     el("button", { class: "btn alt", type: "button", text: "Verlassen", onclick: () => leaveRoom() }),
@@ -315,7 +327,16 @@
   const rankBox = el("div", { class: "mp-rank" });
   const ghostLbl = el("div", { class: "mp-gl" });
   const bEat = el("button", { type: "button", text: "🔵 Fressen" });
-  const bBuzz = el("button", { type: "button", text: "🐝 Summen" });
+  const bBuzz = el("button", { type: "button", text: "🐝 Erschrecken" });
+  const padBtn = (cls, icon) => {
+    const b = el("button", { type: "button", class: "mp-gbtn " + cls }, [el("span", { class: "i", text: icon }), el("span", { class: "t" })]);
+    const pad = document.querySelector(".dpad");
+    if (pad) pad.appendChild(b);
+    return b;
+  };
+  const pEat = padBtn("mp-gb-eat", "🔵"), pBuzz = padBtn("mp-gb-buzz", "🐝");
+  pEat.querySelector(".t").textContent = "Fressen";
+  const secs = ms => (ms / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " s";
   const bar = el("div", { id: "mpBar" }, [
     el("div", { class: "mp-top" }, [
       el("button", { class: "mp-exit", type: "button", "aria-label": "Runde verlassen", text: "🚪", onclick: () => show("ovMpLeave") }),
@@ -548,6 +569,9 @@
     segMode.set(settings.mode, !host);
     segBuzz.set(settings.buzz, !host);
     segPonds.set(settings.ponds, !host);
+    buzzHint.textContent = BUZZ[settings.buzz]
+      ? "Ein Geist ganz nah am Führenden kann ihn erschrecken: " + secs(BUZZ[settings.buzz].ms) + " lang kein Sprung."
+      : "Geister können nur blaue Punkte wegfressen.";
     pondsHint.textContent = settings.ponds === "shared"
       ? "Alle im selben Level hüpfen auf demselben Teich und sehen sich."
       : "Jeder hat seinen eigenen Teich (gleiche Blätter für alle).";
@@ -965,7 +989,7 @@
     const rows = [];
     G.roster.forEach((info, id) => rows.push({ id, info, p: G.prog[id] || { level: 1, score: 0, alive: true } }));
     rows.sort((a, b) => b.p.level - a.p.level || b.p.score - a.p.score || (a.id < b.id ? -1 : 1));
-    const key = rows.map(r => [r.id, r.info.gone, r.p.level, r.p.score, r.p.alive, r.p.finished].join(",")).join("|") + "#" + G.leaderId + G.ghost + amActiveGhost();
+    const key = rows.map(r => [r.id, r.info.gone, r.p.level, r.p.score, r.p.alive, r.p.finished].join(",")).join("|") + "#" + G.leaderId + G.ghost + amActiveGhost() + G.settings.buzz;
     if (key !== G.rankKey) {
       G.rankKey = key;
       rankBox.textContent = "";
@@ -983,31 +1007,42 @@
       ghostLbl.textContent = "";
       if (!lead) ghostLbl.append("👻 Alle sind raus – gleich gibt es die Rangliste.");
       else if (!amActiveGhost()) ghostLbl.append("👀 Alle " + MAX_GHOSTS + " Geisterplätze sind belegt – du schaust ", el("b", { text: lead.name }), " zu.");
-      else ghostLbl.append("👻 Flieg zu ", el("b", { text: lead.name }), " und mach Ärger!");
+      else {
+        const b = BUZZ[G.settings.buzz];
+        ghostLbl.append("👻 Flieg zu ", el("b", { text: lead.name }), ". ");
+        if (b) ghostLbl.append("Ganz nah dran: 🐝 ", el("b", { text: "Erschrecken" }), " – " + secs(b.ms) + " kein Sprung. ");
+        ghostLbl.append("🔵 ", el("b", { text: "Fressen" }), " schnappt blaue Punkte weg.");
+      }
       renderGhostButtons();
     }
   }
   function renderGhostButtons() {
     if (!G || !G.ghost) return;
     const noLeader = !G.leaderId || !amActiveGhost();
-    bEat.disabled = noLeader;
-    if (!BUZZ[G.settings.buzz]) { bBuzz.style.display = "none"; return; }
+    bEat.disabled = pEat.disabled = noLeader;
+    if (!BUZZ[G.settings.buzz]) { bBuzz.style.display = "none"; pBuzz.style.visibility = "hidden"; return; }
     const left = G.buzzEnd - now(), near = inBuzzRange();
-    const txt = left > 0 ? "🐝 " + Math.ceil(left / 1000) + " s" : near ? "🐝 Summen" : "🐝 Näher ran";
-    if (bBuzz.textContent !== txt) bBuzz.textContent = txt;
-    bBuzz.disabled = noLeader || left > 0 || !near;
+    const word = left > 0 ? Math.ceil(left / 1000) + " s" : near ? "Erschrecken" : "Näher ran";
+    if (bBuzz.textContent !== "🐝 " + word) bBuzz.textContent = "🐝 " + word;
+    const t = pBuzz.querySelector(".t");
+    if (t.textContent !== word) t.textContent = word;
+    bBuzz.disabled = pBuzz.disabled = noLeader || left > 0 || !near;
     bBuzz.classList.toggle("ready", !bBuzz.disabled);
+    pBuzz.classList.toggle("ready", !pBuzz.disabled);
   }
   function flash(b) { b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 180); }
   bEat.addEventListener("click", safe(() => {
     if (!G || !amActiveGhost() || !G.leaderId || G.my.x < 0) return;
     send("act", { type: "eat", x: Math.round(G.my.x), y: Math.round(G.my.y) });
-    flash(bEat);
+    flash(bEat); flash(pEat);
   }));
+  // the d-pad copies just press the bar buttons (one code path)
+  pEat.addEventListener("click", () => bEat.click());
+  pBuzz.addEventListener("click", () => bBuzz.click());
   bBuzz.addEventListener("click", safe(() => {
     if (!G || !amActiveGhost() || !G.leaderId || !BUZZ[G.settings.buzz] || now() < G.buzzEnd || !inBuzzRange()) return;
     send("act", { type: "buzz", x: Math.round(G.my.x * 100) / 100, y: Math.round(G.my.y * 100) / 100 });
-    flash(bBuzz);
+    flash(bBuzz); flash(pBuzz);
   }));
 
   /* ------------------------------ ghost mode ----------------------------- */
