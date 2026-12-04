@@ -69,6 +69,17 @@ try:
         C.click("#ovMpList .mp-coderow .mp-small")
         C.wait_for_selector("#ovMpRoom.show", timeout=8000)
         time.sleep(1.5)
+        # frog colours: all three share one browser profile (same favourite) but get different colours
+        cols = [st(pg)["color"] for pg in pages]
+        check(len(set(cols)) == 3 and min(cols) >= 0, f"three different frog colours {cols}")
+        free = next(i for i in range(10) if i not in cols)
+        B.click(f".mp-colors button:nth-child({free + 1})")
+        time.sleep(0.8)
+        check(st(B)["color"] == free, f"B picked colour {free}")
+        check(A.is_disabled(f".mp-colors button:nth-child({free + 1})"), "colour of B is greyed out for A")
+        A.click(f".mp-colors button:nth-child({free + 1})", force=True)
+        time.sleep(0.4)
+        check(st(A)["color"] != free, "A cannot take B's colour")
         # host settings
         A.click("#ovMpRoom .mp-seg [data-v='1']")   # lives 1
         A.click("#ovMpRoom .mp-seg [data-v='normal']")
@@ -87,6 +98,7 @@ try:
             pg.wait_for_function("FJMP.state().round && FJ.isMultiplayer()", timeout=8000)
         check(not A.is_visible("#mpCountdown span") or A.inner_text("#mpCountdown") == "Los!", "countdown finished")
         check(True, "round started on all")
+        check(B.evaluate("mp.color") == free, "B's frog has the chosen colour in the game")
         # simulate progress: B leads
         B.evaluate("game.score = 4000; game.level = 2")
         A.evaluate("game.score = 1500")

@@ -86,6 +86,8 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 - Host-Einstellung **Teiche**: „Jeder eigener“ (jeder spielt seinen Teich mit Seed `seed:level`) oder „Gemeinsam“
   (alle im selben Level auf einem Teich; ein Gerät pro Level rechnet und schickt Snapshots, die anderen folgen, Übergabe beim Verlassen).
   Spiel-Zustände `ghost` (tot, zuschauen) und `done` (L25 geschafft).
+- **Froschfarben**: 10 Farben (`FROG_COLORS` in `index.html`), Auswahl im Warteraum, jede Farbe nur einmal pro Raum
+  (Lieblingsfarbe in `frogjump.mpColor`), Farbpunkte in Spielerliste und Mini-Rangliste.
 - Geister nur beim Führenden (gewollt, gegen Mobbing), max. 5 gleichzeitig, 4,5 Felder/s, Erschrecken (intern „buzz“) nur bis 1,5 Felder vom Frosch des Führenden, Abklingzeit −5 % je weiterem Geist (simuliert mit `tools/test/ghost_buzz.py`, Optionen `--smart`, `--range=`, `--speed=`).
 - Supabase-Projekt `FrogJump` (Ref `gypcyqancymdgqzbqjdg`, Region EU), Publishable key in `mp/config.js` (öffentlich gedacht).
   Ohne Werte zeigt „Mehrspieler“ einen Hinweis. `?mp=local` erzwingt immer den lokalen Test-Transport (mehrere Tabs).
@@ -106,7 +108,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v16). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v17). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`.
 4. Neue APK nötig → siehe unten.

@@ -48,7 +48,7 @@
   var RESERVED = { players: 1, host: 1, connection: 1 };
   // Events where only the newest message matters: excess messages are coalesced (the latest one is
   // always sent eventually). All other events are queued in order (bounded queue).
-  var COALESCE_DEFAULT = ["snap", "ghost", "progress", "settings", "buzzed"];
+  var COALESCE_DEFAULT = ["snap", "ghost", "progress", "settings", "buzzed", "frog"];
 
   var DEFAULT_TIMING = {
     localHeartbeat: 1000, localTimeout: 4000, localReady: 300,
@@ -534,7 +534,7 @@
     this._init = true;
   };
   Room.prototype._meta = function () {
-    return { id: this.net.id, name: this.net.name, joinedAt: this._joinedAt,
+    return { id: this.net.id, name: this.net.name, joinedAt: this._joinedAt, color: this.net.color,
              rname: this.name, pub: this["public"], status: this.status };
   };
   Room.prototype._track = function () { if (!this._closed) this._ch.track(this._meta()); };
@@ -543,13 +543,13 @@
     for (var k in p) {
       var m = p[k] || {};
       out.push({ id: str(m.id || k, 40), name: str(m.name, 24), joinedAt: num(m.joinedAt),
-                 _status: m.status, _rname: m.rname });
+                 color: Math.max(-1, Math.min(31, Math.floor(num(m.color, -1)))), _status: m.status, _rname: m.rname });
     }
     out.sort(function (a, b) { return a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
     return out;
   };
   Room.prototype.players = function () {
-    return this._list().map(function (p, i) { return { id: p.id, name: p.name, isHost: i === 0, joinedAt: p.joinedAt }; });
+    return this._list().map(function (p, i) { return { id: p.id, name: p.name, isHost: i === 0, joinedAt: p.joinedAt, color: p.color }; });
   };
   Room.prototype.isHost = function () {
     var l = this._list();
@@ -634,13 +634,20 @@
   var nets = [];
 
   function Net(transport, id, T, coalesce) {
-    this.id = id; this.name = "Spieler"; this.transport = transport; this.T = T;
+    this.id = id; this.name = "Spieler"; this.color = -1; this.transport = transport; this.T = T;
     this.coalesce = coalesce; this._lobbyObj = null; this._room = null; this._closed = false;
   }
   Net.prototype.setName = function (name) {
     this.name = str(name, 24).trim() || "Spieler";
     var r = this._room;
     if (r && !r._closed) { r._track(); if (r.isHost()) r._syncLobby(); }
+  };
+  // frog colour (index into the palette of mp/ui.js, -1 = none yet); published with the presence like the name
+  Net.prototype.setColor = function (c) {
+    c = Math.floor(Number(c));
+    this.color = isFinite(c) && c >= 0 && c < 32 ? c : -1;
+    var r = this._room;
+    if (r && !r._closed) r._track();
   };
   Net.prototype._acquireLobby = function () {
     if (!this._lobbyObj) {

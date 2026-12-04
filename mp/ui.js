@@ -18,7 +18,10 @@
   const COUNTDOWN_MS = 3000;      // 3-2-1 before every round
   const TICK_MS = 125;           // snapshots ~8x per second, ghost position at most 8x per second
   const GHOST_SPEED = 4.5;       // cells per second for keys / d-pad
-  const MAX_GHOSTS = 5;          // at most 5 bee ghosts at a time; further dead players only watch
+  const MAX_GHOSTS = 5;
+  // frog colours (palette from the game core); every player in a room has a different one
+  const COLORS = typeof FJ.frogColors === "function" ? FJ.frogColors() : [{ name: "Grün", body: "#5fcf3a", dark: "#2f7d1f" }];
+  const colorOf = c => COLORS[c] || COLORS[0];          // at most 5 bee ghosts at a time; further dead players only watch
   // buzz cooldown shrinks by 5 % for every further active ghost (more ghosts = harder, but bounded:
   // Normal 5 s -> 4 s with 5 ghosts, ~10 -> 14 buzzes per minute; see tools/test/ghost_buzz.py)
   const BUZZ_PER_GHOST = -0.05;
@@ -113,6 +116,12 @@
   .mp-players li { padding:7px 10px; border-radius:12px; background:rgba(255,255,255,.07); font-size:15px;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .mp-players li.me { box-shadow:inset 0 0 0 2px rgba(255,207,63,.6); }
+  .mp-dot { display:inline-block; width:.8em; height:.8em; border-radius:50%; margin-right:5px; vertical-align:-.05em;
+    box-shadow:inset 0 0 0 2px rgba(0,0,0,.25); flex:0 0 auto; }
+  .mp-colors { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin:2px 0 4px; }
+  .mp-colors button { height:34px; border-radius:12px; border:0; cursor:pointer; box-shadow:inset 0 -4px 0 rgba(0,0,0,.25); }
+  .mp-colors button.on { outline:3px solid var(--gold); outline-offset:2px; }
+  .mp-colors button:disabled { opacity:.25; cursor:default; }
   .card .mp-wait { font-size:14px; margin:10px 0 0; }
   .mp-invite { display:inline-flex; align-items:center; gap:6px; margin:2px 0 4px; padding:8px 14px; border:0; border-radius:12px;
     font:inherit; font-weight:700; font-size:15px; color:var(--ink); background:rgba(255,255,255,0.12); cursor:pointer; }
@@ -275,6 +284,7 @@
   const roomTitle = el("h2", { class: "mp-title" });
   const roomCode = el("div", { class: "mp-code" });
   const playersUl = el("ul", { class: "mp-players" });
+  const colorBox = el("div", { class: "mp-colors" });
   const playersLbl = el("div", { class: "mp-label" });
   const segLives = seg([["1", "1 Leben"], ["3", "3 Leben"]], v => hostSet("lives", +v));
   const segMode = seg([["grow", "Wachsend"], ["fixed", "Klassisch"]], v => hostSet("mode", v));
@@ -294,6 +304,7 @@
     bInvite, inviteMsg,
     playersLbl,
     playersUl,
+    el("div", { class: "mp-label", text: "Deine Froschfarbe" }), colorBox,
     el("div", { class: "mp-label", text: "Leben" }), segLives,
     el("div", { class: "mp-label", text: "Modus" }), segMode,
     el("div", { class: "mp-label", text: "Teiche" }), segPonds, pondsHint,
@@ -538,6 +549,7 @@
     unsubscribeAll();
     room = r; G = null; lastRanking = null; roundNo = 0;
     setOffline(false);
+    ensureColor();
     offs.push(r.on("players", safe(() => { if (r === room) onPlayers(); })));
     offs.push(r.on("host", safe(() => { if (r === room) onBecameHost(); })));
     // Supabase only: {connected}. While offline the others count us as a ghost; on reconnect our
@@ -563,8 +575,10 @@
     const ps = players().slice().sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
     playersLbl.textContent = "Spieler " + ps.length + "/" + MAX_PLAYERS;
     playersUl.textContent = "";
-    ps.forEach(p => playersUl.appendChild(el("li", { class: net && p.id === net.id ? "me" : "" },
-      [(p.isHost ? "👑 " : "🐸 ") + (p.name || "?") + (net && p.id === net.id ? " (du)" : "")])));
+    ps.forEach(p => playersUl.appendChild(el("li", { class: net && p.id === net.id ? "me" : "" }, [
+      el("span", { class: "mp-dot", style: "background:" + colorOf(p.color).body }),
+      (p.isHost ? "👑 " : "") + (p.name || "?") + (net && p.id === net.id ? " (du)" : "")])));
+    renderColors(ps);
     segLives.set(settings.lives, !host);
     segMode.set(settings.mode, !host);
     segBuzz.set(settings.buzz, !host);
@@ -582,6 +596,41 @@
       ? (ps.length < 2 ? "Schick den Code an deine Freunde. Du kannst auch allein starten." : "Alle da? Dann los!")
       : "Warte, bis " + (hn || "der Host") + " startet …";
   }
+  // colour picker: colours of the others are greyed out
+  function renderColors(ps) {
+    const mine = net ? net.color : -1;
+    const taken = new Set(ps.filter(p => !net || p.id !== net.id).map(p => p.color));
+    colorBox.textContent = "";
+    COLORS.forEach((c, i) => colorBox.appendChild(el("button", {
+      type: "button", class: i === mine ? "on" : "", title: c.name, "aria-label": c.name,
+      style: "background:" + c.body, onclick: () => pickColor(i),
+    })));
+    colorBox.querySelectorAll("button").forEach((b, i) => { b.disabled = taken.has(i) && i !== mine; });
+  }
+  function pickColor(i) {
+    if (!net || !room || G) return;
+    if (players().some(p => p.id !== net.id && p.color === i)) return;
+    lsSet("frogjump.mpColor", String(i));
+    net.setColor(i);
+    renderRoom();
+  }
+  // Pick a free colour: the saved favourite if nobody else has it, else the first free one.
+  // Two players with the same colour (both picked at once): the one who joined first keeps it.
+  function ensureColor() {
+    if (!net || !room) return;
+    const ps = players(), meP = ps.find(p => p.id === net.id);
+    const myJoin = meP ? meP.joinedAt || 0 : Infinity;
+    const blocked = new Set(ps.filter(p => p.id !== net.id && p.color >= 0 &&
+      ((p.joinedAt || 0) < myJoin || ((p.joinedAt || 0) === myJoin && p.id < net.id))).map(p => p.color));
+    const others = new Set(ps.filter(p => p.id !== net.id).map(p => p.color));
+    let c = net.color;
+    if (c < 0 || c >= COLORS.length || blocked.has(c)) {
+      const fav = parseInt(lsGet("frogjump.mpColor"), 10);
+      c = fav >= 0 && fav < COLORS.length && !others.has(fav) ? fav : COLORS.findIndex((_, i) => !others.has(i));
+      if (c < 0) c = 0;
+    }
+    if (c !== net.color) net.setColor(c);
+  }
   function hostSet(key, v) {
     if (!isHost()) return;
     settings = sanitizeSettings(Object.assign({}, settings, { [key]: v }));
@@ -589,6 +638,7 @@
     send("settings", settings);
   }
   function onPlayers() {
+    if (!G) ensureColor();
     if (G) {
       const ids = new Set(players().map(p => p.id));
       G.roster.forEach((info, id) => { info.gone = !ids.has(id); });
@@ -808,8 +858,10 @@
     try { if (FJ.isMultiplayer && FJ.isMultiplayer()) FJ.stopMultiplayer(); } catch (e) {}
     const me = net.id;
     const roster = new Map();
-    players().forEach(p => roster.set(p.id, { name: String(p.name || "?").slice(0, 12), gone: false }));
-    if (!roster.has(me)) roster.set(me, { name: myName, gone: false });
+    players().forEach((p, i) => roster.set(p.id, { name: String(p.name || "?").slice(0, 12), gone: false,
+      color: p.color >= 0 && p.color < COLORS.length ? p.color : i % COLORS.length }));
+    if (!roster.has(me)) roster.set(me, { name: myName, gone: false, color: Math.max(0, net.color) });
+    if (net.color >= 0) roster.get(me).color = net.color;
     const prog = {};
     roster.forEach((_, id) => { prog[id] = { level: 1, score: 0, lives: settings.lives, alive: true, finished: false }; });
     const g = G = {
@@ -829,6 +881,7 @@
     countdown(g, () => {
       FJ.startMultiplayer({
         seed, mode: g.settings.mode, lives: g.settings.lives, shared: g.settings.ponds === "shared",
+        color: roster.get(me).color,
         pondRole: lv => (G === g ? pondRole(lv) : "owner"),
         onPondOp: safe(op => { if (G === g) send("pop", op); }),
         onProgress: safe(p => { if (G === g) onMyProgress(p); }),
@@ -995,9 +1048,10 @@
       rankBox.textContent = "";
       rows.forEach(r => {
         const lead = r.id === G.leaderId;
-        const icon = lead ? "👑" : r.info.gone ? "📴" : r.p.finished ? "🏁" : !r.p.alive ? "👻" : "🐸";
+        const icon = lead ? "👑" : r.info.gone ? "📴" : r.p.finished ? "🏁" : !r.p.alive ? "👻" : "";
         rankBox.appendChild(el("div", { class: "chip" + (r.id === me ? " me" : "") + (lead ? " lead" : "") + (active(r.p) ? "" : " out") }, [
-          el("span", { text: icon }), el("span", { class: "n", text: r.info.name }),
+          icon ? el("span", { text: icon }) : null, el("span", { class: "mp-dot", style: "background:" + colorOf(r.info.color).body }),
+          el("span", { class: "n", text: r.info.name }),
           el("span", { class: "v", text: "L" + r.p.level + " · " + fmt(r.p.score) }),
         ]));
       });
@@ -1121,7 +1175,7 @@
     G.frogs.forEach((f, id) => {
       const info = G.roster.get(id), p = G.prog[id];
       if (id === net.id || !info || info.gone || !p || !active(p) || !f.on || f.level !== level || t - f.t > FROG_STALE) return;
-      out.push({ id, name: info.name, x: f.x, y: f.y, dir: f.dir, crown: id === G.leaderId });
+      out.push({ id, name: info.name, x: f.x, y: f.y, dir: f.dir, crown: id === G.leaderId, color: info.color });
     });
     return out;
   }
@@ -1193,6 +1247,7 @@
   window.FJMP = {
     ghostTo(x, y) { if (G) { G.my.x = +x; G.my.y = +y; } },   // tests: put the own ghost somewhere
     state: () => ({
+      color: net ? net.color : -1,
       inRoom: !!room, host: isHost(), code: room && room.code, settings: Object.assign({}, settings),
       round: G ? { round: G.round, leader: G.leaderId, ghost: G.ghost, hasSnap: !!G.snap,
         role: FJ.role ? FJ.role() : null, activeGhosts: activeGhosts(), peers: shared() ? peerList((G.prog[net.id] || {}).level).length : 0, prog: JSON.parse(JSON.stringify(G.prog)), my: Object.assign({}, G.my), buzzLeft: Math.max(0, G.buzzEnd - now()) } : null,

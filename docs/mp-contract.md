@@ -63,6 +63,11 @@ FJ.setLeader(isLeader)             // Krone über dem eigenen Frosch anzeigen
 ```
 Geister werden als halbdurchsichtige Bienen in Grau/Lila gezeichnet, der eigene Geist hervorgehoben, Name klein darüber.
 
+Froschfarben: `FJ.frogColors()` liefert die 10 Farben (`{ name, body, dark, belly }`), `startMultiplayer({ color })` setzt
+die eigene, `FJ.setFrogColor(i)` ändert sie; Snapshots enthalten `color` (Frosch des Führenden), Peers `color`.
+Netz: `net.setColor(i)` schickt die Farbe mit der Presence (wie den Namen); `room.players()` enthält `color` (-1 = noch keine).
+Jede Farbe nur einmal pro Raum; wählen zwei gleichzeitig dieselbe, behält sie, wer zuerst im Raum war.
+
 Gemeinsame Teiche (`startMultiplayer({ shared: true, pondRole(level) -> "owner"|"follower", onPondOp(op) })`):
 ```js
 FJ.role()                          // "owner" | "follower" | null (nicht gemeinsam)

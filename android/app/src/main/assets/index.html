@@ -659,7 +659,7 @@ const mp = { active: false, seed: "", cb: {}, savedMode: "grow", finished: false
              leader: false, ghosts: [],
              // shared ponds: one player per level ("owner") simulates, the others ("followers")
              // play on the owner's snapshots and report what they change (docs/mp-contract.md)
-             shared: false, role: "owner", waitSnap: false, peers: [], taken: new Map() };
+             shared: false, role: "owner", waitSnap: false, peers: [], taken: new Map(), color: 0 };
 const PAD_FROG = new Set(["banner", "play", "clear"]);   // states in which the own frog is on the pond
 const mpFollower = () => mp.active && mp.shared && mp.role === "follower";
 // change to the shared pond: followers send it to the owner, everyone else applies it directly
@@ -1019,7 +1019,22 @@ function drawStar(i, j) {
   ctx.restore();
 }
 
-function drawFrog(x, y, dir, hopT, alpha = 1) {
+// Frog colours for multiplayer (index 0 = the classic green). Shared with mp/ui.js via FJ.frogColors().
+const FROG_COLORS = [
+  { name: "Grün",   body: "#5fcf3a", dark: "#2f7d1f", belly: "#a6ec7c" },
+  { name: "Blau",   body: "#4aa3ff", dark: "#1f5fa8", belly: "#a9d4ff" },
+  { name: "Rot",    body: "#ef5350", dark: "#9e2a2a", belly: "#ffb3b0" },
+  { name: "Orange", body: "#ff9f2e", dark: "#b8621a", belly: "#ffd29b" },
+  { name: "Gelb",   body: "#f4d23c", dark: "#a8891a", belly: "#fff0a3" },
+  { name: "Lila",   body: "#a86bff", dark: "#5e33a8", belly: "#d9c2ff" },
+  { name: "Pink",   body: "#ff6fb5", dark: "#b03a77", belly: "#ffc2e0" },
+  { name: "Türkis", body: "#2ed3c4", dark: "#16877e", belly: "#a8f1ea" },
+  { name: "Braun",  body: "#b07a4a", dark: "#6b4526", belly: "#e3c4a3" },
+  { name: "Weiß",   body: "#e8eef2", dark: "#8e9aa3", belly: "#ffffff" },
+];
+const frogColor = c => FROG_COLORS[c] || FROG_COLORS[0];
+
+function drawFrog(x, y, dir, hopT, alpha = 1, color = 0) {
   const s = cell * 0.36;
   const ang = { up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 }[dir];
   const hop = Math.sin(Math.PI * hopT);
@@ -1027,7 +1042,7 @@ function drawFrog(x, y, dir, hopT, alpha = 1) {
   ctx.fillStyle = "rgba(0,20,40,0.28)";
   ctx.beginPath(); ctx.ellipse(s * 0.1, s * 0.25 + hop * s * 0.25, s * 0.8, s * 0.6, 0, 0, Math.PI * 2); ctx.fill();
   ctx.translate(0, -hop * s * 0.5); ctx.scale(1 + hop * 0.22, 1 + hop * 0.22); ctx.rotate(ang);
-  const dark = "#2f7d1f", body = "#5fcf3a", belly = "#a6ec7c";
+  const { dark, body, belly } = frogColor(color);
   ctx.fillStyle = dark;                                   // legs
   const stretch = hop * s * 0.5;
   for (const sx of [-1, 1]) {
@@ -1145,7 +1160,7 @@ function drawFx() {
       }
       ctx.restore();
     } else if (e.kind === "sting") {
-      if (k < 0.7) drawFrog(cx, cy, pond.dir, 0, (1 - k / 0.7) * (Math.floor(e.age / 5) % 2 ? 0.3 : 1));
+      if (k < 0.7) drawFrog(cx, cy, pond.dir, 0, (1 - k / 0.7) * (Math.floor(e.age / 5) % 2 ? 0.3 : 1), mp.active ? mp.color : 0);
       ctx.save(); ctx.globalAlpha = 1 - k;
       ctx.font = `800 ${Math.max(14, Math.round(cell * 0.36))}px sans-serif`; ctx.textAlign = "center";
       ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,20,40,0.8)";
@@ -1173,7 +1188,7 @@ function render() {
   if (game.state !== "dying" && game.state !== "ghost") {
     const f = view.frog, t = ease(f.t);
     const [ax, ay] = center(f.ox, f.oy), [bx, by] = center(f.x, f.y);
-    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), pond.dir, f.t < 1 ? f.t : 0, game.buzzed() ? game.buzzUntil : 0, mp.active && mp.leader);
+    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), pond.dir, f.t < 1 ? f.t : 0, game.buzzed() ? game.buzzUntil : 0, mp.active && mp.leader, mp.active ? mp.color : 0);
   }
   for (const b of pond.bees) if (b.alive) drawBee(b);
   drawFx();
@@ -1202,7 +1217,7 @@ function drawPeers() {
     const [cx, cy] = center(q.x + off, q.y);
     ctx.save(); ctx.globalAlpha = 0.7;
     if (off) { ctx.translate(cx, cy); ctx.scale(0.8, 0.8); ctx.translate(-cx, -cy); }
-    drawFrogMP(cx, cy, p.dir || "up", 0, 0, !!p.crown);
+    drawFrogMP(cx, cy, p.dir || "up", 0, 0, !!p.crown, p.color | 0);
     ctx.restore();
   }
   ctx.save();
@@ -1222,10 +1237,10 @@ function drawPeers() {
 
 /* ---------------------- multiplayer: drawing helpers ---------------------- */
 // Frog with optional buzz effect (shaking + "bzzz") and leader crown.
-function drawFrogMP(x, y, dir, hopT, buzzUntil, crown) {
+function drawFrogMP(x, y, dir, hopT, buzzUntil, crown, color = 0) {
   const buzz = buzzUntil && Date.now() < buzzUntil;
   if (buzz) x += Math.sin(view.time * 1.9) * cell * 0.06;
-  drawFrog(x, y, dir, hopT);
+  drawFrog(x, y, dir, hopT, 1, color);
   const lift = Math.sin(Math.PI * hopT) * cell * 0.18;
   if (crown) drawCrown(x, y - cell * 0.36 - lift);
   if (buzz) {
@@ -1369,7 +1384,7 @@ function renderSpectator() {
     const f = spec.frog, t = ease(f.t);
     const [ax, ay] = center(f.ox, f.oy), [bx, by] = center(f.x, f.y);
     const dir = Array.isArray(sn.frog) && ["up", "down", "left", "right"].includes(sn.frog[2]) ? sn.frog[2] : "up";
-    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), dir, f.t < 1 ? f.t : 0, sn.buzzUntil || 0, true);
+    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), dir, f.t < 1 ? f.t : 0, sn.buzzUntil || 0, true, sn.color | 0);
   }
   for (const b of spec.bees) drawBee(b);
 }
@@ -1741,6 +1756,7 @@ window.FJ = {
     mp.active = true; mp.seed = String(o.seed == null ? randomSeed() : o.seed);
     mp.cb = o; mp.finished = false; mp.lastKey = ""; mp.leader = false; mp.ghosts = [];
     mp.shared = !!o.shared; mp.role = "owner"; mp.waitSnap = false; mp.peers = []; mp.taken.clear();
+    mp.color = FROG_COLORS[o.color] ? o.color : 0;
     mode = o.mode === "fixed" ? "fixed" : "grow";   // only for this run, not stored
     spec.on = false; spec.snap = null;
     $("bPause").style.visibility = "hidden";
@@ -1786,6 +1802,7 @@ window.FJ = {
       bees: pond.bees.map((b, i) => b.alive ? [b.x, b.y, b.face || -1, i, b.speed] : null).filter(Boolean),
       bugs: pond.bugs.map((b, i) => b.alive ? [b.x, b.y, i, b.speed] : null).filter(Boolean),
       buzzUntil: game.buzzed() ? game.buzzUntil : 0,
+      color: mp.color,
     };
   },
 
@@ -1831,6 +1848,9 @@ window.FJ = {
   },
 
   setLeader(isLeader) { mp.leader = !!isLeader; },
+  // frog colours: [{ name, body, dark, belly }]; own colour during a round
+  frogColors() { return FROG_COLORS.map(c => Object.assign({}, c)); },
+  setFrogColor(c) { if (FROG_COLORS[c]) mp.color = c; },
 
   /* ---- shared ponds (settings.ponds = "shared") ---- */
   // own frog for the others: { level, x, y, dir, on } (on: frog is visible on the pond)
@@ -1841,7 +1861,8 @@ window.FJ = {
   // other frogs on my pond: [{ id, name, x, y, dir, crown }]
   setPeers(list) {
     mp.peers = (Array.isArray(list) ? list : []).filter(p => p && isFinite(p.x) && isFinite(p.y))
-      .map(p => ({ id: p.id, name: String(p.name || "").slice(0, 12), x: +p.x, y: +p.y, dir: p.dir, crown: !!p.crown }));
+      .map(p => ({ id: p.id, name: String(p.name || "").slice(0, 12), x: +p.x, y: +p.y, dir: p.dir, crown: !!p.crown,
+                   color: FROG_COLORS[p.color] ? p.color : 0 }));
   },
   role() { return mp.active && mp.shared ? mp.role : null; },
   // runtime change: "owner" continues the pond as it is now, "follower" waits for snapshots
