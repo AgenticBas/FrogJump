@@ -7,7 +7,7 @@
 //   available()                       -> true when a Supabase project is configured
 //   device()                          -> random id of this installation (localStorage)
 //   submit({name, score, level, mode, won, duration}) -> {ok, id} | {ok:false, error}
-//   board(mode, period)               -> {rows:[{rank,id,name,score,level,won,at,me}], mine}
+//   board(mode, period, {anon})       -> {rows:[{rank,id,name,score,level,won,at,me}], mine}
 //   champions(mode)                   -> {yesterday, last_week, all_time} (each {name, score, level} or null)
 //   report(id)                        -> {ok}
 //   feedback({kind, message, version, platform, client}) -> {ok} | {ok:false, error}   (write-only, fj_submit_feedback)
@@ -57,7 +57,9 @@
       p_name: e.name, p_score: e.score, p_level: e.level, p_mode: e.mode,
       p_won: !!e.won, p_duration: Math.round(e.duration), p_device: device(),
     }),
-    board: (mode, period) => rpc("fj_leaderboard", { p_mode: mode, p_period: period, p_device: device(), p_limit: 20 }),
+    // opts.anon: without the device id (side panel while playing: own rank not needed)
+    board: (mode, period, opts) => rpc("fj_leaderboard", { p_mode: mode, p_period: period,
+      p_device: opts && opts.anon ? null : device(), p_limit: 20 }),
     champions: mode => rpc("fj_champions", { p_mode: mode }),
     report: id => rpc("fj_report_score", { p_id: id, p_device: device() }),
     feedback: f => rpc("fj_submit_feedback", {

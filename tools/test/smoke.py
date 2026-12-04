@@ -57,6 +57,10 @@ async def main():
         for name, kw in [("phone", dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)),
                          ("desktop", dict(viewport={"width": 1200, "height": 800}))]:
             page = await browser.new_page(**kw)
+            # no network in tests: answer the online leaderboard (desktop side panel) with an empty list
+            await page.route("**/rest/v1/rpc/**", lambda r: r.fulfill(status=200, content_type="application/json",
+                                                                     body='{"rows":[],"mine":null}',
+                                                                     headers={"Access-Control-Allow-Origin": "*"}))
             page.on("pageerror", lambda e, n=name: errors.append(f"{n}: {e}"))
             page.on("console", lambda m, n=name: errors.append(f"{n} console: {m.text}") if m.type == "error" else None)
             await page.goto(url)

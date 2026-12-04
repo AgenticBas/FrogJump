@@ -76,6 +76,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
   Sperrwörter stehen nur in der Tabelle `fj_banned_words`, nicht im Repo. Schema-Änderungen als neue Datei in `supabase/migrations/`
   und per Supabase-MCP (`apply_migration`) einspielen.
 - Feedback (Menü „💬 Feedback geben“, nur mit Supabase-Konfiguration): Art + Text + Version/Plattform/grobes Gerät → `fj_submit_feedback`. Siehe `docs/feedback.md`.
+- Desktop (ohne Touch, ab 1000×600): zentrierte Fläche, Tastenleiste in der Kopfzeile, Mausklick springt Richtung Klick, ab 1200 px Seitenleiste `#side` (Rekord, Heute online, nächstes Ziel; Objekt `side`). Siehe `docs/ux-desktop.md`.
 - Versionsnummer `APP_VERSION` steht unten im Menü. Übernimmt ein neuer Service Worker, erscheint „Neue Version verfügbar“
   mit Knopf zum Neuladen (`#updateNote`). Vibration (`vibrate()`) beim Sterben und beim Gesummt-Werden (nur Android).
 - Zufall: `mulberry32` mit String-Seed; pro Level zwei Ströme (`pond.rp` Blätter/Stern, `pond.ra` Tiere/Überraschungen),
@@ -109,7 +110,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v20). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v21). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`.
 4. Neue APK nötig → siehe unten.

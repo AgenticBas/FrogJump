@@ -101,6 +101,30 @@
     body:not(.touch) .iconbtn { width: 46px; height: 46px; font-size: 20px; }
     body:not(.touch).ingame:not(.mp-ghost) .keyhint { display: flex; }
   }
+  #lives.ghost { color: #d7b8ff; font-size: 14px; font-weight: 700; white-space: nowrap; }
+  /* multiplayer lobby screens: no values of an old single game in the header */
+  body.mp-lobby header .stat { visibility: hidden; }
+  /* mouse: click next to the frog to hop there */
+  @media (hover: hover) and (pointer: fine) { body.ingame:not(.mp-ghost) #cv { cursor: pointer; } }
+  /* single player on wide screens: side panel with record, today's best and the next goal */
+  #side { display: none; flex: 0 0 auto; width: 270px; padding: 14px 18px 14px 4px; flex-direction: column; gap: 12px; align-self: center; }
+  #side .box { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.07); border-radius: 16px; padding: 12px 14px; }
+  #side h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  #side .big { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #side .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  #side ol { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+  #side li { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  #side li:last-child { border-bottom: 0; }
+  #side li .r { width: 1.6em; color: var(--muted); }
+  #side li .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  #side li .v { font-variant-numeric: tabular-nums; color: var(--muted); }
+  #side li.me .n, #side li.me .v { color: var(--gold); }
+  #side .goal { font-size: 15px; line-height: 1.4; }
+  #side .goal b { color: var(--gold); }
+  @media (min-width: 1200px) and (min-height: 600px) and (orientation: landscape) {
+    body:not(.touch):not(.mp-game).ingame #side { display: flex; }
+    body:not(.touch):not(.mp-game).ingame #main { padding-left: 270px; }   /* keeps the pond centred */
+  }
   @media (min-width: 1000px) and (min-height: 860px) {
     body:not(.touch) .card { zoom: 1.15; max-height: calc(88vh / 1.15 - 60px); }
   }
@@ -205,7 +229,7 @@
     <div class="stat" style="min-width:86px"><small>Punkte</small><b id="hScore">0</b></div>
     <div class="stat"><small>Leben</small><div id="lives"></div></div>
     <div class="spacer"></div>
-    <div class="keyhint" id="keyHint"><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> oder <kbd>WASD</kbd> springen · <kbd>P</kbd> Pause · <kbd>M</kbd> Ton</div>
+    <div class="keyhint" id="keyHint"><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> / <kbd>WASD</kbd> oder Klick springen · <kbd>P</kbd> Pause · <kbd>M</kbd> Ton</div>
     <div class="spacer"></div>
     <button class="iconbtn" id="bSound" aria-label="Ton an oder aus">🔊</button>
     <button class="iconbtn" id="bPause" aria-label="Pause">⏸</button>
@@ -235,7 +259,7 @@
       <div class="overlay" id="ovHelp"><div class="card">
         <h2>So geht's</h2>
         <ul class="help">
-          <li>Steuern mit den <b>Pfeiltasten</b> (oder WASD). Am Handy <b>wischen</b> oder das Steuerkreuz benutzen.</li>
+          <li>Steuern mit den <b>Pfeiltasten</b> (oder WASD) oder per <b>Mausklick</b> neben den Frosch. Am Handy <b>wischen</b> oder das Steuerkreuz benutzen.</li>
           <li>Du startest unten links. Erreiche den <span class="ic">⭐</span> Stern oben rechts.</li>
           <li>Die Blätter werden kleiner, gelber und versinken, und später tauchen sie woanders wieder auf. Wer im Wasser landet, verliert ein Leben.</li>
           <li><span class="ic">🐝</span> <b>Bienen</b> jagen dich von Blatt zu Blatt. Versinkt ihr Blatt, ist die Biene weg und lässt ein <span class="ic">❔</span> zurück.</li>
@@ -308,6 +332,11 @@
         <button class="btn" id="bOverOk">OK</button>
       </div></div>
     </div>
+    <aside id="side" aria-label="Rekord und Bestenliste">
+      <div class="box"><h3 id="sideRecTitle">Dein Rekord</h3><div class="big" id="sideRec">–</div><div class="sub" id="sideRecSub"></div></div>
+      <div class="box"><h3 id="sideListTitle">Bestenliste</h3><ol id="sideList"></ol></div>
+      <div class="box goal" id="sideGoal"></div>
+    </aside>
     <div id="pad">
       <div class="dpad">
         <button class="u" data-dir="up" aria-label="hoch">▲</button>
@@ -727,6 +756,7 @@ const game = {
     this.shown = this.score;
     hideOverlays();
     this.startLevel();
+    setTimeout(() => side.refresh(), 50);   // after the layout switched to "in game"
   },
 
   startLevel(respawn) {
@@ -1426,16 +1456,64 @@ const fmt = n => n.toLocaleString("de-DE");
 const vibrate = pattern => { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {} };
 $("appVersion").textContent = "Version " + APP_VERSION;
 let hudCache = "";
+/* ---- side panel (single player, wide screens): record, today's best, next goal ---- */
+const side = {
+  rows: null, source: "", key: "", mode: "", req: 0,
+  visible() { return getComputedStyle($("side")).display !== "none"; },
+  // called at the start of a game and after a game over; online list once per game, not per level
+  refresh() {
+    this.mode = mode; this.key = "";
+    const local = store.get(scoresKey(), []);
+    this.rows = local.slice(0, 5).map(e => ({ name: e.n, score: e.s }));
+    this.source = "local";
+    if (!this.visible() || !(window.FJBoard && FJBoard.available())) return;
+    const req = ++this.req, m = mode;
+    FJBoard.board(m, "day", { anon: true }).then(d => {
+      if (req !== this.req || !d) return;
+      this.rows = (d.rows || []).slice(0, 5).map(r => ({ name: r.name, score: r.score, me: r.me }));
+      this.source = "online"; this.key = "";
+    }).catch(() => {});
+  },
+  update() {
+    if (!this.rows || mp.active) return;
+    const best = (store.get(scoresKey(), [])[0] || {}).s || 0;
+    const key = [this.source, this.rows.length, best, game.score, mode].join("|");
+    if (key === this.key) return;
+    this.key = key;
+    $("sideRecTitle").textContent = "Dein Rekord · " + MODES[mode];
+    $("sideRec").textContent = best ? fmt(best) : "–";
+    $("sideRecSub").textContent = best && game.score > best ? "Neuer Rekord! 🎉" : best ? "Noch " + fmt(best - game.score) + " bis zum Rekord" : "Dein erstes Spiel in diesem Modus";
+    $("sideListTitle").textContent = this.source === "online" ? "Heute online" : "Auf diesem Gerät";
+    const ol = $("sideList"); ol.textContent = "";
+    if (!this.rows.length) { const li = document.createElement("li"); li.textContent = this.source === "online" ? "Heute noch niemand – sei der Erste!" : "Noch keine Einträge"; ol.appendChild(li); }
+    this.rows.forEach((r, i) => {
+      const li = document.createElement("li"); if (r.me) li.className = "me";
+      for (const [c, t] of [["r", (i + 1) + "."], ["n", r.name], ["v", fmt(r.score)]]) { const sp = document.createElement("span"); sp.className = c; sp.textContent = t; li.appendChild(sp); }
+      ol.appendChild(li);
+    });
+    // next goal: the first entry in the list that the current score has not passed yet
+    const ahead = this.rows.map((r, i) => [r, i]).filter(([r]) => r.score > game.score && !r.me).pop();
+    const g = $("sideGoal"); g.textContent = "";
+    const b = document.createElement("b");
+    if (!this.rows.length) { g.append("🎯 Schaff ein paar Level und trag dich ein!"); }
+    else if (!ahead) { g.append("🏆 Du liegst gerade vorne – ", b, "!"); b.textContent = "weiter so"; }
+    else { b.textContent = fmt(ahead[0].score - game.score); g.append("🎯 Noch ", b, " Punkte bis Platz " + (ahead[1] + 1)); }
+  },
+};
+
 function hud() {
   const diff = game.score - game.shown;
   if (diff) game.shown += Math.sign(diff) * Math.min(Math.abs(diff), Math.max(50, Math.ceil(Math.abs(diff) / 25)));
   const lives = game.reserve + (game.state === "over" || game.state === "ghost" ? 0 : 1);
-  const key = `${game.level}|${game.shown}|${lives}`;
+  const ghost = game.state === "ghost";
+  const key = `${game.level}|${game.shown}|${lives}|${ghost}`;
   if (key === hudCache) return;
   hudCache = key;
   $("hLevel").textContent = game.level + 1;
   $("hScore").textContent = fmt(game.shown);
-  $("lives").textContent = "♥".repeat(Math.max(0, lives));
+  $("lives").textContent = ghost ? "👻 Geist" : "♥".repeat(Math.max(0, lives));
+  $("lives").classList.toggle("ghost", ghost);
+  side.update();
 }
 
 function showOverlay(id) {
@@ -1672,6 +1750,13 @@ let swipe = null;
 const stage = $("stage");
 stage.addEventListener("pointerdown", e => {
   if (e.target.closest(".card")) return;
+  // mouse: a click on the pond hops one field towards the click (up/down/left/right)
+  if (e.pointerType === "mouse" && e.button === 0 && e.target === cv && !spec.on && (game.state === "play" || game.state === "banner")) {
+    const r = cv.getBoundingClientRect();
+    const dx = (e.clientX - r.left) / cell - (pond.fx + 0.5), dy = (e.clientY - r.top) / cell - (pond.fy + 0.5);
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 0.45) press(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+    return;
+  }
   swipe = { x: e.clientX, y: e.clientY, id: e.pointerId, done: false };
 });
 stage.addEventListener("pointermove", e => {

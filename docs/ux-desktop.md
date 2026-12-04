@@ -14,8 +14,14 @@ Gilt nur für Geräte ohne Touch ab 1000×600 px (`body:not(.touch)` + Media Que
 | Mehrspieler: Rangliste und Verlassen-Knopf winzig am Rand | breitere Spalte (240 px), größere Einträge, Knopf „🚪 Verlassen“ |
 | Geister-Hinweis klein unten links, getrennt von den Knöpfen | Hinweis in kurzen Zeilen direkt über „Erschrecken“/„Fressen“ |
 
+## Zweite Runde (umgesetzt)
+- Kopfzeile als Geist: „👻 Geist“ statt leerer Leben-Anzeige.
+- Warteraum/Lobby: Werte des letzten Einzelspiels in der Kopfzeile ausgeblendet.
+- Einzelspiel ab 1200 px Breite: Seitenleiste rechts mit eigenem Rekord (noch x bis zum Rekord), „Heute online“ (Top 5, einmal pro
+  Spiel geladen) bzw. „Auf diesem Gerät“ und nächstem Ziel („Noch 2.000 Punkte bis Platz 2“); der Teich bleibt mittig.
+- Maus: Klick auf den Teich springt ein Feld Richtung Klick (Mauszeiger als Hand); Hinweis in Kopfzeile und „So geht's“.
+
 ## Ideen für später
-- Kopfzeile im Mehrspieler: als Geist statt leerer „Leben“-Anzeige „👻 Geist“ zeigen.
-- Kopfzeile zeigt im Warteraum noch Werte des letzten Einzelspiels – im Warteraum ausblenden.
-- Breite Bildschirme im Einzelspiel: freie Fläche rechts für Bestenliste „Heute“ oder nächstes Ziel nutzen.
-- Maus-Steuerung (Klick auf Nachbarblatt) als Alternative zur Tastatur.
+- Seitenleiste auch im Mehrspieler (z. B. Level-Fortschritt aller als Balken).
+- Tastenkürzel-Übersicht mit „?“.
+- Hover-Hervorhebung des Zielblatts unter der Maus.
