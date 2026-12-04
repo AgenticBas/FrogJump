@@ -88,6 +88,23 @@
   }
   @media (orientation: portrait) { #main { flex-direction: column; } }
 
+  /* ---- big screens with mouse/keyboard: everything grouped around the pond ---- */
+  .keyhint { display: none; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .keyhint kbd { font: inherit; font-size: 12px; font-weight: 700; color: var(--ink); padding: 2px 7px; border-radius: 6px;
+    background: rgba(255,255,255,0.12); box-shadow: inset 0 -2px 0 rgba(0,0,0,0.3); }
+  @media (min-width: 1000px) and (min-height: 600px) {
+    body:not(.touch) #app { left: 0; right: 0; width: min(100%, 1320px); margin: 0 auto; }
+    body:not(.touch) header { padding: 10px 18px; gap: 18px; border-radius: 0 0 18px 18px; }
+    body:not(.touch) header .stat small { font-size: 11px; }
+    body:not(.touch) header .stat b { font-size: 26px; }
+    body:not(.touch) #lives { font-size: 22px; max-width: 200px; }
+    body:not(.touch) .iconbtn { width: 46px; height: 46px; font-size: 20px; }
+    body:not(.touch).ingame:not(.mp-ghost) .keyhint { display: flex; }
+  }
+  @media (min-width: 1000px) and (min-height: 860px) {
+    body:not(.touch) .card { zoom: 1.15; max-height: calc(88vh / 1.15 - 60px); }
+  }
+
   .overlay {
     position: absolute; inset: 0; display: none; place-items: center; z-index: 5;
     background: rgba(5, 18, 32, 0.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
@@ -187,6 +204,8 @@
     <div class="stat"><small>Level</small><b id="hLevel">1</b></div>
     <div class="stat" style="min-width:86px"><small>Punkte</small><b id="hScore">0</b></div>
     <div class="stat"><small>Leben</small><div id="lives"></div></div>
+    <div class="spacer"></div>
+    <div class="keyhint" id="keyHint"><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> oder <kbd>WASD</kbd> springen · <kbd>P</kbd> Pause · <kbd>M</kbd> Ton</div>
     <div class="spacer"></div>
     <button class="iconbtn" id="bSound" aria-label="Ton an oder aus">🔊</button>
     <button class="iconbtn" id="bPause" aria-label="Pause">⏸</button>
@@ -1633,6 +1652,7 @@ const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: 
 window.addEventListener("keydown", e => {
   if (e.target && e.target.id === "name") { if (e.key === "Enter") finishOver(); return; }
   if (KEYS[e.key]) { e.preventDefault(); if (!e.repeat) press(KEYS[e.key]); return; }
+  if (e.key === "m" || e.key === "M") { $("bSound").click(); return; }
   if (e.key === "Escape" || e.key === "p" || e.key === "P") {
     if (game.state === "paused") game.resume(); else game.pause();
   }

@@ -32,6 +32,7 @@ Entscheidungen und geplante Erweiterungen.
 | `supabase/migrations/` | Datenbank-Schema der Online-Rangliste (Tabellen, Namensfilter, Funktionen) |
 | `docs/rangliste.md` | Online-Rangliste: Regeln, Namensfilter, Moderation im Dashboard, Ideen |
 | `docs/feedback.md` | Feedback-Formular (Tabelle `fj_feedback`, nur schreibbar) und wie Sebastian es liest |
+| `docs/ux-desktop.md` | UI/UX-Review der großen Desktop-Ansicht: Befunde, Umsetzung, offene Ideen |
 | `docs/unterstuetzen.md` | Bewertung „Spenden“-Knopf (Impressum, Steuer, GitHub Sponsors) – noch nicht umgesetzt |
 | `docs/multiplayer-konzept.md`, `docs/mp-contract.md` | Abgestimmtes Konzept und Schnittstellen zwischen Kern, Netz und Oberfläche |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Web-App (Home-Bildschirm, offline). Bei jeder Änderung an gecachten Dateien `CACHE` in `sw.js` hochzählen (`frogjump-vN`) |
@@ -108,7 +109,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v19). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v20). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`.
 4. Neue APK nötig → siehe unten.

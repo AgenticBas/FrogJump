@@ -194,6 +194,25 @@
     .mp-gkeys button kbd { margin-left:auto; }
   }
   body.mp-game #bPause { visibility:hidden; }
+  .mp-ghint { display:none; }
+  #mpBar .mp-exit .lbl { display:none; }
+  /* big screens with mouse/keyboard: wider, readable side column; ghost hint next to the action buttons */
+  @media (min-width:1000px) and (min-height:600px) and (orientation: landscape) {
+    body:not(.touch) #mpBar { width:240px; padding:12px 4px 12px 14px; }
+    body:not(.touch) #mpBar .mp-rank { gap:6px; }
+    body:not(.touch) #mpBar .chip { font-size:15px; padding:8px 12px; border-radius:12px; gap:6px; }
+    body:not(.touch) #mpBar .mp-dot { width:.9em; height:.9em; }
+    body:not(.touch) #mpBar .mp-exit { height:38px; font-size:15px; font-weight:700; padding:0 14px; }
+    body:not(.touch) #mpBar .mp-exit .lbl { display:inline; }
+    body:not(.touch).mp-ghost #mpBar .mp-ghost { display:none; }
+    body:not(.touch) .mp-gkeys { width:300px; gap:14px; }
+    body:not(.touch) .mp-ghint { display:block; font-size:15px; line-height:1.45; color:var(--muted); padding:0 2px 4px; }
+    body:not(.touch) .mp-ghint b { color:var(--ink); }
+    body:not(.touch) #ovMpRoom .card { width:min(94vw, 820px); }
+    body:not(.touch) .mp-roomcols { display:grid; grid-template-columns:1fr 1fr; gap:26px; text-align:left; }
+    body:not(.touch) .mp-roomcols .mp-col:first-child { text-align:center; }
+    body:not(.touch) .mp-ghint .h { font-size:18px; font-weight:800; color:var(--ink); margin-bottom:4px; }
+  }
   .mp-offline-note { position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:6; pointer-events:none;
     padding:6px 12px; border-radius:12px; background:rgba(233,83,60,.9); color:#fff; font-size:13px; font-weight:700;
     white-space:nowrap; }
@@ -319,20 +338,27 @@
   const inviteMsg = el("span", { class: "mp-invite-msg" });
   const countdownEl = el("div", { id: "mpCountdown", "aria-live": "assertive" });
   stage.appendChild(countdownEl);
+  // two columns on big screens (players | settings), one column otherwise
   overlay("ovMpRoom", [
-    roomTitle,
-    el("div", { class: "mp-codebox" }, [el("small", { text: "Code zum Beitreten" }), roomCode]),
-    bInvite, inviteMsg,
-    playersLbl,
-    playersUl,
-    el("div", { class: "mp-label", text: "Deine Froschfarbe" }), colorBox,
-    el("div", { class: "mp-label", text: "Leben" }), segLives,
-    el("div", { class: "mp-label", text: "Modus" }), segMode,
-    el("div", { class: "mp-label", text: "Teiche" }), segPonds, pondsHint,
-    el("div", { class: "mp-label", text: "Geister dürfen erschrecken" }), segBuzz, buzzHint,
-    roomWait,
-    bStart,
-    el("button", { class: "btn alt", type: "button", text: "Verlassen", onclick: () => leaveRoom() }),
+    el("div", { class: "mp-roomcols" }, [
+      el("div", { class: "mp-col" }, [
+        roomTitle,
+        el("div", { class: "mp-codebox" }, [el("small", { text: "Code zum Beitreten" }), roomCode]),
+        bInvite, inviteMsg,
+        playersLbl,
+        playersUl,
+        el("div", { class: "mp-label", text: "Deine Froschfarbe" }), colorBox,
+      ]),
+      el("div", { class: "mp-col" }, [
+        el("div", { class: "mp-label", text: "Leben" }), segLives,
+        el("div", { class: "mp-label", text: "Modus" }), segMode,
+        el("div", { class: "mp-label", text: "Teiche" }), segPonds, pondsHint,
+        el("div", { class: "mp-label", text: "Geister dürfen erschrecken" }), segBuzz, buzzHint,
+        roomWait,
+        bStart,
+        el("button", { class: "btn alt", type: "button", text: "Verlassen", onclick: () => leaveRoom() }),
+      ]),
+    ]),
   ]);
 
   // 8. end of round
@@ -373,11 +399,13 @@
     [el("span", { class: "i", text: icon }), el("span", { class: "t" }), el("kbd", { text: key })]);
   const kBuzz = keyBtn("mp-gk-buzz", "🐝", "Leertaste"), kEat = keyBtn("mp-gk-eat", "🔵", "E");
   kEat.querySelector(".t").textContent = "Fressen";
-  { const pad = document.getElementById("pad"); if (pad) pad.appendChild(el("div", { class: "mp-gkeys" }, [kBuzz, kEat])); }
+  const gHint = el("div", { class: "mp-ghint" });   // big screens: the ghost hint sits with the buttons
+  { const pad = document.getElementById("pad"); if (pad) pad.appendChild(el("div", { class: "mp-gkeys" }, [gHint, kBuzz, kEat])); }
   const secs = ms => (ms / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " s";
   const bar = el("div", { id: "mpBar" }, [
     el("div", { class: "mp-top" }, [
-      el("button", { class: "mp-exit", type: "button", "aria-label": "Runde verlassen", text: "🚪", onclick: () => show("ovMpLeave") }),
+      el("button", { class: "mp-exit", type: "button", "aria-label": "Runde verlassen", onclick: () => show("ovMpLeave") },
+        ["🚪", el("span", { class: "lbl", text: " Verlassen" })]),
       rankBox,
     ]),
     el("div", { class: "mp-ghost" }, [ghostLbl, el("div", { class: "mp-gb" }, [bEat, bBuzz])]),
@@ -1095,6 +1123,16 @@
         if (pc) ghostLbl.append("Fliegen mit den Pfeiltasten. ");
         if (b) ghostLbl.append("Ganz nah dran: 🐝 ", el("b", { text: "Erschrecken" }), " – " + secs(b.ms) + " kein Sprung. ");
         ghostLbl.append("🔵 ", el("b", { text: "Fressen" }), " schnappt blaue Punkte weg.");
+      }
+      // big screens: the same in short lines next to the buttons
+      gHint.textContent = "";
+      if (!lead || !amActiveGhost()) gHint.append(...Array.from(ghostLbl.cloneNode(true).childNodes));
+      else {
+        const b = BUZZ[G.settings.buzz];
+        gHint.append(el("div", { class: "h" }, ["👻 Flieg zu ", el("b", { text: lead.name }), "!"]),
+          el("div", { text: "⌨️ Pfeiltasten: fliegen" }),
+          b ? el("div", { text: "🐝 Ganz nah dran erschrecken: " + secs(b.ms) + " kein Sprung" }) : null,
+          el("div", { text: "🔵 Auf einen blauen Punkt fliegen und wegfressen" }));
       }
       renderGhostButtons();
     }
