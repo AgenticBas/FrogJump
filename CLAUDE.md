@@ -71,7 +71,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
     und Tempo `classicBeeSpeed` (+3,5 % je Level).
 - Bestenliste und „Weiter“-Spielstand je Modus getrennt: `scores` / `scores.fixed`, `save` / `save.fixed`.
 - Online-Rangliste (Dezember 2026, siehe `docs/rangliste.md`): freiwilliges Häkchen beim Game Over, Reiter Gerät/Heute/Woche/Gesamt,
-  Sieger gestern/letzte Woche, ⚑ Melden. `game.playTicks` zählt die Spielzeit (auch im Spielstand) für die Plausibilitätsprüfung.
+  Sieger gestern/letzte Woche, ⚑ Melden. **Reihenfolge überall: erst Level, dann Punkte** (`byRank` im Spiel, `fj_board` in der Datenbank). `game.playTicks` zählt die Spielzeit (auch im Spielstand) für die Plausibilitätsprüfung.
   Supabase-Funktionen `fj_submit_score`, `fj_leaderboard`, `fj_champions`, `fj_report_score`; Tabellen nur über diese erreichbar.
   Sperrwörter stehen nur in der Tabelle `fj_banned_words`, nicht im Repo. Schema-Änderungen als neue Datei in `supabase/migrations/`
   und per Supabase-MCP (`apply_migration`) einspielen.
@@ -110,7 +110,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v21). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v22). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`.
 4. Neue APK nötig → siehe unten.

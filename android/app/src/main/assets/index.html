@@ -892,8 +892,8 @@ const game = {
     this.state = won ? "win" : "over";
     store.del(saveKey());
     if (won) Sound.win();
-    const list = store.get(scoresKey(), []);
-    const qualifies = this.score > 0 && (list.length < 10 || this.score > list[list.length - 1].s);
+    const list = store.get(scoresKey(), []).sort(byRank);
+    const qualifies = this.score > 0 && (list.length < 10 || ranksAbove({ l: this.level + 1, s: this.score }, list[list.length - 1]));
     $("overTitle").textContent = won ? "Gewonnen! 🎉" : "Game Over";
     $("overScore").textContent = fmt(this.score) + " Punkte";
     $("overInfo").textContent = won ? "Du hast alle 25 Level geschafft!" : `Du bist bis Level ${this.level + 1} gekommen.`;
@@ -1456,6 +1456,10 @@ const fmt = n => n.toLocaleString("de-DE");
 const vibrate = pattern => { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {} };
 $("appVersion").textContent = "Version " + APP_VERSION;
 let hudCache = "";
+// Ranking everywhere: level first, then points (entries { l, s })
+const byRank = (a, b) => (b.l || 0) - (a.l || 0) || (b.s || 0) - (a.s || 0);
+const ranksAbove = (a, b) => byRank(a, b) < 0;    // a is ranked above b
+
 /* ---- side panel (single player, wide screens): record, today's best, next goal ---- */
 const side = {
   rows: null, source: "", key: "", mode: "", req: 0,
@@ -1463,41 +1467,49 @@ const side = {
   // called at the start of a game and after a game over; online list once per game, not per level
   refresh() {
     this.mode = mode; this.key = "";
-    const local = store.get(scoresKey(), []);
-    this.rows = local.slice(0, 5).map(e => ({ name: e.n, score: e.s }));
+    const local = store.get(scoresKey(), []).sort(byRank);
+    this.rows = local.slice(0, 5).map(e => ({ name: e.n, score: e.s, level: e.l }));
     this.source = "local";
     if (!this.visible() || !(window.FJBoard && FJBoard.available())) return;
     const req = ++this.req, m = mode;
     FJBoard.board(m, "day", { anon: true }).then(d => {
       if (req !== this.req || !d) return;
-      this.rows = (d.rows || []).slice(0, 5).map(r => ({ name: r.name, score: r.score, me: r.me }));
+      this.rows = (d.rows || []).slice(0, 5).map(r => ({ name: r.name, score: r.score, level: r.level, me: r.me }));
       this.source = "online"; this.key = "";
     }).catch(() => {});
   },
   update() {
     if (!this.rows || mp.active) return;
-    const best = (store.get(scoresKey(), [])[0] || {}).s || 0;
-    const key = [this.source, this.rows.length, best, game.score, mode].join("|");
+    const rec = store.get(scoresKey(), []).sort(byRank)[0] || null;
+    const cur = { l: game.level + 1, s: game.score };
+    const key = [this.source, this.rows.length, rec ? rec.l + ":" + rec.s : "", cur.l, cur.s, mode].join("|");
     if (key === this.key) return;
     this.key = key;
+    // "what is still missing" for an entry { l, s }: a level or points
+    const missing = e => e.l > cur.l ? "Level " + e.l : fmt(e.s - cur.s) + " Punkte";
     $("sideRecTitle").textContent = "Dein Rekord · " + MODES[mode];
-    $("sideRec").textContent = best ? fmt(best) : "–";
-    $("sideRecSub").textContent = best && game.score > best ? "Neuer Rekord! 🎉" : best ? "Noch " + fmt(best - game.score) + " bis zum Rekord" : "Dein erstes Spiel in diesem Modus";
+    $("sideRec").textContent = rec ? "Level " + rec.l + " · " + fmt(rec.s) : "–";
+    $("sideRecSub").textContent = !rec ? "Dein erstes Spiel in diesem Modus"
+      : ranksAbove(cur, rec) ? "Neuer Rekord! 🎉" : "Noch " + missing(rec) + " bis zum Rekord";
     $("sideListTitle").textContent = this.source === "online" ? "Heute online" : "Auf diesem Gerät";
     const ol = $("sideList"); ol.textContent = "";
     if (!this.rows.length) { const li = document.createElement("li"); li.textContent = this.source === "online" ? "Heute noch niemand – sei der Erste!" : "Noch keine Einträge"; ol.appendChild(li); }
     this.rows.forEach((r, i) => {
       const li = document.createElement("li"); if (r.me) li.className = "me";
-      for (const [c, t] of [["r", (i + 1) + "."], ["n", r.name], ["v", fmt(r.score)]]) { const sp = document.createElement("span"); sp.className = c; sp.textContent = t; li.appendChild(sp); }
+      for (const [c, t] of [["r", (i + 1) + "."], ["n", r.name], ["v", "L" + r.level + " · " + fmt(r.score)]]) { const sp = document.createElement("span"); sp.className = c; sp.textContent = t; li.appendChild(sp); }
       ol.appendChild(li);
     });
     // next goal: the first entry in the list that the current score has not passed yet
-    const ahead = this.rows.map((r, i) => [r, i]).filter(([r]) => r.score > game.score && !r.me).pop();
+    const ahead = this.rows.map((r, i) => [r, i]).filter(([r]) => !r.me && ranksAbove({ l: r.level, s: r.score }, cur)).pop();
     const g = $("sideGoal"); g.textContent = "";
     const b = document.createElement("b");
     if (!this.rows.length) { g.append("🎯 Schaff ein paar Level und trag dich ein!"); }
     else if (!ahead) { g.append("🏆 Du liegst gerade vorne – ", b, "!"); b.textContent = "weiter so"; }
-    else { b.textContent = fmt(ahead[0].score - game.score); g.append("🎯 Noch ", b, " Punkte bis Platz " + (ahead[1] + 1)); }
+    else {
+      const e = { l: ahead[0].level, s: ahead[0].score };
+      b.textContent = e.l > cur.l ? "Level " + e.l : fmt(e.s - cur.s) + " Punkte";
+      g.append("🎯 Noch ", b, e.l > cur.l ? " schaffen für Platz " + (ahead[1] + 1) : " bis Platz " + (ahead[1] + 1));
+    }
   },
 };
 
@@ -1574,6 +1586,7 @@ $("hsTabs").querySelectorAll("button").forEach(b => b.onclick = () => { board.ta
 
 function renderScores(highlight) {
   const list = store.get(scoresKey(), []);
+  if (highlight == null) list.sort(byRank);   // older lists were sorted by points only
   const tb = $("hsTable");
   $("hsMode").textContent = "Modus: " + MODES[mode] + (board.ok() ? " · nur dieses Gerät" : "");
   if (!list.length) { hsMessage("Auf diesem Gerät noch keine Einträge im Modus „" + MODES[mode] + "“. Los geht's!"); return; }
@@ -1611,7 +1624,7 @@ async function renderOnline(period, highlightId) {
     r.me || r.id === highlightId ? "me" : "");
   rows.forEach(addRow);
   if (data.mine && !rows.some(r => r.me)) { hsRow(tb, [["…"]], "gap").firstChild.colSpan = 5; addRow(data.mine); }
-  $("hsNote").textContent = "Pro Gerät zählt das beste Ergebnis." + (canReport ? " ⚑ meldet einen unpassenden Namen." : "");
+  $("hsNote").textContent = "Erst Level, dann Punkte. Pro Gerät zählt das beste Ergebnis." + (canReport ? " ⚑ meldet einen unpassenden Namen." : "");
 }
 
 // Report a name: first tap asks, second tap sends. Three reports hide the entry until it is checked.
@@ -1706,7 +1719,7 @@ async function finishOver() {
   if (game.pendingScore) {
     const list = store.get(scoresKey(), []);
     const entry = { n: name, s: game.pendingScore.s, l: game.pendingScore.l };
-    list.push(entry); list.sort((a, b) => b.s - a.s); list.length = Math.min(list.length, 10);
+    list.push(entry); list.sort(byRank); list.length = Math.min(list.length, 10);
     store.set(scoresKey(), list); hi = list.indexOf(entry);
   }
   game.pendingScore = game.pendingOnline = null;
