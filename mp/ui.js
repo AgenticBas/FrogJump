@@ -171,7 +171,28 @@
   .dpad .mp-gb-buzz { grid-column:1; grid-row:3; }
   .dpad .mp-gb-eat { grid-column:3; grid-row:3; }
   body.touch.mp-ghost .dpad .mp-gbtn { display:flex; }
-  body.touch.mp-ghost #mpBar .mp-gb { display:none; }
+  #mpBar .mp-gb { display:none; }   /* actions live below the pond (PC) or in the d-pad (touch) */
+  /* PC: big action bar below the pond, with the keys on it */
+  .mp-gkeys { display:none; gap:12px; justify-content:center; width:100%; max-width:560px; }
+  body.mp-ghost:not(.touch) #pad { display:grid; }
+  body.mp-ghost:not(.touch) #pad .dpad { display:none; }
+  body.mp-ghost:not(.touch) .mp-gkeys { display:flex; }
+  .mp-gkeys button { flex:1; display:flex; align-items:center; justify-content:center; gap:10px; min-height:58px; padding:8px 14px;
+    border:0; border-radius:16px; font:inherit; font-size:18px; font-weight:800; color:var(--ink); cursor:pointer;
+    background:rgba(127,140,255,.38); box-shadow:inset 0 -4px 0 rgba(0,0,0,.25); }
+  .mp-gkeys button .i { font-size:26px; line-height:1; }
+  .mp-gkeys button kbd { font:inherit; font-size:13px; font-weight:700; padding:3px 8px; border-radius:7px;
+    background:rgba(255,255,255,.16); box-shadow:inset 0 -2px 0 rgba(0,0,0,.3); color:var(--muted); white-space:nowrap; }
+  .mp-gkeys button:disabled { opacity:.45; cursor:default; }
+  .mp-gkeys button.ready { box-shadow:0 0 0 3px #ffd54a, 0 0 16px rgba(255,213,74,.6); }
+  .mp-gkeys button.flash { background:rgba(108,194,74,.6); }
+  /* wide screens: the pad column sits right of the pond -> buttons stacked */
+  @media (orientation: landscape) {
+    body.mp-ghost:not(.touch) #pad { padding: 8px 18px 8px 6px; }
+    .mp-gkeys { flex-direction:column; width:290px; }
+    .mp-gkeys button { justify-content:flex-start; min-height:64px; }
+    .mp-gkeys button kbd { margin-left:auto; }
+  }
   body.mp-game #bPause { visibility:hidden; }
   .mp-offline-note { position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:6; pointer-events:none;
     padding:6px 12px; border-radius:12px; background:rgba(233,83,60,.9); color:#fff; font-size:13px; font-weight:700;
@@ -347,6 +368,12 @@
   };
   const pEat = padBtn("mp-gb-eat", "🔵"), pBuzz = padBtn("mp-gb-buzz", "🐝");
   pEat.querySelector(".t").textContent = "Fressen";
+  // PC: the same two actions as big buttons below the pond, showing their keys
+  const keyBtn = (cls, icon, key) => el("button", { type: "button", class: cls },
+    [el("span", { class: "i", text: icon }), el("span", { class: "t" }), el("kbd", { text: key })]);
+  const kBuzz = keyBtn("mp-gk-buzz", "🐝", "Leertaste"), kEat = keyBtn("mp-gk-eat", "🔵", "E");
+  kEat.querySelector(".t").textContent = "Fressen";
+  { const pad = document.getElementById("pad"); if (pad) pad.appendChild(el("div", { class: "mp-gkeys" }, [kBuzz, kEat])); }
   const secs = ms => (ms / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " s";
   const bar = el("div", { id: "mpBar" }, [
     el("div", { class: "mp-top" }, [
@@ -873,7 +900,7 @@
     };
     hideAll();
     document.body.classList.add("mp-game");
-    document.body.classList.remove("mp-ghost");
+    if (document.body.classList.contains("mp-ghost")) { document.body.classList.remove("mp-ghost"); relayout(); }
     bBuzz.style.display = BUZZ[g.settings.buzz] ? "" : "none";
     renderBar();
     relayout();
@@ -1064,6 +1091,8 @@
       else {
         const b = BUZZ[G.settings.buzz];
         ghostLbl.append("👻 Flieg zu ", el("b", { text: lead.name }), ". ");
+        const pc = !document.body.classList.contains("touch");
+        if (pc) ghostLbl.append("Fliegen mit den Pfeiltasten. ");
         if (b) ghostLbl.append("Ganz nah dran: 🐝 ", el("b", { text: "Erschrecken" }), " – " + secs(b.ms) + " kein Sprung. ");
         ghostLbl.append("🔵 ", el("b", { text: "Fressen" }), " schnappt blaue Punkte weg.");
       }
@@ -1073,30 +1102,30 @@
   function renderGhostButtons() {
     if (!G || !G.ghost) return;
     const noLeader = !G.leaderId || !amActiveGhost();
-    bEat.disabled = pEat.disabled = noLeader;
-    if (!BUZZ[G.settings.buzz]) { bBuzz.style.display = "none"; pBuzz.style.visibility = "hidden"; return; }
+    bEat.disabled = pEat.disabled = kEat.disabled = noLeader;
+    if (!BUZZ[G.settings.buzz]) { bBuzz.style.display = "none"; pBuzz.style.visibility = "hidden"; kBuzz.style.display = "none"; return; }
     const left = G.buzzEnd - now(), near = inBuzzRange();
     const word = left > 0 ? Math.ceil(left / 1000) + " s" : near ? "Erschrecken" : "Näher ran";
     if (bBuzz.textContent !== "🐝 " + word) bBuzz.textContent = "🐝 " + word;
-    const t = pBuzz.querySelector(".t");
-    if (t.textContent !== word) t.textContent = word;
-    bBuzz.disabled = pBuzz.disabled = noLeader || left > 0 || !near;
-    bBuzz.classList.toggle("ready", !bBuzz.disabled);
-    pBuzz.classList.toggle("ready", !pBuzz.disabled);
+    for (const b of [pBuzz, kBuzz]) { const t = b.querySelector(".t"); if (t.textContent !== word) t.textContent = word; }
+    bBuzz.disabled = pBuzz.disabled = kBuzz.disabled = noLeader || left > 0 || !near;
+    for (const b of [bBuzz, pBuzz, kBuzz]) b.classList.toggle("ready", !b.disabled);
   }
   function flash(b) { b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 180); }
   bEat.addEventListener("click", safe(() => {
     if (!G || !amActiveGhost() || !G.leaderId || G.my.x < 0) return;
     send("act", { type: "eat", x: Math.round(G.my.x), y: Math.round(G.my.y) });
-    flash(bEat); flash(pEat);
+    flash(bEat); flash(pEat); flash(kEat);
   }));
+  kEat.addEventListener("click", () => bEat.click());
+  kBuzz.addEventListener("click", () => bBuzz.click());
   // the d-pad copies just press the bar buttons (one code path)
   pEat.addEventListener("click", () => bEat.click());
   pBuzz.addEventListener("click", () => bBuzz.click());
   bBuzz.addEventListener("click", safe(() => {
     if (!G || !amActiveGhost() || !G.leaderId || !BUZZ[G.settings.buzz] || now() < G.buzzEnd || !inBuzzRange()) return;
     send("act", { type: "buzz", x: Math.round(G.my.x * 100) / 100, y: Math.round(G.my.y * 100) / 100 });
-    flash(bBuzz); flash(pBuzz);
+    flash(bBuzz); flash(pBuzz); flash(kBuzz);
   }));
 
   /* ------------------------------ ghost mode ----------------------------- */

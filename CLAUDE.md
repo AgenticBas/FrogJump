@@ -45,7 +45,7 @@ Entscheidungen und geplante Erweiterungen.
 | `tools/test/ghost_buzz.py` | Simulation: wie stark summende Geister den Führenden stören, je Abklingzeit-Regel und Geisterzahl |
 | `tools/test/feedback.py` | Test des Feedback-Formulars mit nachgebautem Supabase |
 | `tools/test/board.py` | Test der Online-Rangliste mit nachgebautem Supabase (Eintragen, Namensfehler, Reiter, Melden, kein HTML in Namen) |
-| `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `shared.py` (gemeinsame Teiche), `invite.py` (Einladungslink), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
+| `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `shared.py` (gemeinsame Teiche), `ghost_pc.py` (Geister-Steuerung am PC), `invite.py` (Einladungslink), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
 
 `index.html` (+ `mp/*.js`) ist die einzige Quelle für das Spiel. Dieselbe Datei läuft im Browser, als Web-App und in der APK:
 Service Worker, Install-Knopf und Impressum-Links schalten sich nur ein, wenn die Seite über http(s) kommt und
@@ -108,8 +108,8 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v18). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
-   Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `net_local.py` und `invite.py` laufen lassen.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v19). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+   Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`.
 4. Neue APK nötig → siehe unten.
 5. Commit (Englisch) und direkt auf `main` pushen; GitHub Pages ist 1–2 Minuten später aktuell.
