@@ -11,6 +11,9 @@
 //   champions(mode)                   -> {yesterday, last_week, all_time} (each {name, score, level} or null)
 //   report(id)                        -> {ok}
 //   feedback({kind, message, version, platform, client}) -> {ok} | {ok:false, error}   (write-only, fj_submit_feedback)
+//   profileCreate(payload)            -> {ok, code: "XXXX-XXXX", expires_in} | {ok:false, error}   (fj_profile_code_create)
+//   profileRedeem(code)               -> {ok, device, payload} | {ok:false, error}                 (fj_profile_code_redeem)
+//   setDevice(id)                     -> adopt the device id of another installation (profile transfer); false if invalid
 // Tests can replace window.FJBoard before the game uses it (see tools/test/board.py).
 (function () {
   "use strict";
@@ -81,6 +84,13 @@
     mpFinalize: rid => rpc("fj_mp_finalize", { p_rid: rid }),
     mpBoard: () => rpc("fj_mp_leaderboard", { p_device: device() }),
     mpProfile: () => rpc("fj_mp_profile", { p_device: device() }),
+    // move the profile to another device (supabase/migrations/*_profile_transfer.sql, docs/profil.md)
+    profileCreate: payload => rpc("fj_profile_code_create", { p_device: device(), p_payload: payload }),
+    profileRedeem: code => rpc("fj_profile_code_redeem", { p_code: String(code || ""), p_device: device() }),
+    setDevice: id => {
+      if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return false;
+      try { localStorage.setItem(KEY, JSON.stringify(id)); return true; } catch (e) { return false; }
+    },
     feedback: f => rpc("fj_submit_feedback", {
       p_kind: f.kind, p_message: f.message, p_version: f.version || "",
       p_platform: f.platform || "", p_client: f.client || "", p_device: device(),

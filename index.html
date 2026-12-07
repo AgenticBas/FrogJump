@@ -204,6 +204,42 @@
     user-select: text; -webkit-user-select: text; touch-action: auto; box-sizing: border-box; }
   #fbCount { text-align: right; font-size: 12px; color: var(--muted); margin-top: 2px; }
   .card p.ok { color: var(--green); font-size: 15px; margin: 8px 0 0; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .row2 .btn { padding-left: 6px; padding-right: 6px; }
+  /* ---- profile ---- */
+  .card.pf { width: min(94vw, 460px); }
+  .pf-sec { text-align: left; margin: 0 0 12px; padding: 12px; border-radius: 16px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.06); }
+  .pf-sec .note, .pf-sec .err, .pf-sec .ok { text-align: left; }
+  .pf-h { display: block; margin: 0 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .pf-h span { letter-spacing: 0; text-transform: none; }
+  .pf-name { display: flex; gap: 8px; align-items: stretch; }
+  .pf-name .btn { width: auto; margin: 0; padding: 10px 14px; font-size: 15px; flex: 0 0 auto; }
+  input#pfName, input#pfCodeIn { flex: 1 1 auto; min-width: 0; width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.08); color: var(--ink); font: inherit; font-size: 17px;
+    user-select: text; -webkit-user-select: text; touch-action: auto; }
+  input#pfCodeIn { text-align: center; font-size: 26px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .ach { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .ach > div { padding: 8px 5px 7px; border-radius: 12px; background: rgba(255,207,63,0.12); border: 1px solid rgba(255,207,63,0.3); text-align: center; line-height: 1.2; }
+  .ach .i { font-size: 24px; display: block; }
+  .ach .t { display: block; font-size: 12.5px; font-weight: 700; margin-top: 3px; }
+  .ach .d { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .ach > div.off { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.06); }
+  .ach > div.off .i { filter: grayscale(1); opacity: .35; }
+  .ach > div.off .t { color: var(--muted); }
+  .pf-elo { font-size: 20px; font-weight: 800; color: var(--gold); }
+  .pf-sub { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+  .pf-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .pf-badges span { padding: 4px 8px; border-radius: 10px; background: rgba(255,255,255,0.08); font-size: 13px; }
+  .pf-code { font-size: 40px; font-weight: 800; letter-spacing: .1em; color: var(--gold); margin: 6px 0 2px; font-family: ui-monospace, Menlo, Consolas, monospace;
+    user-select: text; -webkit-user-select: text; }
+  .card p.warn { color: #ffd08a; font-size: 14px; text-align: left; margin: 10px 0 0; }
+  #pfSendView p, #pfGetView p { margin-bottom: 8px; }
+  @media (min-width: 700px) { .card.pf { width: min(92vw, 560px); } .ach { grid-template-columns: repeat(4, 1fr); } }
+  #toast { position: absolute; left: 50%; top: 12px; transform: translate(-50%, -12px); z-index: 8; opacity: 0; pointer-events: none;
+    max-width: 92%; padding: 10px 16px; border-radius: 14px; background: #2b4a1e; border: 1px solid rgba(255,207,63,0.6);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45); font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: opacity .25s, transform .25s; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
   input#name {
     width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
     background: rgba(255,255,255,0.08); color: var(--ink); font: inherit; font-size: 18px; text-align: center;
@@ -255,7 +291,7 @@
         <button class="btn" id="bContinue" style="display:none"></button>
         <button class="btn" id="bPlay">Neues Spiel</button>
         <button class="btn alt" id="bHelp">So geht's</button>
-        <button class="btn alt" id="bScores">Bestenliste</button>
+        <div class="row2"><button class="btn alt" id="bScores">Bestenliste</button><button class="btn alt" id="bProfile">👤 Profil</button></div>
         <button class="btn alt" id="bInstall" style="display:none">📲 Als App installieren</button>
         <button class="linkbtn" id="bFeedback">💬 Feedback geben</button>
         <div class="legal" id="legal"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></div>
@@ -318,6 +354,51 @@
         <button class="btn" id="bFbSend">Abschicken</button>
         <button class="btn alt" data-close>Zurück</button>
       </div></div>
+
+      <div class="overlay" id="ovProfile"><div class="card pf">
+        <h2>Mein Profil</h2>
+        <div id="pfMain">
+          <section class="pf-sec">
+            <label class="pf-h" for="pfName">Dein Name</label>
+            <div class="pf-name"><input id="pfName" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Spitzname" enterkeyhint="done"><button class="btn" id="bPfName" type="button">Speichern</button></div>
+            <p class="note">Gilt für Bestenliste, Online-Rangliste und Mehrspieler. 2–12 Zeichen: Buchstaben, Zahlen, Leerzeichen, - und _.</p>
+            <p class="err" id="pfNameErr"></p><p class="ok" id="pfNameOk"></p>
+          </section>
+          <section class="pf-sec">
+            <div class="pf-h">Erfolge <span id="pfCount"></span></div>
+            <div class="ach" id="pfAch"></div>
+            <p class="note">Erfolge gibt es im Einzelspiel. Sie werden nur auf diesem Gerät gespeichert.</p>
+          </section>
+          <section class="pf-sec" id="pfMp" style="display:none">
+            <div class="pf-h">Mehrspieler</div>
+            <div id="pfMpBody"></div>
+          </section>
+          <section class="pf-sec" id="pfMove" style="display:none">
+            <div class="pf-h">Gerät wechseln</div>
+            <p class="note" style="margin-top:0">Mit einem kurzen Code nimmst du Name, Erfolge, Bestenliste, Elo-Wertung und Abzeichen auf ein anderes Gerät mit – ohne E-Mail, ohne Konto.<span id="pfLegal" style="display:none"> <a href="datenschutz.html#profil" style="color:var(--muted)">Datenschutz</a></span></p>
+            <button class="btn alt" id="bPfSend" type="button">📤 Auf anderes Gerät übertragen</button>
+            <button class="btn alt" id="bPfGet" type="button">📥 Profil von anderem Gerät übernehmen</button>
+          </section>
+        </div>
+        <div id="pfSendView" style="display:none">
+          <p>Gib diesen Code auf dem <b>neuen</b> Gerät ein:<br>Menü → 👤 Profil → „Profil von anderem Gerät übernehmen“</p>
+          <div class="pf-code" id="pfCode">…</div>
+          <p class="note" id="pfTimer"></p>
+          <p class="err" id="pfSendErr"></p>
+          <button class="btn alt" type="button" data-pf-back>Fertig</button>
+        </div>
+        <div id="pfGetView" style="display:none">
+          <p>Code vom alten Gerät eingeben (er gilt 10 Minuten):</p>
+          <input id="pfCodeIn" maxlength="9" placeholder="XXXX-XXXX" autocomplete="off" spellcheck="false" autocapitalize="characters" enterkeyhint="go">
+          <p class="warn" id="pfConfirm" style="display:none">⚠️ Dein bisheriges Profil auf diesem Gerät wird ersetzt: Name, Elo-Wertung, Abzeichen und Online-Einträge kommen vom alten Gerät. Erfolge und Bestenlisten werden zusammengelegt.</p>
+          <p class="err" id="pfGetErr"></p><p class="ok" id="pfGetOk"></p>
+          <button class="btn" id="bPfRedeem" type="button">Übernehmen</button>
+          <button class="btn alt" type="button" data-pf-back>Zurück</button>
+        </div>
+        <button class="btn alt" id="bPfClose" type="button" data-close>Zurück</button>
+      </div></div>
+
+      <div id="toast" role="status" aria-live="polite"></div>
 
       <div class="overlay" id="ovPause"><div class="card">
         <h2>Pause</h2>
@@ -762,6 +843,7 @@ const game = {
     else { this.level = 0; this.score = 0; this.reserve = 2; this.earned = 0; this.playTicks = 0; }
     this.shown = this.score;
     hideOverlays();
+    ach.newGame();
     this.startLevel();
     setTimeout(() => side.refresh(), 50);   // after the layout switched to "in game"
   },
@@ -785,6 +867,7 @@ const game = {
       mp.taken.clear();
     } else pond.reset(this.level, mp.active ? mp.seed + ":" + (this.level + 1) : null);
     layout();
+    ach.levelStart(respawn);
     if (!mp.active) store.set(saveKey(), { level: this.level, score: this.score, reserve: this.reserve, earned: this.earned, ticks: this.playTicks });
     this.queue = [];
     this.state = "banner"; this.timer = 100; this.waitTicks = 0;
@@ -795,6 +878,7 @@ const game = {
   addScore(v) {
     const old = this.score;
     this.score = Math.max(0, this.score + v);
+    ach.score(this.score);
     if (Math.floor(this.score / LIFE_EVERY) > Math.floor(old / LIFE_EVERY) && this.earned < Math.floor(this.score / LIFE_EVERY)) {
       this.earned++; this.addLife();
     }
@@ -806,7 +890,7 @@ const game = {
   surprise() {
     const x = pond.fx, y = pond.fy;
     switch (pond.ar(7)) {
-      case 0: this.addScore(B_ADV); Sound.big(); view.text(x, y, "+" + B_ADV, "#ffcf3f"); break;
+      case 0: this.addScore(B_ADV); Sound.big(); view.text(x, y, "+" + B_ADV, "#ffcf3f"); ach.surprise(); break;
       case 1: this.die("trap"); view.text(x, y, "Falle!", "#ff6b6b"); break;
       case 2: this.addScore(B_ADVNEG); Sound.neg(); view.text(x, y, "Pech! " + B_ADVNEG, "#ff6b6b"); break;
       case 3: this.addLife(); break;
@@ -819,6 +903,7 @@ const game = {
   die(kind) {
     if (this.state !== "play") return;
     this.state = "dying"; this.deathKind = kind; this.timer = 80;
+    ach.died();
     if (kind === "bee") Sound.sting(); else Sound.splash();
     vibrate(kind === "bee" ? [80, 50, 160] : 220);
     if (kind === "trap") { pond.f[pond.fx][pond.fy].s = DEAD; pondOp({ t: "sink", x: pond.fx, y: pond.fy }); }
@@ -862,17 +947,17 @@ const game = {
       pond.dir = d;
       if (!pond.ok(nx, ny)) continue;
       view.frog = { ox: pond.fx, oy: pond.fy, x: nx, y: ny, t: 0 };
-      pond.fx = nx; pond.fy = ny; Sound.hop();
+      pond.fx = nx; pond.fy = ny; Sound.hop(); ach.jump();
       if (this.checkDeath()) return;
       if (this.checkClear()) return;
     }
 
     if (mpFollower()) pond.followAdvance(); else pond.advance(this.level);
-    if (pond.bugEaten()) { pondOp({ t: "bug", x: pond.fx, y: pond.fy }); this.addScore(B_BUG); Sound.big(); view.text(pond.fx, pond.fy, "+" + B_BUG, "#ffcf3f"); }
+    if (pond.bugEaten()) { pondOp({ t: "bug", x: pond.fx, y: pond.fy }); ach.bug(); this.addScore(B_BUG); Sound.big(); view.text(pond.fx, pond.fy, "+" + B_BUG, "#ffcf3f"); }
     if (!pond.frogSunk()) {
       const b = pond.takeBonus();
       if (b && mpFollower()) { mp.taken.set(pond.fx + "," + pond.fy, performance.now() + 1500); pondOp({ t: "bonus", x: pond.fx, y: pond.fy }); }
-      if (b === BONUS.SMALL) { this.addScore(B_SMALL); Sound.small(); view.text(pond.fx, pond.fy, "+" + B_SMALL, "#7fc8ff"); }
+      if (b === BONUS.SMALL) { ach.blue(); this.addScore(B_SMALL); Sound.small(); view.text(pond.fx, pond.fy, "+" + B_SMALL, "#7fc8ff"); }
       else if (b === BONUS.BIG) { this.addScore(B_BIG); Sound.big(); view.text(pond.fx, pond.fy, "+" + B_BIG, "#ffb347"); }
       else if (b === BONUS.NEG) { this.addScore(B_NEG); Sound.neg(); view.text(pond.fx, pond.fy, String(B_NEG), "#c99a6b"); }
       else if (b === BONUS.ADV) this.surprise();
@@ -889,6 +974,7 @@ const game = {
   checkClear() {
     if (pond.fx === pond.ex && pond.fy === pond.ey) {
       this.state = "clear"; this.timer = 70; Sound.level();
+      ach.cleared(this.level + 1);
       view.burst(pond.ex, pond.ey);
       return true;
     }
@@ -897,6 +983,7 @@ const game = {
 
   gameOver(won) {
     this.state = won ? "win" : "over";
+    ach.save();
     store.del(saveKey());
     if (won) Sound.win();
     const list = store.get(scoresKey(), []).sort(byRank);
@@ -1794,6 +1881,317 @@ $("bFbSend").onclick = async () => {
   else $("fbErr").textContent = FB_ERRORS[(res && res.error) || "invalid"] || FB_ERRORS.invalid;
 };
 
+/* ------------------------- profile: name + achievements ------------------------- */
+// One name per device (store "name"; mirrored to "frogjump.mpname" for mp/ui.js) and
+// single-player achievements that stay on this device (store "achievements": { id: time }).
+// Transfer to another device with a short code: FJBoard.profileCreate / profileRedeem (docs/profil.md).
+const MP_NAME_KEY = "frogjump.mpname";
+const NAME_RE = /^[A-Za-zÄÖÜäöüßÀ-ÿ0-9 _-]+$/;
+const profile = {
+  // error code (see ONLINE_ERRORS) or null; same rules as the online leaderboard
+  check(raw) {
+    const n = String(raw || "").trim().replace(/\s+/g, " ");
+    if (n.length < 2 || n.length > 12) return "name_length";
+    if (!NAME_RE.test(n) || /[0-9]{5,}/.test(n)) return "name_chars";
+    return null;
+  },
+  name() { return store.get("name", "") || ""; },
+  setName(raw) {
+    const n = String(raw || "").trim().replace(/\s+/g, " ");
+    if (this.check(n)) return false;
+    store.set("name", n);
+    try { localStorage.setItem(MP_NAME_KEY, n); } catch (e) {}
+    return true;
+  },
+  // older versions kept two names (game over and multiplayer): take over whichever exists
+  migrate() {
+    let mpName = "";
+    try { mpName = localStorage.getItem(MP_NAME_KEY) || ""; } catch (e) {}
+    const n = this.name();
+    if (!n && mpName) store.set("name", mpName.slice(0, 12));
+    else if (n && !mpName) { try { localStorage.setItem(MP_NAME_KEY, n); } catch (e) {} }
+  },
+};
+profile.migrate();
+window.FJProfile = { name: () => profile.name(), setName: n => profile.setName(n), check: n => profile.check(n) };
+
+const ACH = [
+  { id: "lvl5", icon: "🐸", t: "Level 5", hint: "Schaffe Level 5 (egal welcher Modus)" },
+  { id: "lvl10", icon: "🌿", t: "Level 10", hint: "Schaffe Level 10" },
+  { id: "lvl15", icon: "🌸", t: "Level 15", hint: "Schaffe Level 15" },
+  { id: "win", icon: "🏆", t: "Alle 25 Level", hint: "Schaffe alle 25 Level" },
+  { id: "classic10", icon: "🐝", t: "Klassiker", hint: "Schaffe Level 10 im Modus Klassisch" },
+  { id: "clean1", icon: "💚", t: "Ohne Kratzer", hint: "Schaffe ein Level, ohne ein Leben zu verlieren" },
+  { id: "clean3", icon: "✨", t: "Dreimal sauber", hint: "Schaffe 3 Level hintereinander ohne Lebensverlust" },
+  { id: "allblue", icon: "🔵", t: "Alles abgeräumt", hint: "Sammle in einem Level alle blauen Punkte ein (mind. 3)" },
+  { id: "bugs10", icon: "🐞", t: "Käferjäger", hint: "Fang insgesamt 10 Käfer" },
+  { id: "jumps1000", icon: "🦘", t: "Sprungprofi", hint: "Hüpf insgesamt 1000 Mal" },
+  { id: "score50k", icon: "💰", t: "50.000 Punkte", hint: "Hol 50.000 Punkte in einem Spiel" },
+  { id: "surprise", icon: "🎁", t: "Überraschung!", hint: "Geheimer Erfolg", secret: true },
+];
+const ach = {
+  got: store.get("achievements", {}) || {},
+  stats: Object.assign({ jumps: 0, bugs: 0 }, store.get("stats", {})),
+  clean: true, streak: 0, blueTaken: 0, dirty: 0,
+  on: () => !mp.active,                            // single player only
+  unlock(id) {
+    if (this.got[id] || !ACH.some(a => a.id === id)) return;
+    this.got[id] = Date.now();
+    store.set("achievements", this.got);
+    const a = ACH.find(a => a.id === id);
+    toast("🏅 Erfolg: " + a.t);
+  },
+  save() { if (this.dirty) { store.set("stats", this.stats); this.dirty = 0; } },
+  newGame() { this.streak = 0; },
+  levelStart(respawn) {
+    if (!this.on()) return;
+    if (!respawn) this.clean = true;
+    this.blueTaken = 0;                            // every start (also after losing a life) is a new pond
+    this.save();
+  },
+  died() { if (!this.on()) return; this.clean = false; this.streak = 0; this.save(); },
+  jump() {
+    if (!this.on()) return;
+    this.stats.jumps++; this.dirty++;
+    if (this.dirty >= 20) this.save();
+    if (this.stats.jumps >= 1000) this.unlock("jumps1000");
+  },
+  bug() {
+    if (!this.on()) return;
+    this.stats.bugs++; this.dirty++; this.save();
+    if (this.stats.bugs >= 10) this.unlock("bugs10");
+  },
+  blue() { if (this.on()) this.blueTaken++; },
+  score(s) { if (this.on() && s >= 50000) this.unlock("score50k"); },
+  surprise() { if (this.on()) this.unlock("surprise"); },
+  // n = number of the level just cleared (frog reached the star)
+  cleared(n) {
+    if (!this.on()) return;
+    if (n >= 5) this.unlock("lvl5");
+    if (n >= 10) this.unlock("lvl10");
+    if (n >= 15) this.unlock("lvl15");
+    if (n >= NUM_LEVELS) this.unlock("win");
+    if (n >= 10 && mode === "fixed") this.unlock("classic10");
+    if (this.clean) { this.unlock("clean1"); if (++this.streak >= 3) this.unlock("clean3"); }
+    else this.streak = 0;
+    this.clean = true;
+    let left = 0;
+    for (const col of pond.f) for (const c of col) if (c.bonus === BONUS.SMALL) left++;
+    if (!left && this.blueTaken >= 3) this.unlock("allblue");
+    this.save();
+  },
+  // transfer: union, the earlier date wins
+  merge(other) {
+    if (!other || typeof other !== "object") return;
+    for (const a of ACH) {
+      const t = Number(other[a.id]);
+      if (t > 0 && (!this.got[a.id] || t < this.got[a.id])) this.got[a.id] = t;
+    }
+    store.set("achievements", this.got);
+  },
+};
+document.addEventListener("visibilitychange", () => { if (document.hidden) ach.save(); });
+
+// small non-blocking message at the top ("🏅 Erfolg: …"); queued, never during multiplayer
+const toastQ = [];
+let toastBusy = false;
+function toast(text) {
+  if (mp.active) return;
+  toastQ.push(text);
+  if (!toastBusy) nextToast();
+}
+function nextToast() {
+  const t = $("toast"), text = toastQ.shift();
+  if (text == null) { toastBusy = false; return; }
+  toastBusy = true; t.textContent = text; t.classList.add("show");
+  setTimeout(() => { t.classList.remove("show"); setTimeout(nextToast, 300); }, 2600);
+}
+
+const fmtDate = t => new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "numeric", year: "2-digit" });
+const pf = { timer: 0, confirm: false, busy: false, req: 0 };
+function pfView(v) {
+  $("pfMain").style.display = v === "main" ? "" : "none";
+  $("pfSendView").style.display = v === "send" ? "" : "none";
+  $("pfGetView").style.display = v === "get" ? "" : "none";
+  $("bPfClose").style.display = v === "main" ? "" : "none";
+  if (v !== "send") { clearInterval(pf.timer); pf.timer = 0; }
+}
+function renderAch() {
+  const box = $("pfAch"); box.textContent = "";
+  let n = 0;
+  for (const a of ACH) {
+    const at = ach.got[a.id]; if (at) n++;
+    const d = document.createElement("div"); d.className = at ? "on" : "off"; d.dataset.id = a.id;
+    const hidden = a.secret && !at;
+    d.title = hidden ? "Geheimer Erfolg" : a.hint;
+    for (const [c, t] of [["i", hidden ? "❔" : a.icon], ["t", hidden ? "???" : a.t], ["d", at ? "✓ " + fmtDate(at) : a.hint]]) {
+      const s = document.createElement("span"); s.className = c; s.textContent = t; d.appendChild(s);
+    }
+    box.appendChild(d);
+  }
+  $("pfCount").textContent = "· " + n + " / " + ACH.length;
+}
+async function renderPfMp() {
+  const body = $("pfMpBody"), req = ++pf.req;
+  body.textContent = "Lade …";
+  let data, prof;
+  try { [data, prof] = await Promise.all([FJBoard.mpBoard(), FJBoard.mpProfile()]); }
+  catch (e) { if (req === pf.req) body.textContent = "Keine Verbindung zur Mehrspieler-Wertung."; return; }
+  if (req !== pf.req) return;
+  body.textContent = "";
+  const mine = data && data.mine, badges = (prof && prof.badges) || [];
+  const big = document.createElement("div"), sub = document.createElement("div");
+  big.className = "pf-elo"; sub.className = "pf-sub";
+  if (mine) {
+    const t = FJBoard.tier(mine.rating, mine.rounds);
+    big.textContent = t.icon + " " + mine.rating + " · " + t.name;
+    sub.textContent = t.placed ? "Elo-Wertung · Platz " + mine.rank + " · " + mine.rounds + " Runden · " + mine.wins + " Siege"
+      : "Elo-Wertung · noch " + (FJBoard.PLACED - mine.rounds) + " Runden bis zur Saisonliste";
+  } else {
+    big.textContent = "🐣 Noch keine Elo-Wertung";
+    sub.textContent = "Setz im Mehrspieler-Warteraum das Häkchen „Mehrspieler-Wertung“.";
+  }
+  body.append(big, sub);
+  const seen = new Map();
+  for (const b of badges) seen.set(b.badge, (seen.get(b.badge) || 0) + 1);
+  const wrap = document.createElement("div"); wrap.className = "pf-badges";
+  if (!seen.size) { const s = document.createElement("span"); s.textContent = "Noch keine Abzeichen"; s.style.opacity = ".7"; wrap.appendChild(s); }
+  seen.forEach((cnt, id) => {
+    const [icon, label] = FJBoard.badge(id), s = document.createElement("span");
+    s.textContent = icon + " " + label + (cnt > 1 ? " ×" + cnt : ""); wrap.appendChild(s);
+  });
+  body.appendChild(wrap);
+}
+function openProfile() {
+  $("pfName").value = profile.name();
+  $("pfNameErr").textContent = $("pfNameOk").textContent = "";
+  renderAch();
+  const online = board.ok();
+  $("pfMp").style.display = $("pfMove").style.display = online ? "" : "none";
+  if (online) renderPfMp();
+  $("pfLegal").style.display = $("legal").style.display === "block" ? "" : "none";
+  pfView("main");
+  showOverlay("ovProfile");
+}
+function saveProfileName() {
+  const err = profile.check($("pfName").value);
+  $("pfNameErr").textContent = $("pfNameOk").textContent = "";
+  if (err) { $("pfNameErr").textContent = ONLINE_ERRORS[err]; return; }
+  profile.setName($("pfName").value);
+  $("pfName").value = profile.name();
+  $("pfNameOk").textContent = "Gespeichert ✓";
+}
+$("bProfile").onclick = openProfile;
+$("bPfName").onclick = saveProfileName;
+$("pfName").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveProfileName(); $("pfName").blur(); } });
+$("pfName").addEventListener("input", () => { $("pfNameErr").textContent = $("pfNameOk").textContent = ""; });
+document.querySelectorAll("[data-pf-back]").forEach(b => b.onclick = () => openProfile());
+
+// --- transfer: old device ---
+const PF_ERRORS = {
+  rate: "Zu viele Versuche. Bitte warte etwas und versuch es dann nochmal.",
+  not_found: "Diesen Code gibt es nicht (mehr). Codes gelten 10 Minuten und nur einmal.",
+  same_device: "Das ist der Code von diesem Gerät. Gib ihn auf dem anderen Gerät ein.",
+  too_big: "Das Profil ist zu groß zum Übertragen.",
+  format: "Der Code hat 8 Zeichen, z. B. ABCD-EF23.",
+  invalid: "Das hat nicht geklappt. Bitte versuch es nochmal.",
+  network: "Keine Verbindung. Bitte versuch es später nochmal.",
+};
+function profilePayload() {
+  return {
+    v: 1, name: profile.name(), achievements: ach.got, stats: ach.stats,
+    scores: { grow: store.get("scores", []).slice(0, 10), fixed: store.get("scores.fixed", []).slice(0, 10) },
+    onlineEntry: !!store.get("onlineEntry", false),
+  };
+}
+$("bPfSend").onclick = async () => {
+  if (pf.busy) return;
+  ach.save();
+  pfView("send");
+  $("pfCode").textContent = "…"; $("pfTimer").textContent = "Code wird erstellt …"; $("pfSendErr").textContent = "";
+  pf.busy = true;
+  let res;
+  try { res = await FJBoard.profileCreate(profilePayload()); } catch (e) { res = { ok: false, error: "network" }; }
+  pf.busy = false;
+  if (!res || !res.ok) {
+    $("pfCode").textContent = "–"; $("pfTimer").textContent = "";
+    $("pfSendErr").textContent = PF_ERRORS[(res && res.error) || "invalid"] || PF_ERRORS.invalid;
+    return;
+  }
+  $("pfCode").textContent = res.code;
+  const end = Date.now() + (Number(res.expires_in) || 600) * 1000;
+  const tick = () => {
+    const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+    if (!left) { clearInterval(pf.timer); pf.timer = 0; $("pfCode").textContent = "–"; $("pfTimer").textContent = "Der Code ist abgelaufen. Erstell einfach einen neuen."; return; }
+    $("pfTimer").textContent = "Gültig noch " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " min · nur einmal verwendbar";
+  };
+  clearInterval(pf.timer); tick(); pf.timer = setInterval(tick, 1000);
+};
+
+// --- transfer: new device ---
+const normCode = s => String(s || "").toUpperCase().replace(/[\s-]/g, "");
+function pfGetReset() {
+  pf.confirm = false;
+  $("pfConfirm").style.display = "none";
+  $("bPfRedeem").textContent = "Übernehmen";
+  $("pfGetErr").textContent = $("pfGetOk").textContent = "";
+}
+$("bPfGet").onclick = () => { $("pfCodeIn").value = ""; pfGetReset(); $("bPfRedeem").style.display = ""; pfView("get"); };
+$("pfCodeIn").addEventListener("input", () => {
+  const c = normCode($("pfCodeIn").value).replace(/[^A-Z0-9]/g, "").slice(0, 8);
+  const v = c.length > 4 ? c.slice(0, 4) + "-" + c.slice(4) : c;
+  if ($("pfCodeIn").value !== v) $("pfCodeIn").value = v;
+  if (pf.confirm || $("pfGetErr").textContent) pfGetReset();
+});
+$("pfCodeIn").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("bPfRedeem").click(); } });
+$("bPfRedeem").onclick = async () => {
+  if (pf.busy) return;
+  const code = normCode($("pfCodeIn").value);
+  $("pfGetErr").textContent = $("pfGetOk").textContent = "";
+  if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code)) { $("pfGetErr").textContent = PF_ERRORS.format; return; }
+  // first tap: say what happens; second tap: do it (the code is only used up then)
+  if (!pf.confirm) {
+    pf.confirm = true; $("pfConfirm").style.display = ""; $("bPfRedeem").textContent = "Ja, Profil ersetzen";
+    return;
+  }
+  pf.busy = true; const b = $("bPfRedeem"); b.disabled = true; b.textContent = "Wird übernommen …";
+  let res;
+  try { res = await FJBoard.profileRedeem(code); } catch (e) { res = { ok: false, error: "network" }; }
+  pf.busy = false; b.disabled = false;
+  if (!res || !res.ok || !FJBoard.setDevice(res.device)) {
+    pfGetReset();
+    $("pfGetErr").textContent = PF_ERRORS[(res && res.error) || "invalid"] || PF_ERRORS.invalid;
+    return;
+  }
+  applyProfile(res.payload || {});
+  pf.confirm = false; $("pfConfirm").style.display = "none"; b.style.display = "none";
+  const n = profile.name();
+  $("pfGetOk").textContent = "✓ Profil übernommen" + (n ? ": Hallo " + n + "!" : "!") + " Elo-Wertung, Abzeichen und Online-Name gehören jetzt zu diesem Gerät.";
+};
+function applyProfile(p) {
+  if (typeof p.name === "string" && !profile.check(p.name)) profile.setName(p.name);
+  ach.merge(p.achievements);
+  if (p.stats && typeof p.stats === "object") {
+    for (const k of ["jumps", "bugs"]) ach.stats[k] = Math.max(ach.stats[k] || 0, Number(p.stats[k]) || 0);
+    store.set("stats", ach.stats);
+  }
+  // best lists: merge, keep the top 10 (level first, then points)
+  const sc = p.scores || {};
+  for (const [m, key] of [["grow", "scores"], ["fixed", "scores.fixed"]]) {
+    const other = (Array.isArray(sc[m]) ? sc[m] : [])
+      .filter(e => e && typeof e.n === "string" && isFinite(e.s) && isFinite(e.l))
+      .map(e => ({ n: e.n.slice(0, 12), s: Math.max(0, e.s | 0), l: Math.max(1, Math.min(NUM_LEVELS, e.l | 0)) }));
+    if (!other.length) continue;
+    const seen = new Set(), list = [];
+    for (const e of store.get(key, []).concat(other).sort(byRank)) {
+      const k = e.n + "|" + e.s + "|" + e.l;
+      if (!seen.has(k)) { seen.add(k); list.push(e); }
+    }
+    store.set(key, list.slice(0, 10));
+  }
+  if (p.onlineEntry) store.set("onlineEntry", true);
+}
+
 let finishing = false;
 async function finishOver() {
   if (finishing) return;
@@ -1803,7 +2201,7 @@ async function finishOver() {
   const wantOnline = game.pendingOnline && $("onlineChk").checked;
   if (game.pendingOnline) store.set("online", $("onlineChk").checked);
   if (wantOnline) {
-    const err = !raw || raw.length < 2 ? "name_length" : /^[A-Za-zÄÖÜäöüßÀ-ÿ0-9 _-]+$/.test(raw) ? null : "name_chars";
+    const err = profile.check(raw);
     if (err) { $("nameErr").textContent = ONLINE_ERRORS[err]; return; }
     finishing = true; const ok = $("bOverOk"); ok.textContent = "Wird eingetragen …"; ok.disabled = true;
     let res;
@@ -1818,7 +2216,7 @@ async function finishOver() {
     onlineId = res.id;
     store.set("onlineEntry", true);
   }
-  store.set("name", name);
+  if (raw && !profile.check(raw)) profile.setName(raw);
   let hi;
   if (game.pendingScore) {
     const list = store.get(scoresKey(), []);
@@ -1846,6 +2244,7 @@ const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: 
   w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
 window.addEventListener("keydown", e => {
   if (e.target && e.target.id === "name") { if (e.key === "Enter") finishOver(); return; }
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;   // typing, not steering
   if (KEYS[e.key]) { e.preventDefault(); if (!e.repeat) press(KEYS[e.key]); return; }
   if (e.key === "m" || e.key === "M") { $("bSound").click(); return; }
   if (e.key === "Escape" || e.key === "p" || e.key === "P") {

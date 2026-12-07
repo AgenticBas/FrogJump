@@ -12,7 +12,7 @@
 
   /* ------------------------------ constants ------------------------------ */
   const MAX_PLAYERS = 10;
-  const NAME_KEY = "frogjump.mpname";
+  const NAME_KEY = "frogjump.mpname";   // mirror of the profile name (window.FJProfile, index.html)
   const BUZZ = { off: null, soft: { ms: 600, cd: 8000 }, normal: { ms: 1000, cd: 5000 } };
   const PROGRESS_GAP = 500;      // progress at most 2x per second
   const COUNTDOWN_MS = 3000;      // 3-2-1 before every round
@@ -301,11 +301,13 @@
   const inviteHint = el("p", { class: "mp-invite-msg" });
   const inName = textInput({ id: "mpName", maxlength: "12", placeholder: "Spitzname", enterkeyhint: "go" });
   const bNameOk = el("button", { class: "btn", type: "button", text: "Weiter" });
+  const nameErr = el("p", { class: "err", id: "mpNameErr" });
   overlay("ovMpName", [
     el("h2", { text: "Mehrspieler" }),
     inviteHint,
     el("p", { style: "margin-bottom:8px", text: "Wie sollen dich die anderen sehen?" }),
     inName,
+    nameErr,
     el("p", { class: "mp-hint", text: "Bitte einen Spitznamen, keinen vollen echten Namen verwenden." }),
     bNameOk,
     el("button", { class: "btn alt", type: "button", text: "Zurück", onclick: () => show("ovMenu") }),
@@ -539,17 +541,26 @@
   bMp.addEventListener("click", safe(() => {
     if (!ensureNet()) { show("ovMpNA"); return; }
     inviteHint.textContent = pendingCode ? "Du wurdest in Raum " + pendingCode + " eingeladen." : "";
-    inName.value = (lsGet(NAME_KEY) || "").slice(0, 12);
+    const P = window.FJProfile;
+    inName.value = ((P && P.name()) || lsGet(NAME_KEY) || "").slice(0, 12);
+    nameErr.textContent = "";
     syncNameBtn();
     show("ovMpName");
   }));
   const syncNameBtn = () => { bNameOk.disabled = !inName.value.trim(); bNameOk.style.opacity = bNameOk.disabled ? ".5" : ""; };
-  inName.addEventListener("input", syncNameBtn);
+  inName.addEventListener("input", () => { nameErr.textContent = ""; syncNameBtn(); });
   inName.addEventListener("keydown", e => { if (e.key === "Enter") bNameOk.click(); });
   bNameOk.addEventListener("click", safe(() => {
     const n = inName.value.trim().replace(/\s+/g, " ").slice(0, 12);
     if (!n) return;
-    myName = n; lsSet(NAME_KEY, n);
+    // one name per device: the profile checks it (same rules as the leaderboard) and stores it for everything
+    const P = window.FJProfile;
+    if (P) {
+      const err = P.check(n);
+      if (err) { nameErr.textContent = err === "name_length" ? "Der Name braucht 2 bis 12 Zeichen." : "Bitte nur Buchstaben, Zahlen, Leerzeichen, - und _ verwenden."; return; }
+      P.setName(n);
+    } else lsSet(NAME_KEY, n);
+    myName = n;
     try { net.setName(n); } catch (e) {}
     inName.blur();
     openList();

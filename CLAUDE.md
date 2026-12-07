@@ -32,6 +32,7 @@ Entscheidungen und geplante Erweiterungen.
 | `supabase/migrations/` | Datenbank-Schema der Online-Rangliste (Tabellen, Namensfilter, Funktionen) |
 | `docs/rangliste.md` | Online-Rangliste: Regeln, Namensfilter, Moderation im Dashboard, Ideen |
 | `docs/feedback.md` | Feedback-Formular (Tabelle `fj_feedback`, nur schreibbar) und wie Sebastian es liest |
+| `docs/profil.md` | „Mein Profil“: ein Name pro Gerät, Erfolge (lokal), Profil per Code auf ein anderes Gerät übertragen |
 | `docs/mp-wertung.md` | Mehrspieler-Wertung: Elo, Monats-Saisons, Stufen, Abzeichen, Ablauf und Schutz |
 | `docs/mp-gesamtranking.md` | Notiz: Möglichkeiten für ein Mehrspieler-Gesamt-Ranking (Raum-Wertung, Supabase, Elo/OpenSkill, Saisons) |
 | `docs/ux-desktop.md` | UI/UX-Review der großen Desktop-Ansicht: Befunde, Umsetzung, offene Ideen |
@@ -47,6 +48,7 @@ Entscheidungen und geplante Erweiterungen.
 | `tools/test/balance.py` | Schwierigkeits-Bot: Erfolgsquote, Todesursachen, Bedeckung je Level |
 | `tools/test/ghost_buzz.py` | Simulation: wie stark summende Geister den Führenden stören, je Abklingzeit-Regel und Geisterzahl |
 | `tools/test/feedback.py` | Test des Feedback-Formulars mit nachgebautem Supabase |
+| `tools/test/profile.py` | Test „Mein Profil“: Name überall, Erfolge, Hinweis, Übertragungs-Code zwischen zwei Browser-Kontexten (nachgebautes Supabase) |
 | `tools/test/board.py` | Test der Online-Rangliste mit nachgebautem Supabase (Eintragen, Namensfehler, Reiter, Melden, kein HTML in Namen) |
 | `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `shared.py` (gemeinsame Teiche), `load8.py` (Nachrichten-Budget mit 8 Spielern), `rating.py` (Elo-Wertung), `ghost_pc.py` (Geister-Steuerung am PC), `invite.py` (Einladungslink), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
 
@@ -77,6 +79,9 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
   Supabase-Funktionen `fj_submit_score`, `fj_leaderboard`, `fj_champions`, `fj_report_score`; Tabellen nur über diese erreichbar.
   Sperrwörter stehen nur in der Tabelle `fj_banned_words`, nicht im Repo. Schema-Änderungen als neue Datei in `supabase/migrations/`
   und per Supabase-MCP (`apply_migration`) einspielen.
+- **Mein Profil** (Menü „👤 Profil“, siehe `docs/profil.md`): ein Name pro Gerät (`frogjump.name`, Kopie in `frogjump.mpname`, `window.FJProfile`),
+  12 Erfolge nur im Einzelspiel (`ach`, `frogjump.achievements`, Hinweis `toast()`), Elo/Abzeichen mit Supabase; Gerätewechsel per 10-Minuten-Code
+  (`fj_profile_code_create`/`fj_profile_code_redeem`, übernimmt die Geräte-Kennung). Datenschutz Punkt 6b.
 - Feedback (Menü „💬 Feedback geben“, nur mit Supabase-Konfiguration): Art + Text + Version/Plattform/grobes Gerät → `fj_submit_feedback`. Siehe `docs/feedback.md`.
 - Desktop (ohne Touch, ab 1000×600): zentrierte Fläche, Tastenleiste in der Kopfzeile, Mausklick springt Richtung Klick, ab 1200 px Seitenleiste `#side` (Rekord, Heute online, nächstes Ziel; Objekt `side`). Siehe `docs/ux-desktop.md`.
 - Versionsnummer `APP_VERSION` steht unten im Menü. Übernimmt ein neuer Service Worker, erscheint „Neue Version verfügbar“
@@ -117,9 +122,9 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v25). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v26). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
-   Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`.
+   Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`; Profil/Erfolge geändert → `tools/test/profile.py`.
 4. Neue APK nötig → siehe unten.
 5. Commit (Englisch) und direkt auf `main` pushen; GitHub Pages ist 1–2 Minuten später aktuell.
    Diese Sitzungen können **keine Branches auf GitHub löschen** (Proxy). Branches also vermeiden oder den Nutzer
@@ -147,7 +152,7 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
   Hobbyprojekt für Familie und Freunde“; dazu passen `noindex`/`robots.txt` und kein öffentliches Bewerben.
   Nicht stillschweigend „korrigieren“; bei Bedarf den Nutzer auf das Restrisiko hinweisen (c/o-Adresse als Ausweg).
 - **Datenschutzerklärung** beschreibt den jetzigen Stand: Einzelspiel sammelt nichts, GitHub protokolliert IP-Adressen;
-  localStorage bleibt auf dem Gerät; Mehrspieler ohne Speicherung; Feedback (Punkt 7, Art. 6 Abs. 1 lit. f, Löschung nach spätestens 12 Monaten); Mehrspieler-Wertung (Punkt 6a, Häkchen, lit. b, Rundenmeldungen ≤ 30 Tage); Online-Rangliste (Punkt 6) speichert Spitzname, Ergebnis und
+  localStorage bleibt auf dem Gerät; Mehrspieler ohne Speicherung; Feedback (Punkt 7, Art. 6 Abs. 1 lit. f, Löschung nach spätestens 12 Monaten); Mehrspieler-Wertung (Punkt 6a, Häkchen, lit. b, Rundenmeldungen ≤ 30 Tage); Profil-Übertragung (Punkt 6b, Code 10 Minuten, einmalig, lit. b); Online-Rangliste (Punkt 6) speichert Spitzname, Ergebnis und
   zufällige Geräte-Kennung, wenn der Spieler das Häkchen setzt (Rechtsgrundlage Art. 6 Abs. 1 lit. b, keine Einwilligung), Löschung per E-Mail; APK mit Internet-Berechtigung (Mehrspieler und Rangliste). **Jede neue Funktion, die Daten verarbeitet
   oder übers Netz geht, muss im selben Commit in `datenschutz.html` beschrieben werden.**
 - Keine externen Ressourcen (Schriften, CDNs, Analytics) einbinden, sonst stimmt die Datenschutzerklärung nicht mehr.

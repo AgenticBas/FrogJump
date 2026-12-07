@@ -43,18 +43,19 @@
 
   <h2>3. Keine Cookies, kein Tracking, keine externen Inhalte</h2>
   <p>Das Spiel setzt keine Cookies, verwendet keine Analyse- oder Werbedienste und lädt keine Inhalte von Drittanbietern nach (zum Beispiel keine externen Schriftarten).
-  Eine Verbindung zu einem weiteren Dienst entsteht nur, wenn du den Mehrspielermodus öffnest (siehe Punkt 5), die Online-Rangliste nutzt (siehe Punkt 6) oder Feedback schickst (siehe Punkt 7).</p>
+  Eine Verbindung zu einem weiteren Dienst entsteht nur, wenn du den Mehrspielermodus öffnest (siehe Punkt 5), die Online-Rangliste nutzt (siehe Punkt 6), dein Profil auf ein anderes Gerät überträgst (siehe Punkt 6b) oder Feedback schickst (siehe Punkt 7).</p>
 
   <h2>4. Speicherung auf deinem Gerät</h2>
   <p>Damit das Spiel funktioniert, speichert es folgende Angaben im lokalen Speicher deines Browsers bzw. der App (localStorage):</p>
   <ul>
     <li>Bestenliste mit den von dir eingegebenen Namen, Punkten und Leveln,</li>
-    <li>den zuletzt verwendeten Namen,</li>
+    <li>deinen Namen aus „Mein Profil“ (ein Name für Bestenliste, Online-Rangliste und Mehrspieler),</li>
+    <li>deine Erfolge aus dem Einzelspiel mit dem Datum, an dem du sie erreicht hast, sowie die Zahl deiner Sprünge und gefangenen Käfer,</li>
     <li>den Spielstand für „Weiter“, den gewählten Spielmodus und die Toneinstellung,</li>
     <li>für die Online-Rangliste: eine zufällige Geräte-Kennung, deine Wahl beim Häkchen und welche Einträge du gemeldet hast.</li>
   </ul>
   <p>Damit das Spiel auch offline läuft, legt der Browser zusätzlich eine Kopie der Spieldateien im Zwischenspeicher ab.
-  Diese Daten verlassen dein Gerät nicht und werden nicht an mich oder Dritte übertragen (Ausnahme: die Geräte-Kennung, wenn du die Online-Rangliste nutzt, siehe Punkt 6). Du kannst sie jederzeit löschen,
+  Diese Daten verlassen dein Gerät nicht und werden nicht an mich oder Dritte übertragen (Ausnahmen: die Geräte-Kennung, wenn du die Online-Rangliste nutzt, siehe Punkt 6, und dein Profil, wenn du es selbst auf ein anderes Gerät überträgst, siehe Punkt 6b). Du kannst sie jederzeit löschen,
   indem du die Website-Daten in deinem Browser entfernst oder die App deinstallierst.
   Rechtsgrundlage ist § 25 Abs. 2 Nr. 2 TDDDG, weil die Speicherung für das von dir genutzte Spiel unbedingt erforderlich ist.</p>
 
@@ -107,6 +108,19 @@
   verlangst oder das Projekt eingestellt wird. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (du nimmst mit dem Häkchen bewusst an der Wertung teil).
   Löschung per E-Mail wie unter Punkt 6.</p>
 
+  <h2 id="profil">6b. Profil auf ein anderes Gerät übertragen</h2>
+  <p>Unter „Mein Profil“ kannst du dein Profil mit einem kurzen Code auf ein anderes Gerät mitnehmen, ohne Konto und ohne E-Mail-Adresse.
+  Nur wenn du dort „Auf anderes Gerät übertragen“ antippst, speichert das Spiel in der Datenbank bei Supabase (wie Punkt 6) vorübergehend:</p>
+  <ul>
+    <li>den Code (8 zufällige Zeichen) und die zufällige Geräte-Kennung aus Punkt 4,</li>
+    <li>dein Profil: deinen Namen, deine Erfolge mit Datum, die Zahl deiner Sprünge und Käfer, die Bestenlisten dieses Geräts (Namen, Punkte, Level) und ob du schon in der Online-Rangliste stehst,</li>
+    <li>den Zeitpunkt. Zum Schutz vor Missbrauch wird außerdem bis zu einen Tag lang protokolliert, wann eine Geräte-Kennung einen Code erstellt oder eingegeben hat und ob das geklappt hat.</li>
+  </ul>
+  <p>Der Code gilt <b>10 Minuten</b> und <b>nur einmal</b>. Gibst du ihn auf dem neuen Gerät ein, bekommt dieses Gerät dein Profil und deine Geräte-Kennung
+  (damit Online-Name, Elo-Wertung und Abzeichen mitkommen); das gespeicherte Profil wird dabei sofort gelöscht. Nicht eingelöste Codes werden nach Ablauf gelöscht.
+  Bitte gib den Code niemandem sonst: Wer ihn innerhalb der 10 Minuten eingibt, erhält dein Profil.
+  Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (du nutzt die Übertragung bewusst selbst).</p>
+
   <h2 id="feedback">7. Feedback</h2>
   <p>Über „Feedback geben“ im Menü kannst du mir Fehler, Ideen oder Lob schicken. Gespeichert werden in derselben Datenbank bei Supabase (Punkt 6):
   die Art (Fehler, Idee, Lob, Sonstiges), dein Text, die Spielversion, ob du das Spiel im Browser, als Web-App oder als Android-App nutzt,
@@ -117,12 +131,12 @@
   Ich lösche Feedback, sobald ich es nicht mehr brauche, spätestens nach 12 Monaten. Wenn du eine Antwort möchtest, schreib mir an die E-Mail-Adresse im <a href="impressum.html">Impressum</a>.</p>
 
   <h2>8. Android-App</h2>
-  <p>Die Android-App (FrogJump.apk) enthält dasselbe Spiel. Sie benötigt die Berechtigung „Internetzugriff“ nur für den Mehrspielermodus, die Online-Rangliste und das Feedback
+  <p>Die Android-App (FrogJump.apk) enthält dasselbe Spiel. Sie benötigt die Berechtigung „Internetzugriff“ nur für den Mehrspielermodus, die Online-Rangliste, die Profil-Übertragung und das Feedback
   und speichert ansonsten nur die unter Punkt 4 genannten Angaben auf deinem Gerät.</p>
 
   <h2>9. Deine Rechte</h2>
   <p>Du hast nach der DSGVO das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung, auf Datenübertragbarkeit sowie auf Widerspruch gegen eine Verarbeitung, die auf Art. 6 Abs. 1 lit. f DSGVO beruht.
-  Gespeichert werden bei mir nur die Einträge der Online-Rangliste (Punkt 6), der Mehrspieler-Wertung (Punkt 6a) und Feedback (Punkt 7); im Übrigen betreffen solche Anfragen die Verarbeitung durch GitHub und Supabase.
+  Gespeichert werden bei mir nur die Einträge der Online-Rangliste (Punkt 6), der Mehrspieler-Wertung (Punkt 6a), für höchstens 10 Minuten übertragene Profile (Punkt 6b) und Feedback (Punkt 7); im Übrigen betreffen solche Anfragen die Verarbeitung durch GitHub und Supabase.
   Außerdem hast du das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren.</p>
 
   <p style="margin-top:26px;color:#a9c2d6">Stand: Dezember 2026</p>
