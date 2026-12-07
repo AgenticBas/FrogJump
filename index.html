@@ -93,7 +93,7 @@
   .keyhint kbd { font: inherit; font-size: 12px; font-weight: 700; color: var(--ink); padding: 2px 7px; border-radius: 6px;
     background: rgba(255,255,255,0.12); box-shadow: inset 0 -2px 0 rgba(0,0,0,0.3); }
   @media (min-width: 1000px) and (min-height: 600px) {
-    body:not(.touch) #app { left: 0; right: 0; width: min(100%, 1320px); margin: 0 auto; }
+    body:not(.touch) #app { left: 0; right: 0; width: min(100%, max(1320px, 170vh)); margin: 0 auto; }
     body:not(.touch) header { padding: 10px 18px; gap: 18px; border-radius: 0 0 18px 18px; }
     body:not(.touch) header .stat small { font-size: 11px; }
     body:not(.touch) header .stat b { font-size: 26px; }
@@ -104,10 +104,17 @@
   #lives.ghost { color: #d7b8ff; font-size: 14px; font-weight: 700; white-space: nowrap; }
   /* multiplayer lobby screens: no values of an old single game in the header */
   body.mp-lobby header .stat { visibility: hidden; }
+  /* menus: the header only keeps sound and the player chip; level, points, lives and pause belong to a running game */
+  body.inmenu header { position: absolute; top: 0; left: 0; right: 0; z-index: 6; background: transparent; border-bottom-color: transparent;
+    padding-top: calc(8px + env(safe-area-inset-top)); padding-right: calc(12px + env(safe-area-inset-right)); pointer-events: none; }
+  body.inmenu header button { pointer-events: auto; }
+  @media (min-width: 1000px) and (min-height: 600px) { body.inmenu:not(.touch) #app { width: 100%; } }
+  body.inmenu header .stat, body.inmenu #bPause, body.inmenu .keyhint { visibility: hidden; }
+  .who-h.empty { display: none !important; }
   /* mouse: click next to the frog to hop there */
   @media (hover: hover) and (pointer: fine) { body.ingame:not(.mp-ghost) #cv { cursor: pointer; } }
   /* single player on wide screens: side panel with record, today's best and the next goal */
-  #side { display: none; flex: 0 0 auto; width: 270px; padding: 14px 18px 14px 4px; flex-direction: column; gap: 12px; align-self: center; }
+  #side { display: none; flex: 0 0 auto; width: var(--side-w, 270px); padding: 14px 18px 14px 4px; flex-direction: column; gap: 12px; align-self: center; }
   #side .box { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.07); border-radius: 16px; padding: 12px 14px; }
   #side h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   #side .big { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -123,10 +130,17 @@
   #side .goal b { color: var(--gold); }
   @media (min-width: 1200px) and (min-height: 600px) and (orientation: landscape) {
     body:not(.touch):not(.mp-game).ingame #side { display: flex; }
-    body:not(.touch):not(.mp-game).ingame #main { padding-left: 270px; }   /* keeps the pond centred */
+    body:not(.touch):not(.mp-game).ingame #main { padding-left: var(--side-w, 270px); }   /* keeps the pond centred */
   }
   @media (min-width: 1000px) and (min-height: 860px) {
     body:not(.touch) .card { zoom: 1.15; max-height: calc(88vh / 1.15 - 60px); }
+  }
+  /* very big screens: wider side panel, larger cards and header */
+  @media (min-width: 1800px) and (min-height: 1000px) { body:not(.touch) { --side-w: 310px; } }
+  @media (min-width: 2200px) and (min-height: 1300px) {
+    body:not(.touch) { --side-w: 360px; }
+    body:not(.touch) .card { zoom: 1.45; max-height: calc(88vh / 1.45 - 60px); }
+    body:not(.touch) header { zoom: 1.25; }
   }
 
   .overlay {
@@ -139,6 +153,13 @@
     background: var(--panel); border-radius: 22px; border: 1px solid rgba(255,255,255,0.08);
     box-shadow: 0 20px 60px rgba(0,0,0,0.5); text-align: center; touch-action: pan-y;
   }
+  /* sticky footer inside a scrolling card: the main actions stay visible */
+  .name-as { margin: 4px 0 10px !important; }
+  .name-as b { color: var(--ink); }
+  .name-as .linkbtn { display: inline; margin: 0 0 0 4px; padding: 0; font-size: 14px; color: var(--muted); text-decoration: underline; cursor: pointer; }
+  .card-foot { position: sticky; bottom: -18px; margin: 8px -22px -18px; padding: 6px 22px 18px;
+    background: linear-gradient(rgba(10,30,49,0), #0a1e31 16px); z-index: 1; }
+  @media (max-height: 520px) { .card-foot { position: static; background: none; } }   /* short screens: no room for a fixed footer */
   .card h1 { margin: 4px 0 2px; font-size: 40px; letter-spacing: .02em; color: var(--green); text-shadow: 0 3px 0 #1d4d14; }
   .card h2 { margin: 2px 0 12px; font-size: 26px; }
   .card p { color: var(--muted); margin: 6px 0 14px; line-height: 1.45; font-size: 15px; }
@@ -417,7 +438,7 @@
           <li><b>Wachsend:</b> Das Feld wird von Level zu Level größer. <b>Klassisch:</b> Immer 11 × 7 Felder. Ab Level 3 jagen dich Bienen, es werden mehr, und sie werden mit jedem Level schneller.</li>
           <li>Alle 40.000 Punkte gibt es ein Extraleben. Ab Level 10 kann der Stern die Ecke wechseln!</li>
         </ul>
-        <button class="btn" data-close>Alles klar</button>
+        <div class="card-foot"><button class="btn" data-close>Alles klar</button></div>
       </div></div>
 
       <div class="overlay" id="ovInstall"><div class="card">
@@ -442,7 +463,7 @@
         <div id="hsMe"></div>
         <table class="hs" id="hsTable"></table>
         <p class="note" id="hsNote"></p>
-        <button class="btn" data-close>Zurück</button>
+        <div class="card-foot"><button class="btn alt" data-close>Zurück</button></div>
       </div></div>
 
       <div class="overlay" id="ovFeedback"><div class="card">
@@ -528,7 +549,7 @@
           <button class="btn" id="bPfRedeem" type="button">Übernehmen</button>
           <button class="btn alt" type="button" data-pf-back>Zurück</button>
         </div>
-        <button class="btn alt" id="bPfClose" type="button" data-close>Zurück</button>
+        <div class="card-foot"><button class="btn alt" id="bPfClose" type="button" data-close>Zurück</button></div>
         <div id="achDetail" role="dialog" aria-modal="true" aria-labelledby="adTitle"><div class="ad-card">
           <div class="ad-i" id="adIcon"></div><h3 id="adTitle"></h3><p class="ad-sub" id="adSub"></p>
           <div id="adBody"></div>
@@ -551,12 +572,16 @@
         <div id="overAch"></div>
         <div id="nameBox">
           <p style="margin-bottom:8px" id="nameLead">Neuer Eintrag in der Bestenliste! Dein Name:</p>
+          <p class="name-as" id="nameAs"><span id="nameAsLead">Eintrag als</span> <b id="nameAsN"></b> <button type="button" class="linkbtn" id="nameEdit">ändern</button></p>
           <input id="name" maxlength="12" autocomplete="off">
           <label class="chk" id="onlineBox" style="display:none"><input type="checkbox" id="onlineChk"> In die Online-Rangliste eintragen</label>
           <p class="note" id="onlineHint" style="display:none">Der Name ist dann für alle sichtbar – nimm lieber einen Spitznamen.<span id="onlineLegal" style="display:none"> <a href="datenschutz.html#rangliste" style="color:var(--muted)">Datenschutz</a></span></p>
           <p class="err" id="nameErr"></p>
         </div>
-        <button class="btn" id="bOverOk">OK</button>
+        <div class="card-foot">
+          <button class="btn" id="bOverAgain" type="button">Nochmal</button>
+          <div class="row2"><button class="btn alt" id="bOverOk" type="button">Bestenliste</button><button class="btn alt" id="bOverMenu" type="button">Menü</button></div>
+        </div>
       </div></div>
     </div>
     <aside id="side" aria-label="Profil, Rekord und Bestenliste">
@@ -1148,6 +1173,12 @@ const game = {
     $("onlineLegal").style.display = $("legal").style.display === "block" ? "" : "none";
     $("nameErr").textContent = "";
     $("name").value = store.get("name", "");
+    // with a profile name there is nothing to type: show it, "ändern" opens the field
+    const pn = profile.name(), named = !!pn && !profile.check(pn);
+    $("nameAs").style.display = named ? "" : "none";
+    $("nameAsN").textContent = pn;
+    $("nameAsLead").textContent = qualifies ? "🏆 Neu in der Bestenliste als" : "Dein Name:";
+    $("name").style.display = $("nameLead").style.display = named ? "none" : "";
     renderOverAch();
     this.pendingScore = qualifies ? { s: this.score, l: this.level + 1 } : null;
     this.pendingOnline = online ? { score: this.score, level: this.level + 1, mode, won, duration: this.playTicks * TICK / 1000 } : null;
@@ -3128,6 +3159,7 @@ function updateWho() {
   $("bWho").classList.toggle("empty", !n);
   $("bWho").setAttribute("aria-label", n ? "Du spielst als " + n + ". Profil öffnen" : "Namen festlegen");
   $("whoH").textContent = n || "–";
+  $("bWhoH").classList.toggle("empty", !n);
   $("sideWho").textContent = n || "Noch ohne Namen";
   $("sideWho").title = r.name;
   const elo = store.get("eloCache", null);
@@ -3348,8 +3380,10 @@ function applyProfile(p) {
 }
 
 let finishing = false;
-async function finishOver() {
+// next: "board" (default, shows the list if there is a new entry), "again" (new game, same mode) or "menu"
+async function finishOver(next) {
   if (finishing) return;
+  if (typeof next !== "string") next = "board";
   const raw = $("name").value.trim();
   const name = (raw || "Frosch").slice(0, 12);
   let onlineId = null;
@@ -3358,15 +3392,15 @@ async function finishOver() {
   if (wantOnline) {
     const err = profile.check(raw);
     if (err) { $("nameErr").textContent = ONLINE_ERRORS[err]; return; }
-    finishing = true; const ok = $("bOverOk"); ok.textContent = "Wird eingetragen …"; ok.disabled = true;
+    finishing = true; const ok = $("bOverOk"), okText = ok.textContent; ok.textContent = "Wird eingetragen …"; ok.disabled = true;
     // a new name first renames the older online entries, so the device keeps one name
     if (raw !== profile.name() || store.get("nameSync", false)) {
       const r = await profile.rename(raw, { local: false });
-      if (!r.ok) { finishing = false; ok.textContent = "OK"; ok.disabled = false; $("nameErr").textContent = ONLINE_ERRORS[r.error] || ONLINE_ERRORS.invalid; return; }
+      if (!r.ok) { finishing = false; ok.textContent = okText; ok.disabled = false; $("nameErr").textContent = ONLINE_ERRORS[r.error] || ONLINE_ERRORS.invalid; return; }
     }
     let res;
     try { res = await FJBoard.submit({ name, ...game.pendingOnline }); } catch (e) { res = { ok: false, error: "network" }; }
-    finishing = false; ok.textContent = "OK"; ok.disabled = false;
+    finishing = false; ok.textContent = okText; ok.disabled = false;
     if (!res || !res.ok) {
       const code = (res && res.error) || "invalid";
       $("nameErr").textContent = ONLINE_ERRORS[code] || ONLINE_ERRORS.invalid;
@@ -3390,9 +3424,11 @@ async function finishOver() {
   }
   game.pendingScore = game.pendingOnline = null;
   game.state = "menu";
+  if (next === "again") { game.newGame(); return; }
+  if (next === "menu") { showOverlay("ovMenu"); return; }
   if (onlineId != null) { board.tab = "day"; store.set("boardTab", "day"); showOverlay("ovScores"); renderBoard(onlineId); }
   else if (hi != null && hi >= 0) { board.tab = "local"; showOverlay("ovScores"); renderBoard(hi); }
-  else showOverlay("ovMenu");
+  else showOverlay("ovScores");
 }
 
 /* -------------------------------- input -------------------------------- */
@@ -3405,6 +3441,17 @@ function press(dir) {
     if (game.queue.length < 3) game.queue.push(dir);
   }
 }
+// Escape in a menu: close the achievement detail, otherwise press the card's back button (if it has one)
+function escBack() {
+  const ad = $("achDetail");
+  if (ad && ad.classList.contains("show")) { $("bAdClose").click(); return true; }
+  const ov = document.querySelector(".overlay.show");
+  if (!ov || ov.id === "ovMenu" || ov.id === "ovPause" || ov.id === "ovOver") return false;
+  const btns = [...ov.querySelectorAll("button")].filter(b => b.offsetParent !== null && !b.disabled);
+  const back = btns.find(b => b.hasAttribute("data-pf-back")) || btns.find(b => b.hasAttribute("data-close")) || btns.find(b => /^(Zurück|Schließen|Abbrechen)$/.test(b.textContent.trim()));
+  if (back) { back.click(); return true; }
+  return false;
+}
 const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
   w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
 window.addEventListener("keydown", e => {
@@ -3412,9 +3459,11 @@ window.addEventListener("keydown", e => {
   if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;   // typing, not steering
   if (KEYS[e.key]) { e.preventDefault(); if (!e.repeat) press(KEYS[e.key]); return; }
   if (e.key === "m" || e.key === "M") { $("bSound").click(); return; }
+  if (e.key === "Escape" && escBack()) { e.preventDefault(); return; }
   if (e.key === "Escape" || e.key === "p" || e.key === "P") {
     if (game.state === "paused") game.resume(); else game.pause();
   }
+  if ((e.key === "Enter" || e.key === " ") && e.target && e.target.closest && e.target.closest("button, a, select, label, [tabindex]")) return;
   if (e.key === "Enter" || e.key === " ") {
     if (game.state === "menu" && $("ovMenu").classList.contains("show")) { e.preventDefault(); game.newGame(); }
     else if ($("ovDaily").classList.contains("show")) { e.preventDefault(); showOverlay("ovMenu"); }
@@ -3467,7 +3516,10 @@ if (location.protocol.startsWith("http")) {
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => showOverlay("ovMenu"));
 $("bResume").onclick = () => game.resume();
 $("bQuit").onclick = () => { game.state = "menu"; hideBanner(); showOverlay("ovMenu"); };
-$("bOverOk").onclick = finishOver;
+$("bOverOk").onclick = () => finishOver("board");
+$("bOverAgain").onclick = () => finishOver("again");
+$("bOverMenu").onclick = () => finishOver("menu");
+$("nameEdit").onclick = () => { $("nameAs").style.display = "none"; $("name").style.display = ""; $("name").focus(); $("name").select(); };
 $("bPause").onclick = () => { if (game.state === "paused") game.resume(); else game.pause(); };
 const soundBtn = $("bSound");
 const syncSound = () => { soundBtn.textContent = Sound.on ? "🔊" : "🔇"; };
@@ -3501,6 +3553,8 @@ const PAD_STATES = new Set(["banner", "play", "dying", "clear", "paused", "ghost
 function syncPad() {
   const on = PAD_STATES.has(game.state);
   if (document.body.classList.contains("ingame") !== on) { document.body.classList.toggle("ingame", on); layout(); }
+  const menu = game.state === "menu";
+  if (document.body.classList.contains("inmenu") !== menu) { document.body.classList.toggle("inmenu", menu); layout(); }
 }
 function frame(now) {
   step(now);

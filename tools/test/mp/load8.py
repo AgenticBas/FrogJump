@@ -37,7 +37,7 @@ try:
             pg.goto(f"http://localhost:{PORT}/index.html?mp=local")
             pages.append(pg)
         for i, pg in enumerate(pages):
-            pg.click("#bMp"); pg.wait_for_selector("#ovMpName.show")
+            pg.evaluate("localStorage.removeItem('frogjump.name'); localStorage.removeItem('frogjump.mpname')"); pg.click("#bMp")  # tabs share storage: each one is a new device; pg.wait_for_selector("#ovMpName.show")
             pg.fill("#mpName", f"P{i}"); pg.click("#ovMpName .btn:not(.alt)"); pg.wait_for_selector("#ovMpList.show")
         A = pages[0]
         A.click("#ovMpList .btn:not(.alt)"); A.wait_for_selector("#ovMpCreate.show")

@@ -112,7 +112,19 @@
   .mp-code { font-size:40px; font-weight:800; letter-spacing:.2em; color:var(--gold); line-height:1.1;
     padding-left:.2em; user-select:text; -webkit-user-select:text; }
   .mp-players { list-style:none; padding:0; margin:2px 0; text-align:left; display:grid;
-    grid-template-columns:1fr 1fr; gap:5px; }
+    grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:5px; }
+  .mp-hello { display:flex; align-items:baseline; justify-content:center; gap:10px; margin:-6px 0 6px; }
+  .mp-hello .sub { margin:0 !important; }
+  .mp-rename { border:0; background:none; padding:0; font:inherit; font-size:14px; color:var(--muted); text-decoration:underline; cursor:pointer; }
+  .mp-guestsum { display:none; padding:9px 12px; border-radius:12px; background:rgba(255,255,255,.07); font-size:15px;
+    font-weight:700; text-align:left; line-height:1.4; }
+  #ovMpRoom.guest .mp-guestsum { display:block; }
+  #ovMpRoom:not(.guest) .mp-col > .mp-label:first-child { display:none; }
+  #ovMpRoom.guest .mp-hostset { display:none; }
+  .mp-foot { display:flex; flex-wrap:wrap; gap:0 8px; }
+  .mp-foot .mp-wait { flex:1 1 100%; margin:4px 0 0; }
+  .mp-foot .btn { flex:1 1 0; width:auto; margin-top:8px; }
+  .mp-foot .btn:not(.alt) { order:2; flex-grow:1.6; }
   .mp-players li { padding:7px 10px; border-radius:12px; background:rgba(255,255,255,.07); font-size:15px;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .mp-players li.me { box-shadow:inset 0 0 0 2px rgba(255,207,63,.6); }
@@ -339,14 +351,19 @@
   const inCode = textInput({ maxlength: "4", placeholder: "CODE", autocapitalize: "characters", enterkeyhint: "go" });
   const bCode = el("button", { class: "mp-small", type: "button", text: "Mit Code beitreten", disabled: "" });
   const listHello = el("p", { class: "sub", style: "margin:-6px 0 6px" });
+  const bRename = el("button", { class: "mp-rename", type: "button", text: "Name ändern" });
   overlay("ovMpList", [
     el("h2", { text: "Räume" }),
-    listHello,
+    el("div", { class: "mp-hello" }, [listHello, bRename]),
     roomsBox,
     el("button", { class: "btn", type: "button", text: "Raum erstellen", onclick: () => openCreate() }),
     el("div", { class: "mp-coderow" }, [inCode, bCode]),
     listErr,
     el("button", { class: "btn alt", type: "button", text: "Zurück", onclick: () => { stopWatch(); show("ovMenu"); } }),
+    el("p", { class: "mp-hint", style: "margin-top:12px" }, [
+      "Für Mehrspieler werden Spitzname und Spielstände über Supabase (EU) übertragen. ",
+      el("a", { href: "datenschutz.html", target: "_blank", rel: "noopener", text: "Datenschutz" }),
+    ]),
   ]);
 
   // 3. create room
@@ -399,6 +416,7 @@
     renderLookBtn();
   }
   const roomWait = el("p", { class: "mp-wait" });
+  const guestSum = el("div", { class: "mp-guestsum" });
   const bStart = el("button", { class: "btn", type: "button", text: "Start" });
   const bInvite = el("button", { class: "mp-invite", type: "button", text: "📤 Freunde einladen" });
   const inviteMsg = el("span", { class: "mp-invite-msg" });
@@ -446,14 +464,20 @@
         ratedBox,
       ]),
       el("div", { class: "mp-col" }, [
-        el("div", { class: "mp-label", text: "Leben" }), segLives,
-        el("div", { class: "mp-label", text: "Modus" }), segMode,
-        el("div", { class: "mp-label", text: "Teiche" }), segPonds, pondsHint, lookBox,
-        el("div", { class: "mp-label", text: "Geister dürfen erschrecken" }), segBuzz, buzzHint,
-        roomWait,
-        bStart,
-        el("button", { class: "btn alt", type: "button", text: "Verlassen", onclick: () => leaveRoom() }),
+        el("div", { class: "mp-label", text: "Einstellungen" }), guestSum,
+        el("div", { class: "mp-hostset" }, [
+          el("div", { class: "mp-label", text: "Leben" }), segLives,
+          el("div", { class: "mp-label", text: "Modus" }), segMode,
+          el("div", { class: "mp-label", text: "Teiche" }), segPonds]),
+        pondsHint, lookBox,
+        el("div", { class: "mp-hostset" }, [
+          el("div", { class: "mp-label", text: "Geister dürfen erschrecken" }), segBuzz]), buzzHint,
       ]),
+    ]),
+    el("div", { class: "card-foot mp-foot" }, [
+      roomWait,
+      bStart,
+      el("button", { class: "btn alt", type: "button", text: "Verlassen", onclick: () => leaveRoom() }),
     ]),
   ]);
 
@@ -636,8 +660,12 @@
     inName.value = ((P && P.name()) || lsGet(NAME_KEY) || "").slice(0, 12);
     nameErr.textContent = "";
     syncNameBtn();
+    if (P && inName.value && !P.check(inName.value) && !forceName) { bNameOk.click(); return; }
+    forceName = false;
     show("ovMpName");
   }));
+  let forceName = false;
+  bRename.addEventListener("click", () => { stopWatch(); forceName = true; bMp.click(); });
   const syncNameBtn = () => { bNameOk.disabled = !inName.value.trim(); bNameOk.style.opacity = bNameOk.disabled ? ".5" : ""; };
   inName.addEventListener("input", () => { nameErr.textContent = ""; syncNameBtn(); });
   inName.addEventListener("keydown", e => { if (e.key === "Enter") bNameOk.click(); });
@@ -825,6 +853,11 @@
         ? "Alle auf einem Teich. Wer den Stern hat, wartet, bis alle das Level geschafft haben – dann geht es gemeinsam weiter."
         : "Jeder hat seinen eigenen Teich (gleiche Blätter für alle).";
     bStart.style.display = host ? "" : "none";
+    document.getElementById("ovMpRoom").classList.toggle("guest", !host);
+    const SET_NAMES = { grow: "Wachsend", fixed: "Klassisch", own: "Jeder eigener Teich", shared: "Gemeinsamer Teich", sync: "Zusammen",
+      off: "Erschrecken aus", soft: "Erschrecken sanft", normal: "Erschrecken normal" };
+    guestSum.textContent = [settings.lives + " Leben", SET_NAMES[settings.mode],
+      SET_NAMES[settings.ponds], SET_NAMES[settings.buzz]].filter(Boolean).join(" · ");
     bStart.disabled = ps.length < 1;
     const hn = (ps.find(p => p.isHost) || {}).name;
     roomWait.textContent = host

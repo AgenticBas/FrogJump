@@ -39,6 +39,7 @@ with sync_playwright() as p:
     check(f"?raum={code}" in copied, f"invite text contains link: {copied}")
 
     B = ctx.new_page(); B.on("pageerror", lambda e: errors.append(str(e)))
+    B.add_init_script("localStorage.removeItem('frogjump.name'); localStorage.removeItem('frogjump.mpname')")   # same browser storage as A: start as a new device without a name
     B.goto(link)
     B.wait_for_selector("#ovMpName.show", timeout=5000)
     check(code in B.inner_text("#ovMpName"), "invited page shows the room code")

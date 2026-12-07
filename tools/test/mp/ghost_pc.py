@@ -34,7 +34,7 @@ try:
             pg.on("pageerror", lambda e, i=i: errors.append(f"p{i} {e}"))
             pg.goto(f"http://localhost:{PORT}/index.html?mp=local")
         for pg, n in ((A, "Anna"), (B, "Ben")):
-            pg.click("#bMp"); pg.wait_for_selector("#ovMpName.show")
+            pg.evaluate("localStorage.removeItem('frogjump.name'); localStorage.removeItem('frogjump.mpname')"); pg.click("#bMp")  # tabs share storage: each one is a new device; pg.wait_for_selector("#ovMpName.show")
             pg.fill("#mpName", n); pg.click("#ovMpName .btn:not(.alt)"); pg.wait_for_selector("#ovMpList.show")
         A.click("#ovMpList .btn:not(.alt)"); A.wait_for_selector("#ovMpCreate.show")
         A.click("#ovMpCreate .btn:not(.alt)"); A.wait_for_selector("#ovMpRoom.show")

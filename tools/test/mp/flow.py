@@ -48,7 +48,7 @@ try:
         shot(A, pre + "01_menu")
         names = ["Anna", "Ben", "Chris"]
         for pg, n in zip(pages, names):
-            pg.click("#bMp")
+            pg.evaluate("localStorage.removeItem('frogjump.name'); localStorage.removeItem('frogjump.mpname')"); pg.click("#bMp")  # tabs share storage: each one is a new device
             pg.wait_for_selector("#ovMpName.show")
             pg.fill("#mpName", n)
             if pg is A: shot(A, pre + "02_name")

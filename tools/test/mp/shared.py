@@ -73,7 +73,7 @@ try:
             pages.append(pg)
         A, B, C = pages
         for pg, n in zip(pages, ["Anna", "Ben", "Chris"]):
-            pg.click("#bMp"); pg.wait_for_selector("#ovMpName.show")
+            pg.evaluate("localStorage.removeItem('frogjump.name'); localStorage.removeItem('frogjump.mpname')"); pg.click("#bMp")  # tabs share storage: each one is a new device; pg.wait_for_selector("#ovMpName.show")
             pg.fill("#mpName", n); pg.click("#ovMpName .btn:not(.alt)")
             pg.wait_for_selector("#ovMpList.show")
         A.click("#ovMpList .btn:not(.alt)"); A.wait_for_selector("#ovMpCreate.show")

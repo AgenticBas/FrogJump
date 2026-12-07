@@ -140,6 +140,7 @@ with sync_playwright() as p:
     # ---------- game over with a new name: online first, device entries stay ----------
     B.evaluate("() => { store.set('online', true); game.score = 1234; game.level = 1; game.gameOver(false); }")
     check(B.input_value("#name") == "Sebi", "game over uses the profile name")
+    B.click("#nameEdit")
     B.fill("#name", "Taken"); B.click("#bOverOk")
     B.wait_for_function("document.querySelector('#nameErr').textContent.length > 0")
     check("schon jemand" in B.text_content("#nameErr") and not [c for c in calls if c[0] == "fj_submit_score"], "taken name: no entry")
