@@ -29,6 +29,20 @@ Test: `tools/test/profile.py` (nachgebautes Supabase, zwei Browser-Kontexte). Sc
 | `score50k` | 💰 50.000 Punkte | 50.000 Punkte in einem Spiel |
 | `surprise` | 🎁 Überraschung! (geheim) | ❔ mit Punkte-Bonus erwischt |
 
+## Name ändern und anzeigen (Dezember 2026)
+- **Sichtbar:** Chip „👤 Name · ändern“ im Menü (`#bWho`, öffnet das Profil mit dem Namensfeld), am Desktop zusätzlich „Spieler: Name“
+  rechts in der Kopfzeile (`#bWhoH`) und die Box „Du spielst als“ oben in der Seitenleiste (`#sideWho`: Name, Erfolge x/12, Elo aus `frogjump.eloCache`).
+  Alles über `updateWho()`.
+- **Umbenennen** (`profile.rename(name, opts)`): Profilname + `mpname`; die Einträge der Bestenlisten auf dem Gerät, die den alten Namen tragen, heißen danach
+  auch neu (beim Game Over mit `{ local: false }`: auf einem geteilten Gerät gehören ältere Einträge evtl. jemand anderem).
+- **Online** nur, wenn das Gerät dort etwas hat (`onlineEntry`, `mpRated` oder eine offene Änderung): `FJBoard.rename` → `fj_rename_player(p_device, p_name)`
+  (Migration `20261207160000_rename_player.sql`). Gleiche Namensprüfung wie beim Eintragen (`fj_check_name`, auch „Name gehört einem anderen Gerät“);
+  dann bekommen alle `fj_scores`-Zeilen und `fj_mp_ratings`-Zeilen des Geräts den neuen Namen, der alte Name ist danach wieder frei.
+  Bremse: 10 Änderungen pro Gerät und Tag, 300 pro Stunde insgesamt (`fj_renames`, 2 Tage).
+- Namensfehler vom Server (`name_taken`, `name_banned`) verhindern die Änderung. Ohne Verbindung wird lokal gespeichert und `frogjump.nameSync` gesetzt;
+  beim nächsten Öffnen des Profils oder vor dem nächsten Online-Eintrag wird es nachgeholt.
+- Test: `tools/test/rename.py`.
+
 ## Stufe 2: Profil auf ein anderes Gerät mitnehmen (nur mit Supabase)
 1. Altes Gerät: „📤 Auf anderes Gerät übertragen“ → `FJBoard.profileCreate(payload)` → `fj_profile_code_create`.
    Payload: `{ v, name, achievements, stats, scores: { grow, fixed }, onlineEntry }` (max. 16 KB).

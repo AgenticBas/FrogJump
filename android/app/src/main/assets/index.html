@@ -206,6 +206,23 @@
   .card p.ok { color: var(--green); font-size: 15px; margin: 8px 0 0; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .row2 .btn { padding-left: 6px; padding-right: 6px; }
+  /* ---- current player ("account") ---- */
+  button.who { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: -2px auto 12px; padding: 7px 14px 7px 10px;
+    border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.07); color: var(--ink);
+    font: inherit; font-size: 15px; cursor: pointer; }
+  button.who:active { background: rgba(255,255,255,0.14); }
+  button.who .ic { font-size: 17px; }
+  button.who .nm { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button.who .ed { font-size: 12.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+  button.who.empty .nm { font-weight: 600; color: var(--gold); }
+  .who-h { display: none; flex-direction: column; align-items: flex-end; line-height: 1.05; min-width: 0; max-width: 200px; padding: 4px 10px;
+    border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  .who-h:hover { background: rgba(255,255,255,0.08); }
+  .who-h small { font-size: 11px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; font-weight: 600; }
+  .who-h b { font-size: 20px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.ingame .who-h { pointer-events: none; }
+  @media (min-width: 1000px) and (min-height: 600px) { body:not(.touch) .who-h { display: flex; } }
+  #side .who-n { font-size: 22px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* ---- profile ---- */
   .card.pf { width: min(94vw, 460px); }
   .pf-sec { text-align: left; margin: 0 0 12px; padding: 12px; border-radius: 16px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.06); }
@@ -273,6 +290,7 @@
     <div class="spacer"></div>
     <div class="keyhint" id="keyHint"><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> / <kbd>WASD</kbd> oder Klick springen · <kbd>P</kbd> Pause · <kbd>M</kbd> Ton</div>
     <div class="spacer"></div>
+    <button class="who-h" id="bWhoH" type="button" title="Mein Profil"><small>Spieler</small><b id="whoH"></b></button>
     <button class="iconbtn" id="bSound" aria-label="Ton an oder aus">🔊</button>
     <button class="iconbtn" id="bPause" aria-label="Pause">⏸</button>
   </header>
@@ -284,6 +302,7 @@
       <div class="overlay show" id="ovMenu"><div class="card">
         <h1>Frog Jump</h1>
         <p class="sub">Hüpf von Blatt zu Blatt bis zum Stern, bevor die Seerosen versinken. Und pass auf die Bienen auf!</p>
+        <button class="who" id="bWho" type="button"><span class="ic">👤</span><span class="nm" id="whoName"></span><span class="ed" id="whoEdit">ändern</span></button>
         <div class="modes" role="radiogroup" aria-label="Spielmodus">
           <button data-mode="grow" role="radio">Wachsend<small>Feld wird größer</small></button>
           <button data-mode="fixed" role="radio">Klassisch<small>11 × 7 Felder, viele Bienen</small></button>
@@ -420,7 +439,8 @@
         <button class="btn" id="bOverOk">OK</button>
       </div></div>
     </div>
-    <aside id="side" aria-label="Rekord und Bestenliste">
+    <aside id="side" aria-label="Profil, Rekord und Bestenliste">
+      <div class="box who-box"><h3>Du spielst als</h3><div class="who-n" id="sideWho"></div><div class="sub" id="sideWhoSub"></div></div>
       <div class="box"><h3 id="sideRecTitle">Dein Rekord</h3><div class="big" id="sideRec">–</div><div class="sub" id="sideRecSub"></div></div>
       <div class="box"><h3 id="sideListTitle">Bestenliste</h3><ol id="sideList"></ol></div>
       <div class="box goal" id="sideGoal"></div>
@@ -845,7 +865,7 @@ const game = {
     hideOverlays();
     ach.newGame();
     this.startLevel();
-    setTimeout(() => side.refresh(), 50);   // after the layout switched to "in game"
+    setTimeout(() => { side.refresh(); updateWho(); }, 50);   // after the layout switched to "in game"
   },
 
   startLevel(respawn) {
@@ -1671,6 +1691,7 @@ function showOverlay(id) {
   document.querySelectorAll(".overlay").forEach(o => o.classList.toggle("show", o.id === id));
   if (id === "ovScores") renderBoard();
   if (id === "ovMenu") {
+    updateWho();
     $("bFeedback").style.display = board.ok() ? "block" : "none";
     const sv = store.get(saveKey(), null);
     const b = $("bContinue");
@@ -1903,6 +1924,47 @@ const profile = {
     try { localStorage.setItem(MP_NAME_KEY, n); } catch (e) {}
     return true;
   },
+  // Does this device have something online that carries the name (leaderboard entry, Elo
+  // rating, or a rename still waiting)? Only then is the server asked when the name changes.
+  hasOnline() {
+    let rated = false;
+    try { rated = localStorage.getItem("frogjump.mpRated") === "1"; } catch (e) {}
+    return !!store.get("onlineEntry", false) || rated || !!store.get("nameSync", false);
+  },
+  // Change the name everywhere: profile, own entries in the device lists (entries under the old
+  // name) and, when there is something online, the online entries and Elo rows (fj_rename_player).
+  // -> { ok, pending } | { ok: false, error }; name errors from the server block the change,
+  // a missing connection does not (the online part is retried later, store "nameSync").
+  // opts.local false: keep the names in the device lists (name typed at game over: on a shared
+  // device that may be someone else playing, the older entries stay theirs)
+  async rename(raw, opts) {
+    const n = String(raw || "").trim().replace(/\s+/g, " ");
+    const err = this.check(n);
+    if (err) return { ok: false, error: err };
+    const old = this.name();
+    let pending = false;
+    if (board.ok() && this.hasOnline() && (n !== old || store.get("nameSync", false))) {
+      let res;
+      try { res = await FJBoard.rename(n); } catch (e) { res = { ok: false, error: "network" }; }
+      if (!res || !res.ok) {
+        const code = (res && res.error) || "invalid";
+        if (/^name_/.test(code)) return { ok: false, error: code };
+        pending = true;
+      }
+    }
+    if (n !== old) {
+      this.setName(n);
+      if (old && !(opts && opts.local === false)) for (const k of ["scores", "scores.fixed"]) {
+        const list = store.get(k, []);
+        if (list.some(e => e.n === old)) { list.forEach(e => { if (e.n === old) e.n = n; }); store.set(k, list); }
+      }
+    }
+    store.set("nameSync", pending);
+    updateWho();
+    return { ok: true, pending };
+  },
+  // a rename that could not reach the server: try again (profile opened, before an online entry)
+  sync() { if (store.get("nameSync", false) && board.ok() && this.name()) return this.rename(this.name()); return Promise.resolve(null); },
   // older versions kept two names (game over and multiplayer): take over whichever exists
   migrate() {
     let mpName = "";
@@ -1913,7 +1975,8 @@ const profile = {
   },
 };
 profile.migrate();
-window.FJProfile = { name: () => profile.name(), setName: n => profile.setName(n), check: n => profile.check(n) };
+window.FJProfile = { name: () => profile.name(), setName: n => profile.setName(n), check: n => profile.check(n),
+  rename: n => profile.rename(n) };
 
 const ACH = [
   { id: "lvl5", icon: "🐸", t: "Level 5", hint: "Schaffe Level 5 (egal welcher Modus)" },
@@ -1940,6 +2003,7 @@ const ach = {
     store.set("achievements", this.got);
     const a = ACH.find(a => a.id === id);
     toast("🏅 Erfolg: " + a.t);
+    updateWho();
   },
   save() { if (this.dirty) { store.set("stats", this.stats); this.dirty = 0; } },
   newGame() { this.streak = 0; },
@@ -2040,6 +2104,9 @@ async function renderPfMp() {
   if (req !== pf.req) return;
   body.textContent = "";
   const mine = data && data.mine, badges = (prof && prof.badges) || [];
+  if (mine) { const t = FJBoard.tier(mine.rating, mine.rounds); store.set("eloCache", { rating: mine.rating, icon: t.icon }); }
+  else store.del("eloCache");
+  updateWho();
   const big = document.createElement("div"), sub = document.createElement("div");
   big.className = "pf-elo"; sub.className = "pf-sub";
   if (mine) {
@@ -2062,7 +2129,21 @@ async function renderPfMp() {
   });
   body.appendChild(wrap);
 }
-function openProfile() {
+// The current player ("account"): chip in the menu, name in the header (desktop), box in the side panel.
+function updateWho() {
+  const n = profile.name(), got = ACH.filter(a => ach.got[a.id]).length;
+  $("whoName").textContent = n || "Namen festlegen";
+  $("whoEdit").style.display = n ? "" : "none";
+  $("bWho").classList.toggle("empty", !n);
+  $("bWho").setAttribute("aria-label", n ? "Du spielst als " + n + ". Profil öffnen" : "Namen festlegen");
+  $("whoH").textContent = n || "–";
+  $("sideWho").textContent = n || "Noch ohne Namen";
+  const elo = store.get("eloCache", null);
+  const sub = ["🏅 " + got + "/" + ACH.length + " Erfolge"];
+  if (elo && elo.icon) sub.push(elo.icon + " " + elo.rating + " Elo");
+  $("sideWhoSub").textContent = sub.join(" · ");
+}
+function openProfile(focusName) {
   $("pfName").value = profile.name();
   $("pfNameErr").textContent = $("pfNameOk").textContent = "";
   renderAch();
@@ -2072,16 +2153,28 @@ function openProfile() {
   $("pfLegal").style.display = $("legal").style.display === "block" ? "" : "none";
   pfView("main");
   showOverlay("ovProfile");
+  if (focusName === true || !profile.name()) setTimeout(() => { $("pfName").focus(); $("pfName").select(); }, 50);
+  profile.sync().then(r => { if (r && r.ok && !r.pending) $("pfNameOk").textContent = ""; });
 }
-function saveProfileName() {
-  const err = profile.check($("pfName").value);
+let pfSaving = false;
+async function saveProfileName() {
+  if (pfSaving) return;
   $("pfNameErr").textContent = $("pfNameOk").textContent = "";
+  const err = profile.check($("pfName").value);
   if (err) { $("pfNameErr").textContent = ONLINE_ERRORS[err]; return; }
-  profile.setName($("pfName").value);
+  const old = profile.name();
+  pfSaving = true; const b = $("bPfName"); b.disabled = true; b.textContent = "…";
+  const res = await profile.rename($("pfName").value);
+  pfSaving = false; b.disabled = false; b.textContent = "Speichern";
+  if (!res.ok) { $("pfNameErr").textContent = ONLINE_ERRORS[res.error] || ONLINE_ERRORS.invalid; return; }
   $("pfName").value = profile.name();
-  $("pfNameOk").textContent = "Gespeichert ✓";
+  $("pfNameOk").textContent = res.pending ? "Gespeichert ✓ Online wird der Name nachgezogen, sobald wieder Verbindung besteht."
+    : old && old !== profile.name() ? "Gespeichert ✓ Deine Einträge heißen jetzt auch so." : "Gespeichert ✓";
 }
-$("bProfile").onclick = openProfile;
+$("bProfile").onclick = () => openProfile();
+$("bWho").onclick = () => openProfile(true);
+$("bWhoH").onclick = () => { if (game.state === "menu" || !document.body.classList.contains("ingame")) openProfile(true); };
+updateWho();
 $("bPfName").onclick = saveProfileName;
 $("pfName").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveProfileName(); $("pfName").blur(); } });
 $("pfName").addEventListener("input", () => { $("pfNameErr").textContent = $("pfNameOk").textContent = ""; });
@@ -2170,6 +2263,7 @@ $("bPfRedeem").onclick = async () => {
 };
 function applyProfile(p) {
   if (typeof p.name === "string" && !profile.check(p.name)) profile.setName(p.name);
+  store.set("nameSync", false);
   ach.merge(p.achievements);
   if (p.stats && typeof p.stats === "object") {
     for (const k of ["jumps", "bugs"]) ach.stats[k] = Math.max(ach.stats[k] || 0, Number(p.stats[k]) || 0);
@@ -2190,6 +2284,7 @@ function applyProfile(p) {
     store.set(key, list.slice(0, 10));
   }
   if (p.onlineEntry) store.set("onlineEntry", true);
+  updateWho();
 }
 
 let finishing = false;
@@ -2204,6 +2299,11 @@ async function finishOver() {
     const err = profile.check(raw);
     if (err) { $("nameErr").textContent = ONLINE_ERRORS[err]; return; }
     finishing = true; const ok = $("bOverOk"); ok.textContent = "Wird eingetragen …"; ok.disabled = true;
+    // a new name first renames the older online entries, so the device keeps one name
+    if (raw !== profile.name() || store.get("nameSync", false)) {
+      const r = await profile.rename(raw, { local: false });
+      if (!r.ok) { finishing = false; ok.textContent = "OK"; ok.disabled = false; $("nameErr").textContent = ONLINE_ERRORS[r.error] || ONLINE_ERRORS.invalid; return; }
+    }
     let res;
     try { res = await FJBoard.submit({ name, ...game.pendingOnline }); } catch (e) { res = { ok: false, error: "network" }; }
     finishing = false; ok.textContent = "OK"; ok.disabled = false;
@@ -2216,7 +2316,11 @@ async function finishOver() {
     onlineId = res.id;
     store.set("onlineEntry", true);
   }
-  if (raw && !profile.check(raw)) profile.setName(raw);
+  if (raw && !profile.check(raw) && raw !== profile.name()) {
+    finishing = true;
+    await profile.rename(raw, { local: false });    // name errors online: the profile keeps its name
+    finishing = false;
+  }
   let hi;
   if (game.pendingScore) {
     const list = store.get(scoresKey(), []);

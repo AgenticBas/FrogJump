@@ -48,6 +48,7 @@ Entscheidungen und geplante Erweiterungen.
 | `tools/test/balance.py` | Schwierigkeits-Bot: Erfolgsquote, Todesursachen, Bedeckung je Level |
 | `tools/test/ghost_buzz.py` | Simulation: wie stark summende Geister den Führenden stören, je Abklingzeit-Regel und Geisterzahl |
 | `tools/test/feedback.py` | Test des Feedback-Formulars mit nachgebautem Supabase |
+| `tools/test/rename.py` | Test Namensänderung: Anzeige (Menü-Chip, Kopfzeile, Seitenleiste), Umbenennen lokal und online (`fj_rename_player`), Offline-Nachholen, Game Over |
 | `tools/test/profile.py` | Test „Mein Profil“: Name überall, Erfolge, Hinweis, Übertragungs-Code zwischen zwei Browser-Kontexten (nachgebautes Supabase) |
 | `tools/test/board.py` | Test der Online-Rangliste mit nachgebautem Supabase (Eintragen, Namensfehler, Reiter, Melden, kein HTML in Namen) |
 | `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `shared.py` (gemeinsame Teiche), `load8.py` (Nachrichten-Budget mit 8 Spielern), `rating.py` (Elo-Wertung), `ghost_pc.py` (Geister-Steuerung am PC), `invite.py` (Einladungslink), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
@@ -80,7 +81,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
   Sperrwörter stehen nur in der Tabelle `fj_banned_words`, nicht im Repo. Schema-Änderungen als neue Datei in `supabase/migrations/`
   und per Supabase-MCP (`apply_migration`) einspielen.
 - **Mein Profil** (Menü „👤 Profil“, siehe `docs/profil.md`): ein Name pro Gerät (`frogjump.name`, Kopie in `frogjump.mpname`, `window.FJProfile`),
-  12 Erfolge nur im Einzelspiel (`ach`, `frogjump.achievements`, Hinweis `toast()`), Elo/Abzeichen mit Supabase; Gerätewechsel per 10-Minuten-Code
+  Name sichtbar im Menü-Chip (Desktop: Kopfzeile und Seitenleiste, `updateWho()`), Umbenennen zieht Online-Einträge und Elo mit (`profile.rename`, `fj_rename_player`, Datenschutz Punkt 6), 12 Erfolge nur im Einzelspiel (`ach`, `frogjump.achievements`, Hinweis `toast()`), Elo/Abzeichen mit Supabase; Gerätewechsel per 10-Minuten-Code
   (`fj_profile_code_create`/`fj_profile_code_redeem`, übernimmt die Geräte-Kennung). Datenschutz Punkt 6b.
 - Feedback (Menü „💬 Feedback geben“, nur mit Supabase-Konfiguration): Art + Text + Version/Plattform/grobes Gerät → `fj_submit_feedback`. Siehe `docs/feedback.md`.
 - Desktop (ohne Touch, ab 1000×600): zentrierte Fläche, Tastenleiste in der Kopfzeile, Mausklick springt Richtung Klick, ab 1200 px Seitenleiste `#side` (Rekord, Heute online, nächstes Ziel; Objekt `side`). Siehe `docs/ux-desktop.md`.
@@ -122,9 +123,9 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v26). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v27). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
-   Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`; Profil/Erfolge geändert → `tools/test/profile.py`.
+   Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`; Profil/Erfolge geändert → `tools/test/profile.py` und `tools/test/rename.py`.
 4. Neue APK nötig → siehe unten.
 5. Commit (Englisch) und direkt auf `main` pushen; GitHub Pages ist 1–2 Minuten später aktuell.
    Diese Sitzungen können **keine Branches auf GitHub löschen** (Proxy). Branches also vermeiden oder den Nutzer
