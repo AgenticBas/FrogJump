@@ -23,8 +23,8 @@ und ärgert den Führenden; die Runde endet, wenn alle tot sind.
 - **Fairness**: Alle bekommen im selben Level dieselbe Startaufstellung und dasselbe Zufallsmuster der Blätter
   (Seed pro Runde und Level). Bienen reagieren auf den eigenen Frosch und laufen daher je Spieler anders.
 - **Rangliste**: erst nach erreichtem **Level**, dann nach **Punkten**.
-- **Führender**: lebender Spieler auf Platz 1, mit Krone markiert. Wechselt die Führung, folgen die Geister automatisch.
-- **Mini-Rangliste am Rand** für alle: Name, Level, Punkte, Krone beim Führenden, Geist-Symbol bei Toten.
+- **Führender**: lebender Spieler auf Platz 1, mit goldenem Ring (Teich) bzw. 🏆 (Listen) markiert (bis Dezember 2026 Krone; die ist jetzt ein Hut der Garderobe). Wechselt die Führung, folgen die Geister automatisch.
+- **Mini-Rangliste am Rand** für alle: Name, Level, Punkte, 🏆 beim Führenden, Geist-Symbol bei Toten.
 
 ## Bienen-Geist
 - Fliegt frei über den Teich des Führenden (Wischen/Pfeiltasten), durchscheinend. **Der Führende sieht die Geister.**

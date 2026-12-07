@@ -50,7 +50,8 @@
     if (!b || typeof b !== "object") return null;
     var i = typeof b.i === "string" ? Array.from(b.i).slice(0, 4).join("") : "";
     var t = typeof b.t === "string" ? b.t.replace(/[\u0000-\u001f<>]/g, "").slice(0, 20) : "";
-    return i || t ? { i: i, t: t } : null;
+    var h = typeof b.h === "string" && /^[a-z]{2,12}$/.test(b.h) ? b.h : "";   // hat id (wardrobe)
+    return i || t || h ? { i: i, t: t, h: h } : null;
   }
   var RESERVED = { players: 1, host: 1, connection: 1, _b: 1 };
   // Events where only the newest message matters: excess messages are coalesced (the latest one is
@@ -704,7 +705,7 @@
     var r = this._room;
     if (r && !r._closed) r._track();
   };
-  // frog rank icon + chosen title ({ i, t }, achievements stage 2); published with the presence like the name
+  // frog rank icon + chosen title + hat ({ i, t, h }, achievements stage 2, wardrobe); published with the presence like the name
   Net.prototype.setBadge = function (b) {
     b = cleanBadge(b);
     if (JSON.stringify(b) === JSON.stringify(this.badge)) return;

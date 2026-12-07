@@ -59,7 +59,7 @@ FJ.applyGhostAction(action)        // beim Führenden, gibt true zurück, wenn e
                                    //   { type: "eat", x, y }   -> entfernt blauen Bonus (+300) auf diesem Feld
                                    //   { type: "buzz", ms }    -> Frosch kann ms Millisekunden nicht springen,
                                    //                              mit sichtbarem/hörbarem Hinweis
-FJ.setLeader(isLeader)             // Krone über dem eigenen Frosch anzeigen
+FJ.setLeader(isLeader)             // goldenen Ring um den eigenen Frosch zeigen (früher Krone; die Krone ist jetzt ein Hut)
 ```
 Geister werden als halbdurchsichtige Bienen in Grau/Lila gezeichnet, der eigene Geist hervorgehoben, Name klein darüber.
 
@@ -73,6 +73,9 @@ Erfolge Stufe 2 (Frosch-Rang, Titel, Mehrspieler-Erfolge):
   Betreten des Raums und Rundenstart). `room.players()` enthält `badge` (`{ i ≤ 4 Zeichen, t ≤ 20 Zeichen }` oder `null`, bereinigt in
   `net.js` und `ui.js`, ohne `<`, `>` und Steuerzeichen; Anzeige nur per `textContent`). Rang-Symbol vor dem Namen, Titel klein dahinter:
   Warteraum, Mini-Rangliste (Titel nur am PC), Rangliste am Rundenende.
+- Garderobe (Dezember 2026): `badge()` liefert zusätzlich `hat` (Hut-ID aus `HATS` oder `""`), `ui.js` schickt ihn als `h`
+  (`/^[a-z]{2,12}$/`, sonst `""`) mit. Peers (`setPeers`) bekommen `hat` aus `badge.h`, Snapshots enthalten `hat` (Frosch des Führenden);
+  `index.html` zeichnet nur bekannte IDs (`HATS_BY`). Der Führende ist auf dem Teich mit goldenem Ring markiert, in Listen mit 🏆.
 - `FJ.achRound({ players, place, host, ghostHits, ate })` → neu freigeschaltete Erfolge `[{ icon, t, tier }]`. Jedes Gerät ruft es
   genau einmal pro Runde in `showEnd` auf (auch Geister); `ghostHits`/`ate` = eigene Erschreck-Treffer/gefressene Punkte der Runde
   (dieselben Zähler wie bei der Elo-Meldung).

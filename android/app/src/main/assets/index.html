@@ -285,6 +285,34 @@
     box-shadow: 0 10px 30px rgba(0,0,0,.45); font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     transition: opacity .25s, transform .25s; }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .card.daily .dl-top { font-size: 44px; line-height: 1; margin-top: 2px; }
+  .card.daily h2 { margin: 6px 0 2px; }
+  .dl-streak { font-size: 20px; font-weight: 800; color: var(--gold) !important; margin: 4px 0 10px !important; }
+  .dl-week { display: flex; justify-content: center; gap: 6px; margin: 0 0 12px; }
+  .dl-week > div { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .dl-week span { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px;
+    background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.12); }
+  .dl-week span.on { background: #2f7d1f; border-color: #5fcf3a; }
+  .dl-week span.today { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255,207,63,0.3); animation: dlpop .6s ease-out; }
+  .dl-week small { font-size: 10.5px; color: var(--muted); }
+  @keyframes dlpop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+  #dlNew { text-align: left; margin: 0 0 6px; }
+  #dlNew .dl-h { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  #dlNew .dl-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; margin-bottom: 5px; border-radius: 12px; background: rgba(255,255,255,0.06); font-weight: 700; font-size: 15px; }
+  #dlNew .dl-item .ic { font-size: 22px; }
+  .wd { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; text-align: left; }
+  .wd canvas { width: 112px; height: 112px; border-radius: 50%; background: radial-gradient(circle at 50% 60%, #2f6f3a, #173a2a); flex: none; }
+  .wd b { font-size: 18px; color: var(--gold); }
+  .wd .note { margin: 4px 0 0; }
+  .hats { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+  .hats button { position: relative; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; background: rgba(255,255,255,0.06); color: var(--ink);
+    font: inherit; font-size: 11px; padding: 6px 2px 5px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.15; }
+  .hats button .ic { font-size: 24px; line-height: 1.1; }
+  .hats button > span:last-child { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
+  .hats button.lock .ic { filter: grayscale(1); opacity: .35; }
+  .hats button.lock::after { content: "🔒"; position: absolute; right: 3px; top: 2px; font-size: 11px; }
+  .hats button.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: rgba(255,207,63,0.12); }
+  .hats button.peek { border-color: rgba(255,255,255,0.45); }
   .ach-cat { margin: 10px 0 6px; font-size: 13px; font-weight: 800; color: var(--ink); }
   .ach-cat:first-child { margin-top: 0; }
   .ach > div.on { border-color: var(--tc, rgba(255,207,63,0.5)); box-shadow: inset 0 0 0 1px var(--tc, transparent); }
@@ -430,6 +458,17 @@
         <button class="btn alt" data-close>Zurück</button>
       </div></div>
 
+      <div class="overlay" id="ovDaily"><div class="card daily">
+        <div class="dl-top">🌞</div>
+        <h2 id="dlHello"></h2>
+        <p class="dl-streak" id="dlStreak"></p>
+        <div class="dl-week" id="dlWeek"></div>
+        <div id="dlNew"></div>
+        <p class="note" id="dlNext"></p>
+        <button class="btn" id="bDailyGo">Los geht's</button>
+        <button class="btn alt" id="bDailyHat" style="display:none">🎩 Hut anprobieren</button>
+      </div></div>
+
       <div class="overlay" id="ovProfile"><div class="card pf">
         <h2>Mein Profil</h2>
         <div id="pfMain">
@@ -447,6 +486,12 @@
             <label class="pf-h" for="pfTitle" style="margin-top:12px">Dein Titel</label>
             <select id="pfTitle"></select>
             <p class="note">Steht unter deinem Namen, auch bei deinen Mitspielern im Mehrspieler. Jeder Erfolg ist ein Titel.</p>
+          </section>
+          <section class="pf-sec" id="pfWardrobe">
+            <div class="pf-h">Garderobe <span id="pfHatCount"></span></div>
+            <div class="wd"><canvas id="wdPrev" width="112" height="112" aria-hidden="true"></canvas><div><b id="wdName"></b><p class="note" id="wdHint"></p></div></div>
+            <div class="hats" id="pfHats"></div>
+            <p class="note">Deinen Hut sehen auch deine Mitspieler im Mehrspieler. Neue Hüte gibt es für Frosch-Rang, Erfolge und tägliches Vorbeischauen.</p>
           </section>
           <section class="pf-sec">
             <div class="pf-h">Erfolge <span id="pfCount"></span></div>
@@ -1131,7 +1176,8 @@ const game = {
 };
 
 /* ---------------------------- presentation ---------------------------- */
-const cv = $("cv"), ctx = cv.getContext("2d");
+const cv = $("cv");
+let ctx = cv.getContext("2d");   // swapped briefly for the wardrobe preview
 let cell = 40, dpr = 1, W = 0, H = 0;
 
 const view = {
@@ -1290,7 +1336,7 @@ const FROG_COLORS = [
 ];
 const frogColor = c => FROG_COLORS[c] || FROG_COLORS[0];
 
-function drawFrog(x, y, dir, hopT, alpha = 1, color = 0) {
+function drawFrog(x, y, dir, hopT, alpha = 1, color = 0, hat = "") {
   const s = cell * 0.36;
   const ang = { up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 }[dir];
   const hop = Math.sin(Math.PI * hopT);
@@ -1316,7 +1362,12 @@ function drawFrog(x, y, dir, hopT, alpha = 1, color = 0) {
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(sx * s * 0.32, -s * 0.54, s * 0.17, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(sx * s * 0.32, -s * 0.6, s * 0.09, 0, Math.PI * 2); ctx.fill();
   }
+  if (HAT_EYES.has(hat)) drawEyewear(hat, s);
   ctx.restore();
+  if (hat && !HAT_EYES.has(hat)) {                       // on the head, which turns with the frog
+    const k = 1 + hop * 0.22, hx = Math.sin(ang) * s * 0.55 * k, hy = -Math.cos(ang) * s * (Math.cos(ang) < -0.5 ? 0.2 : 0.55) * k;   // facing down: above the eyes
+    ctx.save(); ctx.globalAlpha *= alpha; drawHat(hat, x + hx, y + hy - s * 0.25 - hop * s * 0.5); ctx.restore();
+  }
 }
 
 function drawBee(b) {
@@ -1416,7 +1467,7 @@ function drawFx() {
       }
       ctx.restore();
     } else if (e.kind === "sting") {
-      if (k < 0.7) drawFrog(cx, cy, pond.dir, 0, (1 - k / 0.7) * (Math.floor(e.age / 5) % 2 ? 0.3 : 1), mp.active ? mp.color : 0);
+      if (k < 0.7) drawFrog(cx, cy, pond.dir, 0, (1 - k / 0.7) * (Math.floor(e.age / 5) % 2 ? 0.3 : 1), mp.active ? mp.color : 0, wardrobe.current());
       ctx.save(); ctx.globalAlpha = 1 - k;
       ctx.font = `800 ${Math.max(14, Math.round(cell * 0.36))}px sans-serif`; ctx.textAlign = "center";
       ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,20,40,0.8)";
@@ -1444,7 +1495,7 @@ function render() {
   if (game.state !== "dying" && game.state !== "ghost") {
     const f = view.frog, t = ease(f.t);
     const [ax, ay] = center(f.ox, f.oy), [bx, by] = center(f.x, f.y);
-    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), pond.dir, f.t < 1 ? f.t : 0, game.buzzed() ? game.buzzUntil : 0, mp.active && mp.leader, mp.active ? mp.color : 0);
+    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), pond.dir, f.t < 1 ? f.t : 0, game.buzzed() ? game.buzzUntil : 0, mp.active && mp.leader, mp.active ? mp.color : 0, wardrobe.current());
   }
   for (const b of pond.bees) if (b.alive) drawBee(b);
   drawFx();
@@ -1473,7 +1524,7 @@ function drawPeers() {
     const [cx, cy] = center(q.x + off, q.y);
     ctx.save(); ctx.globalAlpha = 0.7;
     if (off) { ctx.translate(cx, cy); ctx.scale(0.8, 0.8); ctx.translate(-cx, -cy); }
-    drawFrogMP(cx, cy, p.dir || "up", 0, 0, !!p.crown, p.color | 0);
+    drawFrogMP(cx, cy, p.dir || "up", 0, 0, !!p.crown, p.color | 0, p.hat || "");
     ctx.restore();
   }
   ctx.save();
@@ -1483,7 +1534,7 @@ function drawPeers() {
   for (const { p, q, off, row } of items) {
     if (!p.name) continue;
     const [cx, cy] = center(q.x + off, q.y);
-    const ty = cy - cell * (p.crown ? 0.6 : 0.4) - (row % 2 ? cell * 0.2 : 0);   // neighbours' names on two lines
+    const ty = cy - cell * (p.hat && !HAT_EYES.has(p.hat) ? 0.75 : 0.4) - (row % 2 ? cell * 0.2 : 0);   // neighbours' names on two lines
     const w = ctx.measureText(p.name).width / 2 + 2, cols = spec.on && spec.snap ? spec.snap.cols : pond.cols;
     const tx = Math.max(w, Math.min(cols * cell - w, cx));                     // keep names inside the pond
     ctx.strokeText(p.name, tx, ty); ctx.fillText(p.name, tx, ty);
@@ -1493,33 +1544,172 @@ function drawPeers() {
 
 /* ---------------------- multiplayer: drawing helpers ---------------------- */
 // Frog with optional buzz effect (shaking + "bzzz") and leader crown.
-function drawFrogMP(x, y, dir, hopT, buzzUntil, crown, color = 0) {
+function drawFrogMP(x, y, dir, hopT, buzzUntil, crown, color = 0, hat = "") {
   const buzz = buzzUntil && Date.now() < buzzUntil;
   if (buzz) x += Math.sin(view.time * 1.9) * cell * 0.06;
-  drawFrog(x, y, dir, hopT, 1, color);
-  const lift = Math.sin(Math.PI * hopT) * cell * 0.18;
-  if (crown) drawCrown(x, y - cell * 0.36 - lift);
+  if (crown) drawLeaderRing(x, y);
+  drawFrog(x, y, dir, hopT, 1, color, hat);
+  const lift = Math.sin(Math.PI * hopT) * cell * 0.18 + (hat && !HAT_EYES.has(hat) ? cell * 0.18 : 0);
   if (buzz) {
     ctx.save();
     ctx.globalAlpha = 0.65 + 0.35 * Math.sin(view.time * 0.5);
     ctx.font = `800 ${Math.max(11, Math.round(cell * 0.26))}px "Trebuchet MS", sans-serif`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.lineWidth = 3; ctx.strokeStyle = "rgba(30,10,50,0.85)"; ctx.fillStyle = "#e2c9ff";
-    const tx = Math.min(Math.max(x + cell * 0.3, 24), W - 24), ty = Math.max(10, y - cell * (crown ? 0.78 : 0.55) - lift);
+    const tx = Math.min(Math.max(x + cell * 0.3, 24), W - 24), ty = Math.max(10, y - cell * 0.55 - lift);
     ctx.strokeText("bzzz", tx, ty + Math.sin(view.time * 0.8) * 2); ctx.fillText("bzzz", tx, ty + Math.sin(view.time * 0.8) * 2);
     ctx.restore();
   }
 }
 
-function drawCrown(x, y) {
+function drawCrown(x, y, still) {
   const s = Math.max(5, cell * 0.17);
-  ctx.save(); ctx.translate(x, y + Math.sin(view.time * 0.08) * cell * 0.015);
+  ctx.save(); ctx.translate(x, y + (still ? 0 : Math.sin(view.time * 0.08) * cell * 0.015));
   ctx.beginPath();
   ctx.moveTo(-s, s * 0.45); ctx.lineTo(-s, -s * 0.35); ctx.lineTo(-s * 0.5, s * 0.05); ctx.lineTo(0, -s * 0.6);
   ctx.lineTo(s * 0.5, s * 0.05); ctx.lineTo(s, -s * 0.35); ctx.lineTo(s, s * 0.45); ctx.closePath();
   ctx.fillStyle = "#ffcf3f"; ctx.fill();
   ctx.strokeStyle = "#b8741a"; ctx.lineWidth = Math.max(1, s * 0.14); ctx.lineJoin = "round"; ctx.stroke();
   ctx.fillStyle = "#e9533c"; ctx.beginPath(); ctx.arc(0, s * 0.12, s * 0.16, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// Hats (wardrobe, docs/profil.md): drawn upright on the frog's head; (x, y) = where the hat sits.
+// Eyewear (pixel, goggles) is drawn inside drawFrog over the eyes and turns with the frog.
+const HAT_EYES = new Set(["pixel", "goggles"]);
+function hatPath(pts) { ctx.beginPath(); pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath(); }
+function hatFill(fill, stroke, lw) { ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.stroke(); } }
+function drawHat(id, x, y) {
+  if (!id || HAT_EYES.has(id) || !HATS_BY[id]) return;
+  const s = Math.max(5, cell * 0.17), lw = Math.max(1, s * 0.12), t = view.time;
+  ctx.save(); ctx.translate(x, y);
+  switch (id) {
+    case "cap":
+      ctx.beginPath(); ctx.ellipse(s * 0.55, s * 0.05, s * 0.75, s * 0.2, 0, 0, Math.PI * 2); hatFill("#c62f2f", "#7d1717", lw);
+      ctx.beginPath(); ctx.arc(0, s * 0.05, s * 0.7, Math.PI, 0); ctx.closePath(); hatFill("#e8433f", "#7d1717", lw);
+      ctx.beginPath(); ctx.arc(0, -s * 0.66, s * 0.12, 0, Math.PI * 2); hatFill("#7d1717");
+      break;
+    case "lily":
+      ctx.rotate(-0.15);
+      ctx.beginPath(); ctx.ellipse(0, 0, s * 1.05, s * 0.4, 0, 0.35, Math.PI * 2 - 0.05); ctx.lineTo(0, 0); ctx.closePath(); hatFill("#58b947", "#2d6f22", lw);
+      for (let k = 0; k < 6; k++) {
+        ctx.save(); ctx.translate(-s * 0.15, -s * 0.2); ctx.rotate(k * Math.PI / 3);
+        ctx.beginPath(); ctx.ellipse(0, -s * 0.22, s * 0.11, s * 0.24, 0, 0, Math.PI * 2); hatFill("#ff9fcf"); ctx.restore();
+      }
+      ctx.beginPath(); ctx.arc(-s * 0.15, -s * 0.2, s * 0.1, 0, Math.PI * 2); hatFill("#ffd84a");
+      break;
+    case "tophat":
+      ctx.beginPath(); ctx.ellipse(0, 0, s * 1.0, s * 0.22, 0, 0, Math.PI * 2); hatFill("#1d1d24", "#000", lw);
+      hatPath([[-s * 0.6, 0], [-s * 0.55, -s * 1.35], [s * 0.55, -s * 1.35], [s * 0.6, 0]]); hatFill("#24242d", "#000", lw);
+      hatPath([[-s * 0.59, -s * 0.18], [-s * 0.58, -s * 0.42], [s * 0.58, -s * 0.42], [s * 0.59, -s * 0.18]]); hatFill("#c8323a");
+      break;
+    case "horns":
+      for (const d of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(d * s * 0.35, 0);
+        ctx.quadraticCurveTo(d * s * 1.25, -s * 0.05, d * s * 1.05, -s * 1.0);
+        ctx.quadraticCurveTo(d * s * 0.95, -s * 0.35, d * s * 0.2, -s * 0.3); ctx.closePath(); hatFill("#f1e6c8", "#8c7a52", lw);
+      }
+      break;
+    case "crown":
+      drawCrown(0, -s * 0.45, true);
+      break;
+    case "antenna":
+      ctx.strokeStyle = "#1b1b1b"; ctx.lineWidth = Math.max(1, s * 0.13); ctx.lineCap = "round";
+      for (const d of [-1, 1]) {
+        const wob = Math.sin(t * 0.15 + d) * s * 0.08;
+        ctx.beginPath(); ctx.moveTo(d * s * 0.22, 0); ctx.quadraticCurveTo(d * s * 0.3, -s * 0.8, d * s * 0.6 + wob, -s * 1.15); ctx.stroke();
+        ctx.beginPath(); ctx.arc(d * s * 0.6 + wob, -s * 1.15, s * 0.2, 0, Math.PI * 2); hatFill("#ffcf3f", "#1b1b1b", lw);
+      }
+      break;
+    case "flowers":
+      ctx.beginPath(); ctx.ellipse(0, -s * 0.05, s * 0.85, s * 0.22, 0, 0, Math.PI * 2); ctx.strokeStyle = "#3f8f2c"; ctx.lineWidth = Math.max(1, s * 0.16); ctx.stroke();
+      ["#ff7fb8", "#fff", "#ffd84a", "#b98cff", "#ff7fb8", "#fff"].forEach((c, k) => {
+        const a = Math.PI + (k + 0.5) * Math.PI / 6;
+        const fx = Math.cos(a) * s * 0.85, fy = -s * 0.05 + Math.sin(a) * s * 0.22 - s * 0.08;
+        ctx.beginPath(); ctx.arc(fx, fy, s * 0.21, 0, Math.PI * 2); hatFill(c, "rgba(0,0,0,0.25)", Math.max(0.8, s * 0.06));
+        ctx.beginPath(); ctx.arc(fx, fy, s * 0.07, 0, Math.PI * 2); hatFill("#e68a00");
+      });
+      break;
+    case "bughelm":
+      ctx.beginPath(); ctx.arc(0, s * 0.05, s * 0.75, Math.PI, 0); ctx.closePath(); hatFill("#e23b2e", "#5a0f0a", lw);
+      ctx.strokeStyle = "#1b1b1b"; ctx.lineWidth = Math.max(1, s * 0.1); ctx.beginPath(); ctx.moveTo(0, s * 0.05); ctx.lineTo(0, -s * 0.7); ctx.stroke();
+      for (const [px, py] of [[-0.4, -0.25], [0.4, -0.25], [-0.2, -0.5], [0.22, -0.5]]) { ctx.beginPath(); ctx.arc(px * s, py * s, s * 0.11, 0, Math.PI * 2); hatFill("#1b1b1b"); }
+      break;
+    case "party":
+      ctx.rotate(0.18);
+      hatPath([[-s * 0.6, 0], [0, -s * 1.5], [s * 0.6, 0]]); hatFill("#4aa3ff", "#1f5fa8", lw);
+      ctx.save(); ctx.clip();
+      ctx.fillStyle = "#ffcf3f"; for (let k = 0; k < 3; k++) ctx.fillRect(-s, -s * (0.25 + k * 0.45), s * 2, s * 0.16);
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(0, -s * 1.5, s * 0.2, 0, Math.PI * 2); hatFill("#ff6fb5");
+      break;
+    case "ghost": {
+      ctx.beginPath(); ctx.moveTo(-s * 0.8, s * 0.1); ctx.quadraticCurveTo(-s * 0.85, -s * 1.3, 0, -s * 1.3); ctx.quadraticCurveTo(s * 0.85, -s * 1.3, s * 0.8, s * 0.1);
+      for (let k = 0; k < 4; k++) { const x0 = s * 0.8 - k * s * 0.4; ctx.quadraticCurveTo(x0 - s * 0.2, -s * 0.12 + Math.sin(t * 0.12 + k) * s * 0.05, x0 - s * 0.4, s * 0.1); }
+      ctx.closePath(); hatFill("rgba(245,245,255,0.95)", "#9a9ab8", lw);
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(d * s * 0.28, -s * 0.7, s * 0.12, s * 0.18, 0, 0, Math.PI * 2); hatFill("#2a2a3a"); }
+      break;
+    }
+    case "nightcap":
+      ctx.beginPath(); ctx.moveTo(-s * 0.7, 0); ctx.quadraticCurveTo(-s * 0.4, -s * 1.3, s * 0.9, -s * 1.0); ctx.quadraticCurveTo(s * 0.3, -s * 0.6, s * 0.7, 0); ctx.closePath(); hatFill("#3f5bd1", "#1e2c74", lw);
+      ctx.fillStyle = "#ffe98a"; for (const [px, py] of [[-0.2, -0.5], [0.3, -0.75], [0.15, -0.3]]) { ctx.save(); ctx.translate(px * s, py * s); starPath(s * 0.12, s * 0.05); ctx.fill(); ctx.restore(); }
+      ctx.beginPath(); ctx.ellipse(0, 0, s * 0.78, s * 0.17, 0, 0, Math.PI * 2); hatFill("#f4f4f4", "#b8b8b8", Math.max(0.8, lw * 0.7));
+      ctx.beginPath(); ctx.arc(s * 0.92, -s * 0.98, s * 0.2, 0, Math.PI * 2); hatFill("#f4f4f4", "#b8b8b8", Math.max(0.8, lw * 0.7));
+      break;
+    case "sun":
+      ctx.beginPath(); ctx.ellipse(0, 0, s * 1.3, s * 0.32, 0, 0, Math.PI * 2); hatFill("#f2cf6b", "#9c7a22", lw);
+      ctx.beginPath(); ctx.ellipse(0, -s * 0.2, s * 0.6, s * 0.55, 0, Math.PI, 0); ctx.closePath(); hatFill("#f6d97e", "#9c7a22", lw);
+      hatPath([[-s * 0.6, -s * 0.18], [-s * 0.58, -s * 0.38], [s * 0.58, -s * 0.38], [s * 0.6, -s * 0.18]]); hatFill("#ef5350");
+      break;
+    case "propeller": {
+      ctx.beginPath(); ctx.arc(0, s * 0.05, s * 0.72, Math.PI, 0); ctx.closePath(); ctx.save(); ctx.clip();
+      ["#ef5350", "#ffcf3f", "#4aa3ff", "#5fcf3a"].forEach((c, k) => { ctx.fillStyle = c; ctx.fillRect(-s * 0.75 + k * s * 0.375, -s, s * 0.38, s * 1.2); });
+      ctx.restore(); ctx.beginPath(); ctx.arc(0, s * 0.05, s * 0.72, Math.PI, 0); ctx.closePath(); hatFill("rgba(0,0,0,0)", "#333", lw);
+      ctx.fillStyle = "#333"; ctx.fillRect(-s * 0.05, -s * 1.0, s * 0.1, s * 0.35);
+      const w = Math.cos(t * 0.6) * s * 0.9;
+      ctx.beginPath(); ctx.ellipse(0, -s * 1.02, Math.abs(w) + s * 0.05, s * 0.12, 0, 0, Math.PI * 2); hatFill("#ffcf3f", "#b8741a", Math.max(0.8, lw * 0.7));
+      break;
+    }
+    case "santa":
+      ctx.beginPath(); ctx.moveTo(-s * 0.7, 0); ctx.quadraticCurveTo(-s * 0.3, -s * 1.5, s * 0.85, -s * 0.85); ctx.quadraticCurveTo(s * 0.35, -s * 0.5, s * 0.7, 0); ctx.closePath(); hatFill("#d42a2a", "#7a1010", lw);
+      ctx.beginPath(); ctx.ellipse(0, 0, s * 0.82, s * 0.2, 0, 0, Math.PI * 2); hatFill("#fafafa", "#c8c8c8", Math.max(0.8, lw * 0.7));
+      ctx.beginPath(); ctx.arc(s * 0.88, -s * 0.85, s * 0.22, 0, Math.PI * 2); hatFill("#fafafa", "#c8c8c8", Math.max(0.8, lw * 0.7));
+      break;
+  }
+  ctx.restore();
+}
+// eyewear inside drawFrog (frog coordinates: eyes at ±0.32 s, -0.54 s)
+function drawEyewear(id, s) {
+  if (id === "pixel") {
+    const p = s * 0.09;
+    ctx.fillStyle = "#111";
+    ctx.fillRect(-s * 0.58, -s * 0.72, s * 1.16, p * 1.4);
+    for (const d of [-1, 1]) {
+      ctx.fillRect(d * s * 0.32 - p * 2.5, -s * 0.72, p * 5, p * 3.2);
+      ctx.fillRect(d * s * 0.32 - p * 1.5, -s * 0.72 + p * 3.2, p * 3, p);
+    }
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    for (const d of [-1, 1]) ctx.fillRect(d * s * 0.32 - p * 1.6, -s * 0.72 + p * 0.6, p, p);
+  } else if (id === "goggles") {
+    ctx.strokeStyle = "#1f3a5a"; ctx.lineWidth = Math.max(1, s * 0.09);
+    ctx.beginPath(); ctx.moveTo(-s * 0.62, -s * 0.54); ctx.lineTo(s * 0.62, -s * 0.54); ctx.stroke();
+    for (const d of [-1, 1]) {
+      ctx.beginPath(); ctx.arc(d * s * 0.32, -s * 0.56, s * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(120,210,255,0.45)"; ctx.fill(); ctx.strokeStyle = "#ff8a3d"; ctx.lineWidth = Math.max(1, s * 0.09); ctx.stroke();
+    }
+  }
+}
+// leader marker in multiplayer: a pulsing golden ring around the frog (the crown is a hat now)
+function drawLeaderRing(x, y) {
+  const r = cell * 0.44, a = 0.55 + 0.35 * Math.sin(view.time * 0.12);
+  ctx.save();
+  ctx.strokeStyle = `rgba(255,207,63,${a})`; ctx.lineWidth = Math.max(2, cell * 0.07);
+  ctx.beginPath(); ctx.ellipse(x, y + cell * 0.08, r, r * 0.8, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = "#ffcf3f";
+  for (let k = 0; k < 3; k++) {
+    const an = view.time * 0.04 + k * Math.PI * 2 / 3;
+    ctx.save(); ctx.translate(x + Math.cos(an) * r, y + cell * 0.08 + Math.sin(an) * r * 0.8); starPath(cell * 0.07, cell * 0.03); ctx.fill(); ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -1685,7 +1875,7 @@ function renderSpectator() {
     const f = spec.frog, t = ease(f.t);
     const [ax, ay] = center(f.ox, f.oy), [bx, by] = center(f.x, f.y);
     const dir = Array.isArray(sn.frog) && ["up", "down", "left", "right"].includes(sn.frog[2]) ? sn.frog[2] : "up";
-    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), dir, f.t < 1 ? f.t : 0, Math.max(sn.buzzUntil || 0, spec.buzzLocal || 0), true, sn.color | 0);
+    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), dir, f.t < 1 ? f.t : 0, Math.max(sn.buzzUntil || 0, spec.buzzLocal || 0), true, sn.color | 0, HATS_BY[sn.hat] ? sn.hat : "");
   }
   for (const b of spec.bees) drawBee(b);
 }
@@ -1790,6 +1980,7 @@ function showOverlay(id) {
   document.querySelectorAll(".overlay").forEach(o => o.classList.toggle("show", o.id === id));
   if (id === "ovScores") renderBoard();
   if (id === "ovMenu") {
+    try { if (daily.pending && daily.show()) return; } catch (e) {}
     updateWho();
     $("bFeedback").style.display = board.ok() ? "block" : "none";
     const sv = store.get(saveKey(), null);
@@ -2077,7 +2268,7 @@ profile.migrate();
 window.FJProfile = { name: () => profile.name(), setName: n => profile.setName(n), check: n => profile.check(n),
   rename: n => profile.rename(n),
   // rank icon and chosen title for the multiplayer player lists
-  badge: () => { const r = ach.rank(); return { icon: r.icon, rank: r.name, title: ach.title().slice(0, 20) }; } };
+  badge: () => { const r = ach.rank(); return { icon: r.icon, rank: r.name, title: ach.title().slice(0, 20), hat: wardrobe.current() }; } };
 
 // Achievements: flat list, one entry per tier. Entries with the same `group` form one tile in the
 // album (Bronze -> Silber -> Gold -> Diamant); `cat` is the chapter. Old ids stay valid (stored dates).
@@ -2137,7 +2328,7 @@ const ACH = [
   { id: "nostalgia", cat: "secret", icon: "🏫", t: "Wie damals", hint: "Level 1–7 im Modus Klassisch ohne Lebensverlust", secret: true, tease: "Wie früher auf den Schul-PCs: sauber und klassisch." },
 ];
 const ACH_BY = Object.fromEntries(ACH.map(a => [a.id, a]));
-const STAT_KEYS = ["jumps", "bugs", "blues", "days", "dayStreak", "bestScore", "bestGrow", "bestFixed", "l1deaths", "mpRounds", "mpWins", "ghostHits", "ate"];
+const STAT_KEYS = ["jumps", "bugs", "blues", "days", "dayStreak", "bestStreak", "bestScore", "bestGrow", "bestFixed", "l1deaths", "mpRounds", "mpWins", "ghostHits", "ate"];
 // pond points per achievement (by tier) and frog ranks at a share of all points
 const ACH_PTS = a => [25, 10, 20, 40, 80][a.tier || 0];
 const ACH_TOTAL = ACH.reduce((n, a) => n + ACH_PTS(a), 0);
@@ -2147,7 +2338,7 @@ const dayKey = (t = Date.now()) => { const d = new Date(t); return d.getFullYear
 const ach = {
   got: store.get("achievements", {}) || {},
   stats: Object.assign({ jumps: 0, bugs: 0, blues: 0, days: 0, dayStreak: 0, lastDay: 0, bestScore: 0, bestGrow: 0, bestFixed: 0, l1deaths: 0, mpRounds: 0, mpWins: 0, ghostHits: 0, ate: 0 }, store.get("stats", {})),
-  clean: true, streak: 0, blueTaken: 0, dirty: 0, fresh: [], levelTicks: 0, stillTicks: 0, nearBee: 0,
+  clean: true, streak: 0, blueTaken: 0, dirty: 0, fresh: [], quiet: false, levelTicks: 0, stillTicks: 0, nearBee: 0,
   on: () => !mp.active,                            // single player only
   // current value of a progress statistic
   val(stat) {
@@ -2162,13 +2353,14 @@ const ach = {
     this.got[id] = Date.now();
     store.set("achievements", this.got);
     this.fresh.push(id);
-    celebrate(ACH_BY[id]);
+    if (!this.quiet) celebrate(ACH_BY[id]);
     const r = this.rank();
     if (r.i > (store.get("rankSeen", 0) || 0)) {
       store.set("rankSeen", r.i); this.fresh.push("rank:" + r.i);
-      celebrate({ icon: r.icon, t: "Neuer Rang: " + r.name, rankUp: true });
+      if (!this.quiet) celebrate({ icon: r.icon, t: "Neuer Rang: " + r.name, rankUp: true });
     }
     updateWho();
+    wardrobe.announce();
   },
   points() { return ACH.reduce((n, a) => n + (this.got[a.id] ? ACH_PTS(a) : 0), 0); },
   // current frog rank { i, icon, name, pts, next }
@@ -2208,13 +2400,7 @@ const ach = {
   save() { if (this.dirty) { store.set("stats", this.stats); this.dirty = 0; } },
   newGame() {
     this.streak = 0; this.fresh = [];
-    if (!this.on()) return;
-    const s = this.stats, today = dayKey();       // days played (single player)
-    if (s.lastDay !== today) {
-      const y = dayKey(Date.now() - 864e5);
-      s.dayStreak = s.lastDay === y ? s.dayStreak + 1 : 1;
-      s.days++; s.lastDay = today; this.dirty++; this.save(); this.checkStats();
-    }
+    daily.check();                                 // usually counted when the app opened; the card waits for the menu
   },
   levelStart(respawn) {
     if (!this.on()) return;
@@ -2312,6 +2498,157 @@ const ach = {
 if (store.get("rankSeen", null) == null) store.set("rankSeen", ach.rank().i);   // no rank-up party for old progress
 document.addEventListener("visibilitychange", () => { if (document.hidden) ach.save(); });
 
+/* ------------------------- wardrobe and daily visit ------------------------- */
+// Hats for the frog (docs/profil.md "Garderobe"): unlocked by frog rank, achievements, the daily visit
+// streak and the season. Which hats are owned is derived; only event hats (santa) are stored in `got`.
+const HAT_GOT = id => () => !!ach.got[id];
+const HAT_RANK = i => () => ach.rank().i >= i;
+const HAT_STREAK = n => () => (ach.stats.bestStreak || 0) >= n;
+const HATS = [
+  { id: "cap", icon: "🧢", name: "Schirmmütze", hint: "Von Anfang an dabei", has: () => true },
+  { id: "lily", icon: "🌿", name: "Seerosenblatt", hint: "Erreiche den Rang 🐟 Kaulquappe", has: HAT_RANK(1) },
+  { id: "tophat", icon: "🎩", name: "Zylinder", hint: "Erreiche den Rang 🐸 Laubfrosch", has: HAT_RANK(2) },
+  { id: "horns", icon: "🐂", name: "Stierhörner", hint: "Erreiche den Rang 🐲 Ochsenfrosch", has: HAT_RANK(3) },
+  { id: "crown", icon: "👑", name: "Goldene Krone", hint: "Erreiche den Rang 👑 Froschkönig", has: HAT_RANK(4) },
+  { id: "antenna", icon: "🐝", name: "Bienen-Fühler", hint: "Erfolg 🐝 Klassiker in Gold (Level 20 im Modus Klassisch)", has: HAT_GOT("classic20") },
+  { id: "flowers", icon: "🌸", name: "Blütenkranz", hint: "Erfolg 💚 Ohne Kratzer in Gold (5 Level hintereinander ohne Lebensverlust)", has: HAT_GOT("clean5") },
+  { id: "bughelm", icon: "🐞", name: "Käferhelm", hint: "Erfolg 🐞 Käferjäger in Gold (250 Käfer)", has: HAT_GOT("bugs250") },
+  { id: "party", icon: "🥳", name: "Partyhut", hint: "Erfolg 🎈 Teichparty in Silber (10 Mehrspieler-Runden)", has: HAT_GOT("mp10") },
+  { id: "ghost", icon: "👻", name: "Gespenster-Kapuze", hint: "Erfolg 👻 Geisterstunde in Gold (50 Erschreck-Treffer)", has: HAT_GOT("ghost50") },
+  { id: "nightcap", icon: "🌙", name: "Schlafmütze", hint: "Geheimer Erfolg 🦉 Nachteule", tease: "Geheimer Erfolg – wer spät noch wach ist …", has: HAT_GOT("night") },
+  { id: "pixel", icon: "🕶️", name: "Pixelbrille", hint: "Geheimer Erfolg 🏫 Wie damals", tease: "Geheimer Erfolg – sauber und klassisch wie früher", has: HAT_GOT("nostalgia") },
+  { id: "sun", icon: "👒", name: "Sonnenhut", hint: "Schau 3 Tage hintereinander vorbei", has: HAT_STREAK(3), streak: 3 },
+  { id: "goggles", icon: "🤿", name: "Taucherbrille", hint: "Schau 7 Tage hintereinander vorbei", has: HAT_STREAK(7), streak: 7 },
+  { id: "propeller", icon: "🚁", name: "Propellermütze", hint: "Schau 30 Tage hintereinander vorbei", has: HAT_STREAK(30), streak: 30 },
+  { id: "santa", icon: "🎅", name: "Weihnachtsmütze", hint: "Schau im Dezember an 3 Tagen vorbei. Tragbar nur im Dezember", has: () => !!wardrobe.data.got.santa },
+];
+const HATS_BY = Object.fromEntries(HATS.map(h => [h.id, h]));
+const isDecember = () => new Date().getMonth() === 11;
+const wardrobe = {
+  data: (() => {
+    const d = store.get("wardrobe", null) || {};
+    return { hat: typeof d.hat === "string" ? d.hat : "", got: d.got && typeof d.got === "object" ? d.got : {}, seen: Array.isArray(d.seen) ? d.seen : null };
+  })(),
+  save() { store.set("wardrobe", this.data); },
+  owns(id) { const h = HATS_BY[id]; try { return !!h && h.has(); } catch (e) { return false; } },
+  owned() { return HATS.filter(h => this.owns(h.id)); },
+  // the hat drawn on the frog ("" = none); the santa hat only in December
+  current() {
+    const h = this.data.hat;
+    if (!h || !this.owns(h) || (h === "santa" && !isDecember())) return "";
+    return h;
+  },
+  set(id) { this.data.hat = HATS_BY[id] ? id : ""; this.save(); },
+  grant(id) { if (!this.data.got[id]) { this.data.got[id] = Date.now(); this.save(); } },
+  // owned hats the player has not been told about yet
+  fresh() { const seen = new Set(this.data.seen || []); return this.owned().filter(h => !seen.has(h.id)); },
+  markSeen() { this.data.seen = this.owned().map(h => h.id); this.save(); },
+  // card for every newly owned hat (after an achievement or rank-up); quiet while the daily card collects
+  announce() {
+    if (ach.quiet || this.data.seen == null) return;
+    const f = this.fresh();
+    if (!f.length) return;
+    this.markSeen();
+    for (const h of f) celebrate({ icon: h.icon, t: h.name, head: "Neuer Hut!" });
+  },
+  merge(other) {
+    if (!other || typeof other !== "object") return;
+    const got = other.got && typeof other.got === "object" ? other.got : {};
+    for (const id of Object.keys(got)) { const t = Number(got[id]); if (HATS_BY[id] && t > 0 && !this.data.got[id]) this.data.got[id] = t; }
+    if (!this.data.hat && typeof other.hat === "string" && HATS_BY[other.hat]) this.data.hat = other.hat;
+    this.save();
+  },
+};
+// older progress: the best streak is at least the current one (and 7 with the "week" achievement)
+ach.stats.bestStreak = Math.max(ach.stats.bestStreak || 0, ach.stats.dayStreak || 0, ach.got.week ? 7 : 0);
+const DAILY_STREAK_HATS = HATS.filter(h => h.streak);
+
+// Daily visit: the day counts when the app is opened (not only when a game starts). The first opening
+// of a calendar day shows a card with the streak, today's new achievements/hats and the next goal.
+const daily = {
+  pending: null,
+  hold: /[?&]raum=/.test(location.search),       // invitation link: show the card later in the menu
+  // count today if not done yet; true when a new day was counted
+  check() {
+    const s = ach.stats, today = dayKey();
+    if (s.lastDay === today) return false;
+    const first = !s.days, y = dayKey(Date.now() - 864e5);
+    const broke = !!s.lastDay && s.lastDay !== y;
+    s.dayStreak = s.lastDay === y ? s.dayStreak + 1 : 1;
+    s.days++; s.lastDay = today;
+    s.bestStreak = Math.max(s.bestStreak || 0, s.dayStreak);
+    const d = new Date();
+    if (d.getMonth() === 11) {
+      if (s.xmasY !== d.getFullYear()) { s.xmasY = d.getFullYear(); s.xmasN = 0; }
+      if (++s.xmasN >= 3) wardrobe.grant("santa");
+    }
+    ach.dirty++; ach.save();
+    ach.quiet = true;                               // celebrate on the card, not as toasts
+    const n0 = ach.fresh.length;
+    try { ach.checkStats(); } finally { ach.quiet = false; }
+    const got = ach.fresh.splice(n0);
+    if (first) { if (wardrobe.data.seen == null) wardrobe.markSeen(); return true; }   // brand-new player: straight to the menu
+    this.pending = { streak: s.dayStreak, first, broke, got };
+    return true;
+  },
+  // show the card if one is waiting (only from the menu, never during a multiplayer round)
+  show() {
+    const p = this.pending;
+    if (!p || this.hold || mp.active) return false;
+    this.pending = null;
+    const n = profile.name(), h = new Date().getHours();
+    $("dlHello").textContent = (h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend") + (n ? ", " + n + "!" : "!");
+    $("dlStreak").textContent = p.first ? "Dein erster Tag am Teich! 🐸" : p.streak === 1 ? (p.broke ? "Neue Serie: Tag 1. Bis morgen!" : "Tag 1 – schön, dass du da bist!")
+      : "🔥 Tag " + p.streak + " in Folge";
+    const week = $("dlWeek"); week.textContent = "";
+    const pos = (p.streak - 1) % 7;
+    for (let i = 0; i < 7; i++) {
+      const c = document.createElement("span");
+      c.className = i < pos ? "on" : i === pos ? "on today" : "";
+      c.textContent = i <= pos ? "🌸" : "";
+      const l = document.createElement("small"); l.textContent = "Tag " + (p.streak - pos + i);
+      const w = document.createElement("div"); w.append(c, l); week.appendChild(w);
+    }
+    // what is new today: achievements, rank, hats
+    const list = $("dlNew"); list.textContent = "";
+    const items = p.got.map(id => {
+      if (id.startsWith("rank:")) { const k = RANKS[id.slice(5) | 0]; return { icon: k.icon, t: "Neuer Rang: " + k.name }; }
+      const a = ACH_BY[id]; return a ? { icon: a.icon, t: a.t + (a.tier ? " · " + TIERS_ACH[a.tier].n : ""), tc: a.tier ? TIERS_ACH[a.tier].c : "" } : null;
+    }).filter(Boolean);
+    const intro = wardrobe.data.seen == null;       // first start of the wardrobe version
+    const hats = wardrobe.fresh().filter(x => !(intro && x.id === "cap"));
+    if (intro) items.push({ icon: "🎩", t: "Neu im Profil: die Garderobe für deinen Frosch" });
+    for (const hh of hats) items.push({ icon: hh.icon, t: "Neuer Hut: " + hh.name });
+    if (items.length) {
+      const hd = document.createElement("div"); hd.className = "dl-h"; hd.textContent = "Heute neu"; list.appendChild(hd);
+      for (const it of items) {
+        const r = document.createElement("div"); r.className = "dl-item";
+        const i = document.createElement("span"); i.className = "ic"; i.textContent = it.icon;
+        const t = document.createElement("span"); t.textContent = it.t; if (it.tc) t.style.color = it.tc;
+        r.append(i, t); list.appendChild(r);
+      }
+    }
+    const newHats = hats.length > 0 || intro;
+    wardrobe.markSeen();
+    // next goals: the season hat first, then the next streak hat
+    const next = [], s = ach.stats;
+    if (isDecember() && !wardrobe.owns("santa")) { const k = 3 - (s.xmasN || 0); next.push("Noch " + k + (k === 1 ? " Dezember-Tag" : " Dezember-Tage") + " bis zur 🎅 Weihnachtsmütze"); }
+    const sh = DAILY_STREAK_HATS.find(x => !wardrobe.owns(x.id));
+    if (sh) { const k = sh.streak - p.streak; next.push("Noch " + k + (k === 1 ? " Tag" : " Tage") + " in Folge bis " + sh.icon + " " + sh.name); }
+    $("dlNext").textContent = next.join(" · ");
+    $("dlNext").style.display = next.length ? "" : "none";
+    $("bDailyHat").style.display = newHats ? "" : "none";
+    showOverlay("ovDaily");
+    try { Sound.ach(items.length ? 2 : 1); } catch (e) {}
+    return true;
+  },
+};
+// back after a while (app left open overnight): count the new day, show the card if the menu is open
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  if (daily.check() && game.state === "menu" && $("ovMenu").classList.contains("show")) showOverlay("ovMenu");
+});
+
 // unlock moment: card at the top with icon, tier and a short jingle, sparkles on the frog; never during multiplayer
 const toastQ = [];
 let toastBusy = false;
@@ -2330,7 +2667,7 @@ function nextToast() {
     const tier = TIERS_ACH[a.tier || 0];
     const i = document.createElement("span"); i.className = "ti"; i.textContent = a.icon;
     const w = document.createElement("span"); w.className = "tw";
-    const h = document.createElement("small"); h.textContent = a.rankUp ? "Rang aufgestiegen!" : a.secret ? "Geheimer Erfolg!" : "Erfolg freigeschaltet";
+    const h = document.createElement("small"); h.textContent = a.head ? a.head : a.rankUp ? "Rang aufgestiegen!" : a.secret ? "Geheimer Erfolg!" : "Erfolg freigeschaltet";
     const b = document.createElement("b"); b.textContent = a.t + (tier ? " · " + tier.n : "");
     w.append(h, b); t.append(i, w);
     t.style.setProperty("--tc", tier ? tier.c : "#ffcf3f");
@@ -2532,11 +2869,56 @@ function updateWho() {
   if (elo && elo.icon) sub.push(elo.icon + " " + elo.rating + " Elo");
   $("sideWhoSub").textContent = sub.join(" · ");
 }
+// Wardrobe in the profile: preview of the frog with the chosen (or tapped, still locked) hat and a grid of all hats.
+let wdPeek = null;
+function drawHatPreview(id, locked) {
+  const c = $("wdPrev"), r = window.devicePixelRatio || 1, px = 112;
+  if (c.width !== px * r) { c.width = c.height = px * r; }
+  const g = c.getContext("2d"), oldCtx = ctx, oldCell = cell;
+  g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, px, px);
+  ctx = g; cell = 88;
+  try {
+    g.fillStyle = "#3f9a3a"; g.beginPath(); g.ellipse(56, 76, 40, 22, 0, 0, Math.PI * 2); g.fill();
+    if (locked) { g.save(); g.globalAlpha = 0.45; }
+    drawFrog(56, 74, "up", 0, 1, 0, id);
+    if (locked) g.restore();
+  } finally { ctx = oldCtx; cell = oldCell; }
+}
+function renderWardrobe() {
+  const box = $("pfHats"), cur = wardrobe.data.hat, owned = wardrobe.owned();
+  $("pfHatCount").textContent = owned.length + "/" + HATS.length;
+  box.textContent = "";
+  const tile = (id, icon, name, lock) => {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.hat = id;
+    b.className = lock ? (id === wdPeek ? "lock peek" : "lock") : id === cur ? "on" : "";
+    const i = document.createElement("span"); i.className = "ic"; i.textContent = icon;
+    const t = document.createElement("span"); t.textContent = name;
+    b.append(i, t); b.setAttribute("aria-label", name + (lock ? " (gesperrt)" : id === cur ? " (getragen)" : ""));
+    box.appendChild(b);
+  };
+  tile("", "🐸", "Ohne", false);
+  for (const h of HATS) tile(h.id, h.icon, h.name, !wardrobe.owns(h.id));
+  const show = wdPeek == null ? cur : wdPeek, h = HATS_BY[show], lock = h && !wardrobe.owns(h.id);
+  $("wdName").textContent = h ? h.name : "Ohne Hut";
+  $("wdHint").textContent = !h ? "Tipp auf einen Hut, um ihn aufzusetzen." : lock ? "🔒 " + (h.tease && !wardrobe.owns(h.id) ? h.tease : h.hint)
+    : h.id === "santa" && !isDecember() ? "Gehört dir. Tragbar nur im Dezember." : (h.id === cur ? "Trägst du gerade. " : "") + h.hint + " ✓";
+  drawHatPreview(show, lock);
+}
+$("pfHats").addEventListener("click", e => {
+  const b = e.target.closest("button[data-hat]"); if (!b) return;
+  const id = b.dataset.hat;
+  if (id && !wardrobe.owns(id)) wdPeek = id;
+  else { wdPeek = null; wardrobe.set(id); try { Sound.ach(1); } catch (er) {} }
+  renderWardrobe();
+});
+$("bDailyGo").onclick = () => showOverlay("ovMenu");
+$("bDailyHat").onclick = () => { openProfile(); setTimeout(() => $("pfWardrobe").scrollIntoView({ block: "start", behavior: "smooth" }), 60); };
 function openProfile(focusName) {
   $("achDetail").classList.remove("show");
   $("pfName").value = profile.name();
   $("pfNameErr").textContent = $("pfNameOk").textContent = "";
   renderAch();
+  wdPeek = null; renderWardrobe();
   const online = board.ok();
   $("pfMp").style.display = $("pfMove").style.display = online ? "" : "none";
   if (online) renderPfMp();
@@ -2588,7 +2970,7 @@ const PF_ERRORS = {
 };
 function profilePayload() {
   return {
-    v: 1, name: profile.name(), achievements: ach.got, stats: ach.stats,
+    v: 1, name: profile.name(), achievements: ach.got, stats: ach.stats, wardrobe: { hat: wardrobe.data.hat, got: wardrobe.data.got },
     scores: { grow: store.get("scores", []).slice(0, 10), fixed: store.get("scores.fixed", []).slice(0, 10) },
     onlineEntry: !!store.get("onlineEntry", false),
   };
@@ -2680,6 +3062,7 @@ function applyProfile(p) {
     store.set(key, list.slice(0, 10));
   }
   if (p.onlineEntry) store.set("onlineEntry", true);
+  wardrobe.merge(p.wardrobe);
   updateWho();
 }
 
@@ -2753,6 +3136,7 @@ window.addEventListener("keydown", e => {
   }
   if (e.key === "Enter" || e.key === " ") {
     if (game.state === "menu" && $("ovMenu").classList.contains("show")) { e.preventDefault(); game.newGame(); }
+    else if ($("ovDaily").classList.contains("show")) { e.preventDefault(); showOverlay("ovMenu"); }
   }
 });
 
@@ -2859,6 +3243,11 @@ function setMode(m) {
 document.querySelectorAll(".modes button").forEach(b => b.onclick = () => setMode(b.dataset.mode));
 setMode(store.get("mode", "grow"));
 layout();
+daily.check();
+if (daily.hold) setTimeout(() => { daily.hold = false; }, 3000);
+if (!daily.pending && wardrobe.data.seen == null) {     // first start of this version on an already counted day
+  wardrobe.markSeen(); celebrate({ icon: "🎩", t: "Hüte in deinem Profil", head: "Neu: die Garderobe!" });
+}
 showOverlay("ovMenu");
 // mp/leaderboard.js loads after this script: refresh the menu (feedback button) once it is there
 addEventListener("load", () => { if ($("ovMenu").classList.contains("show")) showOverlay("ovMenu"); });
@@ -2939,6 +3328,7 @@ window.FJ = {
       bugs: pond.bugs.map((b, i) => b.alive ? [b.x, b.y, i, b.speed] : null).filter(Boolean),
       buzzUntil: game.buzzed() ? game.buzzUntil : 0,
       color: mp.color,
+      hat: wardrobe.current(),
     };
   },
 
@@ -3029,7 +3419,7 @@ window.FJ = {
   setPeers(list) {
     mp.peers = (Array.isArray(list) ? list : []).filter(p => p && isFinite(p.x) && isFinite(p.y))
       .map(p => ({ id: p.id, name: String(p.name || "").slice(0, 12), x: +p.x, y: +p.y, dir: p.dir, crown: !!p.crown,
-                   color: FROG_COLORS[p.color] ? p.color : 0 }));
+                   color: FROG_COLORS[p.color] ? p.color : 0, hat: HATS_BY[p.hat] ? p.hat : "" }));
   },
   role() { return mp.active && mp.shared ? mp.role : null; },
   // runtime change: "owner" continues the pond as it is now, "follower" waits for snapshots

@@ -35,8 +35,8 @@ abgeleitet und schon erreichte Stufen still (ohne Feier) freigeschaltet (`migrat
 | 💰 Punktejäger | Können | `score50k` `score100k` `score150k` | 50.000 / 100.000 / 150.000 Punkte in einem Spiel |
 | 🐞 Käferjäger | Sammler | `bugs10` `bugs50` `bugs250` | insgesamt 10 / 50 / 250 Käfer |
 | 🦘 Sprungprofi | Sammler | `jumps1000` `jumps10k` `jumps50k` | insgesamt 1.000 / 10.000 / 50.000 Sprünge |
-| 📅 Stammfrosch | Treue | `days3` `days10` `days30` | an 3 / 10 / 30 verschiedenen Tagen gespielt (Einzelspiel gestartet) |
-| 🔥 Treuer Frosch | Treue | `week` | 7 Tage hintereinander gespielt |
+| 📅 Stammfrosch | Treue | `days3` `days10` `days30` | an 3 / 10 / 30 verschiedenen Tagen vorbeigeschaut (seit Dezember 2026: App geöffnet, vorher Einzelspiel gestartet) |
+| 🔥 Treuer Frosch | Treue | `week` | 7 Tage hintereinander vorbeigeschaut |
 | 🎁 Überraschung! | Geheim | `surprise` | ❔ mit Punkte-Bonus erwischt |
 | 🦉 Nachteule | Geheim | `night` | Level zwischen 0 und 4 Uhr geschafft |
 | ⏱️ Auf den letzten Drücker | Geheim | `lastsec` | Sprung auf den Stern von einem Blatt ab `SAFE` (fast versunken) |
@@ -91,6 +91,33 @@ ohne Serien und geheime.
 | 📨 Gastgeber | `mphost` | als Host eine Runde mit ≥ 3 Spielern |
 
 Damit 50 Erfolge in 24 Kacheln und 6 Kapiteln.
+
+## Tägliches Vorbeischauen und Garderobe (Paket 1, Dezember 2026)
+
+Konzept: Claude-Doc „FrogJump: Belohnungen und täglicher Login“. Test: `tools/test/daily.py`.
+
+**Tageskarte** (`daily`, Overlay `#ovDaily`):
+- Der Tag zählt beim Öffnen der App (`daily.check()` vor dem ersten Menü, nach `visibilitychange` und in `ach.newGame`), nicht mehr erst beim Spielstart.
+  Zähler wie bisher `days`, `dayStreak`, `lastDay`, neu `bestStreak` (beste Serie, für die Hüte; auch in `STAT_KEYS`) und `xmasY`/`xmasN` (Dezember-Tage im Jahr).
+- Erfolge, die dabei frei werden (Stammfrosch, Treuer Frosch, Rang), werden still gespeichert (`ach.quiet`) und auf der Karte gezeigt statt als Feier-Karte.
+- Die Karte erscheint beim ersten Öffnen eines Kalendertags (Geräte-Uhr) über `showOverlay("ovMenu")`, wenn `daily.pending` gesetzt ist:
+  Begrüßung nach Tageszeit, „🔥 Tag N in Folge“, 7 Seerosen der aktuellen Woche, „Heute neu“ (Erfolge, Rang, neue Hüte), nächstes Ziel
+  (Weihnachtsmütze im Dezember, nächster Serien-Hut), Knöpfe „Los geht's“ und „Hut anprobieren“ (öffnet die Garderobe). Enter schließt.
+- Keine Karte: beim allerersten Start (neue Spieler sehen sofort das Menü), während einer Mehrspieler-Runde, und in den ersten 3 s nach einem
+  Einladungslink (`?raum=`, `daily.hold`); dann wartet sie auf den nächsten Besuch im Menü.
+- Ein verpasster Tag setzt die Serie auf 1 („Neue Serie“). Joker gibt es noch nicht (Paket 2).
+
+**Garderobe** (`HATS`, `wardrobe`, Abschnitt `#pfWardrobe` im Profil):
+- 16 Hüte, gezeichnet auf dem Canvas (`drawHat`, Brillen `drawEyewear` innerhalb von `drawFrog`), keine Bilddateien. Ob ein Hut gehört, wird
+  berechnet (`has()`): Schirmmütze immer; Seerosenblatt/Zylinder/Stierhörner/Goldene Krone ab Rang 1–4; Bienen-Fühler `classic20`,
+  Blütenkranz `clean5`, Käferhelm `bugs250`, Partyhut `mp10`, Gespenster-Kapuze `ghost50`, Schlafmütze `night`, Pixelbrille `nostalgia`;
+  Sonnenhut/Taucherbrille/Propellermütze ab `bestStreak` 3/7/30; Weihnachtsmütze nach 3 Dezember-Tagen (gespeichert in `got`, tragbar nur im Dezember).
+- Gespeichert in `frogjump.wardrobe` = `{ hat, got, seen }`. `seen` = bereits gemeldete Hüte; neue Hüte nach einem Erfolg zeigen eine Feier-Karte
+  „Neuer Hut!“ (`wardrobe.announce()` in `ach.unlock`). Erster Start dieser Version an einem schon gezählten Tag: Hinweis „Neu: die Garderobe!“.
+- Der Hut sitzt auf dem Kopf und dreht mit der Blickrichtung mit (`drawFrog(…, hat)`), auch bei „Autsch!“. Im Mehrspieler: `FJProfile.badge().hat`
+  → Presence `badge.h`, Peers und Snapshots tragen `hat` (siehe `docs/mp-contract.md`). Der Führende hat statt der Krone einen goldenen Ring (`drawLeaderRing`), in Listen 🏆.
+- Profil-Übertragung: `wardrobe: { hat, got }` im Payload, `wardrobe.merge()` (Event-Hüte vereinigt, Hut nur übernommen, wenn lokal keiner gewählt ist).
+- Neuer Hut: Eintrag in `HATS` (`id` nur a–z, 2–12 Zeichen, sonst filtert der Mehrspieler ihn weg) und ein `case` in `drawHat`; Test `daily.py` zeichnet alle.
 
 ## Stufe 2: Profil auf ein anderes Gerät mitnehmen (nur mit Supabase)
 1. Altes Gerät: „📤 Auf anderes Gerät übertragen“ → `FJBoard.profileCreate(payload)` → `fj_profile_code_create`.

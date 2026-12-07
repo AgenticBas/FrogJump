@@ -402,10 +402,10 @@
     let body;
     if (!amActiveGhost()) {
       body = [el("h3", { text: "👀 Du schaust zu" }),
-        el("p", {}, ["Du siehst jetzt den Teich von ", el("b", { text: leadName }), " (👑 führt)."]),
+        el("p", {}, ["Du siehst jetzt den Teich von ", el("b", { text: leadName }), " (🏆 führt)."]),
         el("p", { class: "s", text: "Alle " + MAX_GHOSTS + " Geisterplätze sind belegt – die Runde endet, wenn alle raus sind." })];
     } else {
-      items.push(li("👀", ["Du siehst jetzt den Teich von ", el("b", { text: leadName }), " (👑 führt)."]));
+      items.push(li("👀", ["Du siehst jetzt den Teich von ", el("b", { text: leadName }), " (🏆 führt)."]));
       items.push(li("🟡", ["Dein Geist leuchtet gelb. Steuern: " + (touch ? "Steuerkreuz" : "Pfeiltasten") + "."]));
       if (b) items.push(li("🐝", [el("b", { text: "Erschrecken" }), ": ganz nah ran (gestrichelter Kreis) → " + secs(b.ms) + " kein Sprung. Knopf " + (touch ? "unten links" : "oder Leertaste") + "."]));
       items.push(li("🔵", [el("b", { text: "Fressen" }), ": einfach über einen blauen Punkt fliegen – weg ist er."]));
@@ -519,12 +519,13 @@
     if (!b || typeof b !== "object") return null;
     const i = typeof b.i === "string" ? Array.from(b.i).slice(0, 4).join("") : "";
     const t = typeof b.t === "string" ? b.t.replace(/[\u0000-\u001f<>]/g, "").slice(0, 20) : "";
-    return i || t ? { i, t } : null;
+    const h = typeof b.h === "string" && /^[a-z]{2,12}$/.test(b.h) ? b.h : "";   // hat id (wardrobe), drawn by index.html
+    return i || t || h ? { i, t, h } : null;
   }
   function myBadge() {
     const P = window.FJProfile;
     if (!P || typeof P.badge !== "function") return null;
-    try { const b = P.badge() || {}; return cleanBadge({ i: b.icon, t: b.title }); } catch (e) { return null; }
+    try { const b = P.badge() || {}; return cleanBadge({ i: b.icon, t: b.title, h: b.hat }); } catch (e) { return null; }
   }
   function syncBadge() { if (net && typeof net.setBadge === "function") { try { net.setBadge(myBadge()); } catch (e) {} } }
   // rank icon before a name, title as small muted text after it (textContent only)
@@ -1394,7 +1395,7 @@
       rankBox.textContent = "";
       rows.forEach(r => {
         const lead = r.id === G.leaderId;
-        const icon = lead ? "👑" : r.info.gone ? "📴" : r.p.finished ? "🏁" : !r.p.alive ? "👻" : waiting(r.p) ? "⏳" : "";
+        const icon = lead ? "🏆" : r.info.gone ? "📴" : r.p.finished ? "🏁" : !r.p.alive ? "👻" : waiting(r.p) ? "⏳" : "";
         rankBox.appendChild(el("div", { class: "chip" + (r.id === me ? " me" : "") + (lead ? " lead" : "") + (active(r.p) ? "" : " out") }, [
           icon ? el("span", { text: icon }) : null, el("span", { class: "mp-dot", style: "background:" + colorOf(r.info.color).body }),
           ...nameParts(r.info.name, r.info.badge),
@@ -1535,7 +1536,7 @@
     G.frogs.forEach((f, id) => {
       const info = G.roster.get(id), p = G.prog[id];
       if (id === net.id || !info || info.gone || !p || !active(p) || !f.on || f.level !== level || t - f.t > FROG_STALE) return;
-      out.push({ id, name: info.name, x: f.x, y: f.y, dir: f.dir, crown: id === G.leaderId, color: info.color });
+      out.push({ id, name: info.name, x: f.x, y: f.y, dir: f.dir, crown: id === G.leaderId, color: info.color, hat: (info.badge && info.badge.h) || "" });
     });
     return out;
   }
