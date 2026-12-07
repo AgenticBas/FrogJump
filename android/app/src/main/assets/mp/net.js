@@ -45,13 +45,20 @@
   var MAX = 10;
   var LOBBY = "frogjump-lobby";
   var ROOM_PREFIX = "frogjump-room-";
+  // { i: rank icon (max 4 chars), t: title (max 20 chars) } or null; peers' values are plain text, never HTML
+  function cleanBadge(b) {
+    if (!b || typeof b !== "object") return null;
+    var i = typeof b.i === "string" ? Array.from(b.i).slice(0, 4).join("") : "";
+    var t = typeof b.t === "string" ? b.t.replace(/[\u0000-\u001f<>]/g, "").slice(0, 20) : "";
+    return i || t ? { i: i, t: t } : null;
+  }
   var RESERVED = { players: 1, host: 1, connection: 1, _b: 1 };
   // Events where only the newest message matters: excess messages are coalesced (the latest one is
   // always sent eventually). All other events are queued in order (bounded queue).
   var COALESCE_DEFAULT = ["snap", "ghost", "progress", "settings", "buzzed", "frog"];
   // Events that never wait for the rate limit (rare, but a player notices any delay). They may borrow
   // up to PRIO_DEBT tokens and take all pending messages along in the same bundle.
-  var PRIO = { act: 1, buzzed: 1, end: 1, start: 1, pop: 1, ate: 1 };
+  var PRIO = { act: 1, buzzed: 1, end: 1, start: 1, pop: 1, ate: 1, ach: 1 };
   var PRIO_DEBT = 3;
   // Supabase counts every message sent AND every delivery ("an event is a WebSocket message delivered
   // to, or sent from a client"); the free plan allows 100 per second for the whole project. One
@@ -575,7 +582,7 @@
     this._init = true;
   };
   Room.prototype._meta = function () {
-    return { id: this.net.id, name: this.net.name, joinedAt: this._joinedAt, color: this.net.color,
+    return { id: this.net.id, name: this.net.name, joinedAt: this._joinedAt, color: this.net.color, badge: this.net.badge,
              rname: this.name, pub: this["public"], status: this.status };
   };
   Room.prototype._track = function () { if (!this._closed) this._ch.track(this._meta()); };
@@ -584,13 +591,14 @@
     for (var k in p) {
       var m = p[k] || {};
       out.push({ id: str(m.id || k, 40), name: str(m.name, 24), joinedAt: num(m.joinedAt),
-                 color: Math.max(-1, Math.min(31, Math.floor(num(m.color, -1)))), _status: m.status, _rname: m.rname });
+                 color: Math.max(-1, Math.min(31, Math.floor(num(m.color, -1)))), badge: cleanBadge(m.badge),
+                 _status: m.status, _rname: m.rname });
     }
     out.sort(function (a, b) { return a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
     return out;
   };
   Room.prototype.players = function () {
-    return this._list().map(function (p, i) { return { id: p.id, name: p.name, isHost: i === 0, joinedAt: p.joinedAt, color: p.color }; });
+    return this._list().map(function (p, i) { return { id: p.id, name: p.name, isHost: i === 0, joinedAt: p.joinedAt, color: p.color, badge: p.badge }; });
   };
   Room.prototype.isHost = function () {
     var l = this._list();
@@ -681,7 +689,7 @@
   var nets = [];
 
   function Net(transport, id, T, coalesce) {
-    this.id = id; this.name = "Spieler"; this.color = -1; this.transport = transport; this.T = T;
+    this.id = id; this.name = "Spieler"; this.color = -1; this.badge = null; this.transport = transport; this.T = T;
     this.coalesce = coalesce; this._lobbyObj = null; this._room = null; this._closed = false;
   }
   Net.prototype.setName = function (name) {
@@ -693,6 +701,14 @@
   Net.prototype.setColor = function (c) {
     c = Math.floor(Number(c));
     this.color = isFinite(c) && c >= 0 && c < 32 ? c : -1;
+    var r = this._room;
+    if (r && !r._closed) r._track();
+  };
+  // frog rank icon + chosen title ({ i, t }, achievements stage 2); published with the presence like the name
+  Net.prototype.setBadge = function (b) {
+    b = cleanBadge(b);
+    if (JSON.stringify(b) === JSON.stringify(this.badge)) return;
+    this.badge = b;
     var r = this._room;
     if (r && !r._closed) r._track();
   };

@@ -28,7 +28,7 @@
   const BUZZ_RANGE = 1.5;        // a ghost can only buzz within 1.5 cells of the leader's frog
   const BUZZ_SLACK = 0.75;       // extra distance the leader accepts (positions arrive ~0.1-0.2 s late)
   const FROG_STALE = 3000;       // other frogs on a shared pond disappear after 3 s without news
-  const MSG_EVENTS = ["settings", "start", "progress", "snap", "ghost", "act", "buzzed", "end", "lobby", "frog", "pop", "ate"];
+  const MSG_EVENTS = ["settings", "start", "progress", "snap", "ghost", "act", "buzzed", "end", "lobby", "frog", "pop", "ate", "ach"];
 
   /* ------------------------------- helpers ------------------------------- */
   const now = () => performance.now();
@@ -127,7 +127,11 @@
   .mp-rated small { display:block; color:var(--muted); font-size:12.5px; }
   #ovMpEnd td.elo { white-space:nowrap; font-size:13px; color:var(--muted); text-align:right; }
   #ovMpEnd td.elo b.up { color:#8fe07a; } #ovMpEnd td.elo b.down { color:#ff9b9b; }
-  .mp-badges { margin:8px 0 0; padding:8px 10px; border-radius:12px; background:rgba(255,207,63,.12); font-size:14px; line-height:1.5; }
+  .mp-ri { margin-right:3px; }
+  .mp-bt { margin-left:5px; font-size:11.5px; color:var(--muted); font-weight:400; white-space:nowrap; }
+  #mpBar .chip .mp-bt { display:none; }
+  .mp-ach .h { font-weight:800; color:var(--gold); margin-bottom:2px; }
+  .mp-badges, .mp-ach { margin:8px 0 0; padding:8px 10px; border-radius:12px; background:rgba(255,207,63,.12); font-size:14px; line-height:1.5; }
   .card .mp-wait { font-size:14px; margin:10px 0 0; }
   .mp-invite { display:inline-flex; align-items:center; gap:6px; margin:2px 0 4px; padding:8px 14px; border:0; border-radius:12px;
     font:inherit; font-weight:700; font-size:15px; color:var(--ink); background:rgba(255,255,255,0.12); cursor:pointer; }
@@ -232,6 +236,8 @@
     body:not(.touch) #mpBar .mp-rank { gap:6px; }
     body:not(.touch) #mpBar .chip { font-size:15px; padding:8px 12px; border-radius:12px; gap:6px; }
     body:not(.touch) #mpBar .mp-dot { width:.9em; height:.9em; }
+    body:not(.touch) #mpBar .chip { flex-wrap:wrap; }
+    body:not(.touch) #mpBar .chip .mp-bt { display:block; order:9; flex-basis:100%; margin:-2px 0 0 1.6em; }
     body:not(.touch) #mpBar .mp-exit { height:38px; font-size:15px; font-weight:700; padding:0 14px; }
     body:not(.touch) #mpBar .mp-exit .lbl { display:inline; }
     body:not(.touch).mp-ghost #mpBar .mp-ghost { display:none; }
@@ -436,9 +442,11 @@
   const endWait = el("p", { class: "mp-wait" });
   const bAgain = el("button", { class: "btn", type: "button", text: "Neue Runde" });
   const endBadges = el("div", { class: "mp-badges" });
+  const endAch = el("div", { class: "mp-ach", id: "mpEndAch", style: "display:none" });
   overlay("ovMpEnd", [
     el("h2", { text: "Rangliste" }),
     endTable,
+    endAch,
     endBadges,
     endWait,
     bAgain,
@@ -492,6 +500,36 @@
   let roundNo = 0;
   let G = null;            // state of the current round (null when no round is running)
   let lastRanking = null;
+  // achievements stage 2: own frog rank icon + title from the profile (index.html), peers' badges come with presence
+  function cleanBadge(b) {
+    if (!b || typeof b !== "object") return null;
+    const i = typeof b.i === "string" ? Array.from(b.i).slice(0, 4).join("") : "";
+    const t = typeof b.t === "string" ? b.t.replace(/[\u0000-\u001f<>]/g, "").slice(0, 20) : "";
+    return i || t ? { i, t } : null;
+  }
+  function myBadge() {
+    const P = window.FJProfile;
+    if (!P || typeof P.badge !== "function") return null;
+    try { const b = P.badge() || {}; return cleanBadge({ i: b.icon, t: b.title }); } catch (e) { return null; }
+  }
+  function syncBadge() { if (net && typeof net.setBadge === "function") { try { net.setBadge(myBadge()); } catch (e) {} } }
+  // rank icon before a name, title as small muted text after it (textContent only)
+  function nameParts(name, badge, suffix) {
+    const out = [];
+    if (badge && badge.i) out.push(el("span", { class: "mp-ri", text: badge.i }));
+    out.push(el("span", { class: "n", text: name + (suffix || "") }));
+    if (badge && badge.t) out.push(el("span", { class: "mp-bt", text: badge.t }));
+    return out;
+  }
+  // unlocked achievements of the current round: [{ who, list: [{ icon, t, tier }] }]
+  let roundAch = { round: -1, items: [] };
+  function cleanAchList(list) {
+    return (Array.isArray(list) ? list : []).slice(0, 5).filter(a => a && typeof a === "object").map(a => ({
+      icon: typeof a.icon === "string" ? Array.from(a.icon).slice(0, 4).join("") : "",
+      t: typeof a.t === "string" ? a.t.replace(/[\u0000-\u001f<>]/g, "").slice(0, 30) : "",
+      tier: typeof a.tier === "string" ? a.tier.slice(0, 10) : "",
+    })).filter(a => a.t);
+  }
   let settingsTimer = 0, settingsBeat = 0;
 
   function sanitizeSettings(s) {
@@ -562,6 +600,7 @@
     } else lsSet(NAME_KEY, n);
     myName = n;
     try { net.setName(n); } catch (e) {}
+    syncBadge();
     inName.blur();
     openList();
     if (pendingCode) { const c = pendingCode; pendingCode = ""; clearInviteFromUrl(); join(c); }
@@ -683,8 +722,9 @@
   function unsubscribeAll() { offs.forEach(f => { try { if (typeof f === "function") f(); } catch (e) {} }); offs = []; }
   function enterRoom(r) {
     unsubscribeAll();
-    room = r; G = null; lastRanking = null; roundNo = 0;
+    room = r; G = null; lastRanking = null; roundNo = 0; roundAch = { round: -1, items: [] };
     setOffline(false);
+    syncBadge();
     ensureColor();
     offs.push(r.on("players", safe(() => { if (r === room) onPlayers(); })));
     offs.push(r.on("host", safe(() => { if (r === room) onBecameHost(); })));
@@ -713,7 +753,8 @@
     playersUl.textContent = "";
     ps.forEach(p => playersUl.appendChild(el("li", { class: net && p.id === net.id ? "me" : "" }, [
       el("span", { class: "mp-dot", style: "background:" + colorOf(p.color).body }),
-      (p.isHost ? "👑 " : "") + (p.name || "?") + (net && p.id === net.id ? " (du)" : "")])));
+      p.isHost ? "👑 " : null,
+      ...nameParts(p.name || "?", cleanBadge(p.badge), net && p.id === net.id ? " (du)" : "")])));
     renderColors(ps);
     ratedBox.style.display = window.FJBoard && FJBoard.available && FJBoard.available() ? "" : "none";
     segLives.set(settings.lives, !host);
@@ -941,6 +982,12 @@
         level: Math.floor(num(e.level, 1)), score: Math.floor(num(e.score, 0)),
       })));
     },
+    ach(p, from) {
+      const r = Math.floor(num(p.round, -1)), list = cleanAchList(p.list);
+      if (r !== roundNo || !list.length) return;
+      addRoundAch(r, from, list);
+      if (document.getElementById("ovMpEnd").classList.contains("show")) renderEnd();
+    },
     lobby(p, from) {
       if (!fromHost(from) || isHost()) return;
       backToRoom();
@@ -1012,9 +1059,12 @@
     try { if (FJ.isMultiplayer && FJ.isMultiplayer()) FJ.stopMultiplayer(); } catch (e) {}
     const me = net.id;
     const roster = new Map();
-    players().forEach((p, i) => roster.set(p.id, { name: String(p.name || "?").slice(0, 12), gone: false,
+    syncBadge();
+    players().forEach((p, i) => roster.set(p.id, { name: String(p.name || "?").slice(0, 12), gone: false, badge: cleanBadge(p.badge),
       color: p.color >= 0 && p.color < COLORS.length ? p.color : i % COLORS.length }));
     if (!roster.has(me)) roster.set(me, { name: myName, gone: false, color: Math.max(0, net.color) });
+    roster.get(me).badge = myBadge();
+    roundAch = { round, items: roundAch.round === round ? roundAch.items : [] };
     if (net.color >= 0) roster.get(me).color = net.color;
     const prog = {};
     roster.forEach((_, id) => { prog[id] = { level: 1, score: 0, lives: settings.lives, alive: true, finished: false }; });
@@ -1170,10 +1220,28 @@
   }
 
   let lastRated = null;   // { state: "wait"|"done"|"off", results: { sid: {...} }, badges: [...] }
+  let lastBadges = new Map();
   function showEnd(ranking) {
     lastRanking = ranking;
     lastRated = null;
     const g = G;
+    if (g) {
+      lastBadges = new Map();
+      g.roster.forEach((info, id) => lastBadges.set(id, info.badge || null));
+      // local achievements for this round, once per round; the list goes to everybody for the end screen
+      if (!g.achDone && window.FJ && typeof FJ.achRound === "function") {
+        g.achDone = true;
+        let list = [];
+        try {
+          const place = Math.max(1, ranking.findIndex(e => e.id === net.id) + 1);
+          list = cleanAchList(FJ.achRound({ players: ranking.length, place, host: isHost(), ghostHits: g.stats.scares, ate: g.stats.eats }));
+        } catch (e) { console.warn("[mp] achRound", e); }
+        if (list.length) {
+          addRoundAch(g.round, net.id, list);
+          send("ach", { round: g.round, list });
+        }
+      }
+    }
     if (g && g.rid && ratingOn()) {
       // my own view of the order; if the host's list differs, I report mine (a host cannot fake the order alone)
       const mine = rankingOf(g).map(e => e.id), host = ranking.map(e => e.id);
@@ -1189,6 +1257,12 @@
     endRound();
     renderEnd();
     show("ovMpEnd");
+  }
+  function addRoundAch(round, id, list) {
+    if (round !== roundAch.round) roundAch = { round, items: [] };
+    const known = G && G.roster.get(id), r = (lastRanking || []).find(e => e.id === id), p = players().find(x => x.id === id);
+    const who = net && id === net.id ? "Du" : ((known && known.name) || (r && r.name) || (p && p.name) || "?");
+    roundAch.items = roundAch.items.filter(x => x.id !== id).concat([{ id, who, list }]);
   }
   async function submitRating(rid, o) {
     const mark = lastRated;
@@ -1219,7 +1293,8 @@
     ranking.forEach((e, i) => {
       const tr = el("tr", { class: (net && e.id === net.id ? "me " : "") + (i < 3 ? "mp-top" : "") });
       [medals[i] || (i + 1) + ".", e.name + (net && e.id === net.id ? " (du)" : ""), "Lv " + e.level, fmt(e.score)].forEach((v, k) => {
-        tr.appendChild(el("td", { class: k === 3 ? "s" : k === 1 ? "mp-n" : "", text: v }));
+        if (k === 1) tr.appendChild(el("td", { class: "mp-n" }, nameParts(e.name, lastBadges.get(e.id), net && e.id === net.id ? " (du)" : "")));
+        else tr.appendChild(el("td", { class: k === 3 ? "s" : "", text: v }));
       });
       if (rated) {
         const r = rated[e.id], td = el("td", { class: "elo" });
@@ -1250,6 +1325,14 @@
       for (const b of lastRated.badges || []) { const m = FJBoard.badge(b); endBadges.append(el("br"), "Neues Abzeichen: " + m[0] + " " + m[1]); }
       endBadges.style.display = txt ? "" : "none";
     }
+    endAch.textContent = "";
+    const items = roundAch.round === roundNo ? roundAch.items : [];
+    endAch.style.display = items.length ? "" : "none";
+    if (items.length) {
+      endAch.appendChild(el("div", { class: "h", text: "🎉 Neu freigeschaltet" }));
+      items.slice().sort((a, b) => (b.who === "Du") - (a.who === "Du")).forEach(x => x.list.forEach(a =>
+        endAch.appendChild(el("div", {}, [el("b", { text: x.who + ": " }), a.icon + " " + a.t + (a.tier ? " · " + a.tier : "")]))));
+    }
     const host = isHost();
     bAgain.style.display = host ? "" : "none";
     endWait.textContent = host ? "" : "Warte auf den Host für die nächste Runde …";
@@ -1272,7 +1355,7 @@
         const icon = lead ? "👑" : r.info.gone ? "📴" : r.p.finished ? "🏁" : !r.p.alive ? "👻" : "";
         rankBox.appendChild(el("div", { class: "chip" + (r.id === me ? " me" : "") + (lead ? " lead" : "") + (active(r.p) ? "" : " out") }, [
           icon ? el("span", { text: icon }) : null, el("span", { class: "mp-dot", style: "background:" + colorOf(r.info.color).body }),
-          el("span", { class: "n", text: r.info.name }),
+          ...nameParts(r.info.name, r.info.badge),
           el("span", { class: "v", text: "L" + r.p.level + " · " + fmt(r.p.score) }),
         ]));
       });

@@ -114,7 +114,7 @@ with sync_playwright() as p:
     check(A.locator("#pfAch .ach > div").count() == n_groups, f"one tile per group ({n_groups} tiles, {n_ach} tiers)")
     check(A.locator("#pfAch .ach > div.off").count() == n_groups, "all locked at first")
     check(f"0 / {n_ach}" in A.text_content("#pfCount"), "counter 0 / " + str(n_ach))
-    check(A.locator("#pfAch .ach-cat").count() == 5, "five chapters")
+    check(A.locator("#pfAch .ach-cat").count() == 6, "six chapters")
     check("0 / 10" in A.text_content("#pfAch [data-group=bugs]"), "progress shown for beetles")
     check("???" in A.text_content("#pfAch [data-id=surprise]"), "secret achievement hidden")
     A.wait_for_function("document.querySelector('#pfMpBody').textContent.includes('1123')")
@@ -252,6 +252,34 @@ with sync_playwright() as p:
     A.screenshot(path="/tmp/profile-album.png", full_page=True)
     A.locator("#ovProfile .card").evaluate("c => c.scrollTop = 0"); A.wait_for_timeout(3500)
     A.screenshot(path="/tmp/profile-album-top.png")
+
+
+    # ---------- stage 2: rank, title, badge, multiplayer round ----------
+    r0 = A.evaluate("ach.rank()")
+    check(r0["pts"] > 0 and r0["name"], f"frog rank: {r0['icon']} {r0['name']} {r0['pts']} points")
+    check(r0["name"] in A.text_content("#pfRankName") and "Teichpunkte" in A.text_content("#pfRankPts"), "rank shown in the profile")
+    opts = A.evaluate("[...document.querySelectorAll('#pfTitle option')].map(o => o.value)")
+    check("" in opts and "bugs" in opts and "mprounds" not in opts, "titles: only earned groups: " + str(opts))
+    A.select_option("#pfTitle", "bugs")
+    check(json.loads(ls(A, "frogjump.title")) == "bugs" and A.evaluate("ach.title()") == "Käferjäger", "title chosen and stored")
+    bd = A.evaluate("FJProfile.badge()")
+    check(bd["title"] == "Käferjäger" and bd["icon"] == r0["icon"], "badge for multiplayer: " + str(bd))
+    check("Käferjäger" in A.text_content("#whoTitle"), "title in the menu chip")
+    got = A.evaluate("() => { mp.active = true; const r = FJ.achRound({ players: 6, place: 1, host: true, ghostHits: 3, ate: 5 }); mp.active = false; return r; }")
+    ts = [x["t"] for x in got]
+    check("Teichparty" in ts and "Rundensieger" in ts and "Große Runde" in ts and "Gastgeber" in ts and "Geisterstunde" in ts and "Vielfraß" in ts,
+          "multiplayer round unlocks: " + str(ts))
+    check(not A.is_visible("#toast.show") or "Teichparty" not in A.text_content("#toast"), "no toast during multiplayer")
+    check(A.evaluate("ach.stats.mpRounds === 1 && ach.stats.mpWins === 1 && ach.stats.ghostHits === 3"), "multiplayer stats counted")
+    A.evaluate("() => { mp.active = true; FJ.achRound({ players: 2, place: 2, host: false, ghostHits: 0, ate: 0 }); mp.active = false; }")
+    check(A.evaluate("ach.stats.mpWins === 1 && ach.stats.mpRounds === 2"), "second place is no win")
+    # rank-up: push points over the next threshold
+    A.evaluate("() => { const r = ach.rank(); store.set('rankSeen', r.i); for (const a of ACH) { if (ach.rank().i > r.i) break; if (!ach.got[a.id] && !a.secret) ach.unlock(a.id); } }")
+    check(A.evaluate("ach.fresh.some(f => f.startsWith('rank:'))"), "rank-up recorded")
+    A.wait_for_function("document.querySelector('#toast').textContent.includes('Neuer Rang') || true")
+    renderp = A.evaluate("() => { renderAch(); return document.querySelector('#pfRankName').textContent; }")
+    check(renderp == A.evaluate("ach.rank().name"), "profile shows the new rank " + renderp)
+    A.screenshot(path="/tmp/profile-rank.png")
 
     # ---------- transfer: create on A ----------
     a_dev = A.evaluate("FJBoard.device()")

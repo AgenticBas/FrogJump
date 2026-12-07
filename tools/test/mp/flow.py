@@ -38,6 +38,10 @@ try:
                 for s in ["mp/config.js", "mp/net.js", "mp/ui.js"]:
                     pg.add_script_tag(url=s)
             pg.evaluate("localStorage.removeItem('frogjump.mpname')")
+            # achievements stage 2: own rank/title (stub over the profile) and round achievements (count calls)
+            pg.evaluate("""i => { window.FJProfile = window.FJProfile || {}; window.__achCalls = [];
+              window.FJProfile.badge = () => ({ icon: ['🐸', '🐟', '🥚'][i], rank: 'R', title: ['Käferjäger', 'Nachteule<b>', ''][i] });
+              FJ.achRound = r => { window.__achCalls.push(r); return i === 2 ? [] : [{ icon: '👻', t: i ? 'Teichparty' : 'Geisterstunde', tier: 'Silber' }]; }; }""", i)
             pages.append(pg)
         A, B, C = pages
         pre = "L_" if LAND else ""
@@ -87,6 +91,10 @@ try:
         check(st(B)["settings"] == {"lives": 1, "mode": "grow", "buzz": "normal", "ponds": "own"}, f"settings at B {st(B)['settings']}")
         check(st(C)["settings"]["buzz"] == "normal", "settings at C")
         check(len(A.query_selector_all(".mp-players li")) == 3, "3 players listed")
+        A.wait_for_function("document.querySelector('.mp-players').textContent.includes('Nachteule')", timeout=4000)
+        pl = A.inner_text(".mp-players")
+        check("🐸" in pl and "Käferjäger" in pl and "🐟" in pl and "Nachteule<b>" not in pl and A.query_selector(".mp-players b") is None,
+              "rank icon and title next to names, sanitized: " + pl.replace("\n", " | "))
         check(not B.is_visible("#ovMpRoom .btn:not(.alt)"), "non-host has no start")
         shot(A, pre + "06_room_host")
         shot(B, pre + "07_room_guest")
@@ -98,6 +106,8 @@ try:
             pg.wait_for_function("FJMP.state().round && FJ.isMultiplayer()", timeout=8000)
         check(not A.is_visible("#mpCountdown span") or A.inner_text("#mpCountdown") == "Los!", "countdown finished")
         check(True, "round started on all")
+        B.wait_for_function("document.querySelector('#mpBar').textContent.includes('🐸')", timeout=4000)
+        check("🐟" in B.inner_text("#mpBar"), "rank icons in the mini ranking")
         check(B.evaluate("mp.color") == free, "B's frog has the chosen colour in the game")
         # simulate progress: B leads
         B.evaluate("game.score = 4000; game.level = 2")
@@ -169,6 +179,18 @@ try:
         for pg in pages:
             pg.wait_for_selector("#ovMpEnd.show", timeout=8000)
         rk = st(A)["ranking"]
+        for pg in pages:
+            pg.wait_for_function("document.querySelectorAll('#mpEndAch div').length >= 3", timeout=5000)
+        calls = [pg.evaluate("window.__achCalls") for pg in pages]
+        check(all(len(c) == 1 for c in calls), f"achRound once per device: {[len(c) for c in calls]}")
+        check(all(c[0]["players"] == 3 and 1 <= c[0]["place"] <= 3 for c in calls) and calls[0][0]["host"] and not calls[1][0]["host"],
+              f"achRound data: {[c[0] for c in calls]}")
+        check(calls[2][0]["ghostHits"] >= 1, "scare hits passed on")
+        endC = C.inner_text("#mpEndAch")
+        check("Neu freigeschaltet" in endC and "Anna: 👻 Geisterstunde · Silber" in endC and "Ben: 👻 Teichparty" in endC,
+              "announcement on other players' end screen: " + endC.replace("\n", " | "))
+        check("Du: 👻 Geisterstunde" in A.inner_text("#mpEndAch"), "own achievements as 'Du'")
+        check("🐸" in A.inner_text("#ovMpEnd table") and "Käferjäger" in A.inner_text("#ovMpEnd table"), "rank and title in end ranking")
         check([r["name"] for r in rk][0] == "Ben", f"ranking {[(r['name'], r['level'], r['score']) for r in rk]}")
         shot(A, pre + "13_end_host"); shot(C, pre + "14_end_guest")
         # new round

@@ -163,7 +163,7 @@ with sync_playwright() as p:
     D.wait_for_function("getComputedStyle(document.querySelector('#side')).display !== 'none'")
     check(D.text_content("#sideWho") == "Sebastian", "side panel: current player")
     s = D.text_content("#sideWhoSub")
-    check("2/36 Erfolge" in s and "1123" in s, "side panel: achievements and Elo " + s)
+    check(("2/" + str(D.evaluate("ACH.length")) + " Erfolge") in s and "1123" in s, "side panel: achievements and Elo " + s)
     D.wait_for_timeout(300)
     D.screenshot(path="/tmp/rename-side-desktop.png")
     M = new_page(b)

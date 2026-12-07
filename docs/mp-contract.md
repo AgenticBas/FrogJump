@@ -66,6 +66,16 @@ Geister werden als halbdurchsichtige Bienen in Grau/Lila gezeichnet, der eigene 
 Froschfarben: `FJ.frogColors()` liefert die 10 Farben (`{ name, body, dark, belly }`), `startMultiplayer({ color })` setzt
 die eigene, `FJ.setFrogColor(i)` ändert sie; Snapshots enthalten `color` (Frosch des Führenden), Peers `color`.
 Netz: `net.setColor(i)` schickt die Farbe mit der Presence (wie den Namen); `room.players()` enthält `color` (-1 = noch keine).
+
+Erfolge Stufe 2 (Frosch-Rang, Titel, Mehrspieler-Erfolge):
+- `window.FJProfile.badge()` → `{ icon, rank, title }` (Rang-Symbol, Rang-Name, gewählter Titel oder `""`).
+  `mp/ui.js` schickt daraus `{ i: icon, t: title }` mit `net.setBadge(b)` in der Presence (wie Name/Farbe, beim Namen-Bestätigen,
+  Betreten des Raums und Rundenstart). `room.players()` enthält `badge` (`{ i ≤ 4 Zeichen, t ≤ 20 Zeichen }` oder `null`, bereinigt in
+  `net.js` und `ui.js`, ohne `<`, `>` und Steuerzeichen; Anzeige nur per `textContent`). Rang-Symbol vor dem Namen, Titel klein dahinter:
+  Warteraum, Mini-Rangliste (Titel nur am PC), Rangliste am Rundenende.
+- `FJ.achRound({ players, place, host, ghostHits, ate })` → neu freigeschaltete Erfolge `[{ icon, t, tier }]`. Jedes Gerät ruft es
+  genau einmal pro Runde in `showEnd` auf (auch Geister); `ghostHits`/`ate` = eigene Erschreck-Treffer/gefressene Punkte der Runde
+  (dieselben Zähler wie bei der Elo-Meldung).
 Jede Farbe nur einmal pro Raum; wählen zwei gleichzeitig dieselbe, behält sie, wer zuerst im Raum war.
 
 Gemeinsame Teiche (`startMultiplayer({ shared: true, pondRole(level) -> "owner"|"follower", onPondOp(op) })`):
@@ -128,6 +138,7 @@ room.leave()
 | `buzzed` | Führender | `{ until, left }` (Ende der gemeinsamen Abklingzeit; `left` = verbleibende ms, bevorzugt wegen abweichender Geräte-Uhren) |
 | `end` | Host | `{ ranking: [{ id, name, level, score }] }` |
 | `lobby` | Host | `{ round }` „Neue Runde“: alle zurück in den Warteraum |
+| `ach` | jeder | `{ round, list: [{ icon, t, tier }] }` (max. 5) einmal am Rundenende, nur wenn `FJ.achRound` etwas Neues meldet; alle zeigen „🎉 Neu freigeschaltet“ am Rundenende („Name: Symbol Erfolg · Stufe“, eigene als „Du“). Sofort gesendet (`PRIO` in `net.js`) |
 
 Der Host sendet `start` 1,5 s nach dem Start ein zweites Mal (doppelte Runden werden ignoriert).
 Nach `start` zeigt jeder Client 3 s Countdown, erst dann `FJ.startMultiplayer`. Einladungslink: `?raum=CODE`.

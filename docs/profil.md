@@ -16,7 +16,7 @@ Test: `tools/test/profile.py` (nachgebautes Supabase, zwei Browser-Kontexte). Sc
 
 ## Erfolge mit Stufen (Teichbuch, Dezember 2026)
 
-36 Erfolge in 18 Kacheln und 5 Kapiteln (`ACH_CATS`). Ähnliche Erfolge bilden eine Gruppe (`group`) mit Stufen
+36 Einzelspiel-Erfolge in 18 Kacheln und 5 Kapiteln (dazu 14 Mehrspieler-Erfolge, siehe unten) (`ACH_CATS`). Ähnliche Erfolge bilden eine Gruppe (`group`) mit Stufen
 🥉 Bronze → 🥈 Silber → 🥇 Gold → 💎 Diamant (`tier`, Farben in `TIERS_ACH`). Eine Kachel zeigt die höchste erreichte Stufe,
 Punkte für alle Stufen und einen Fortschrittsbalken zur nächsten (`stat` + `need`, Wert über `ach.val(stat)`).
 Zähler in `frogjump.stats`: `jumps`, `bugs`, `blues` (komplett abgeräumte Level), `days`, `dayStreak`, `lastDay`, `bestScore`,
@@ -65,6 +65,31 @@ ohne Serien und geheime.
   beim nächsten Öffnen des Profils oder vor dem nächsten Online-Eintrag wird es nachgeholt.
 - Test: `tools/test/rename.py`.
 
+## Frosch-Rang, Titel, Mehrspieler-Erfolge (Stufe 2, Dezember 2026)
+
+- **Teichpunkte** je Erfolg (`ACH_PTS`): Bronze 10, Silber 20, Gold 40, Diamant 80, ohne Stufe 25; Summe `ach.points()`.
+- **Frosch-Rang** (`RANKS`, Schwellen als Anteil aller Punkte `ACH_TOTAL`): 🥚 Laich 0 % · 🐟 Kaulquappe 5 % · 🐸 Laubfrosch 20 % · 🐲 Ochsenfrosch 45 % · 👑 Froschkönig 75 %.
+  `ach.rank()` → `{ i, icon, name, pts, next }`. Aufstieg: eigene Feier-Karte „Rang aufgestiegen!“ und Eintrag `rank:i` in `ach.fresh` (Game Over);
+  `frogjump.rankSeen` merkt den zuletzt gefeierten Rang (beim ersten Laden still gesetzt).
+- **Titel**: im Profil (Abschnitt „Frosch-Rang“, `#pfTitle`) aus allen erreichten Gruppen wählbar, gespeichert als Gruppe in `frogjump.title`;
+  Text = Name der Gruppe (`ach.title()`). Anzeige: Menü-Chip (`#whoTitle`, Rang-Symbol statt 👤), Kopfzeile am PC (Rang über dem Namen), Seitenleiste.
+- **Mehrspieler**: `window.FJProfile.badge()` → `{ icon, rank, title }`; `mp/ui.js` schickt es als Presence-Feld `badge: { i, t }` (siehe `docs/mp-contract.md`)
+  und zeigt Symbol + Titel in Warteraum, Mini-Rangliste und Rundenende.
+- **Mehrspieler-Erfolge** (Kapitel 👻, nur lokal): `FJ.achRound({ players, place, host, ghostHits, ate })` einmal pro Runde und Gerät aus `showEnd`;
+  zählt `mpRounds`, `mpWins` (Platz 1 bei ≥ 2 Spielern), `ghostHits`, `ate` und gibt die neuen Erfolge zurück. Diese gehen als Nachricht `ach` an den Raum
+  und erscheinen bei allen am Rundenende unter „🎉 Neu freigeschaltet“. Während der Runde keine Hinweise.
+
+| Gruppe | Stufen (IDs) | Bedingung |
+|---|---|---|
+| 🎈 Teichparty | `mp1` `mp10` `mp50` | 1 / 10 / 50 Mehrspieler-Runden zu Ende gespielt |
+| 🏆 Rundensieger | `mpwin1` `mpwin5` `mpwin25` | 1 / 5 / 25 Runden gewonnen |
+| 👻 Geisterstunde | `ghost1` `ghost10` `ghost50` | insgesamt 1 / 10 / 50 Erschreck-Treffer |
+| 🍽️ Vielfraß | `eat5` `eat25` `eat100` | insgesamt 5 / 25 / 100 als Geist gefressene Punkte |
+| 🎉 Große Runde | `mpbig` | Runde mit ≥ 5 Spielern |
+| 📨 Gastgeber | `mphost` | als Host eine Runde mit ≥ 3 Spielern |
+
+Damit 50 Erfolge in 24 Kacheln und 6 Kapiteln.
+
 ## Stufe 2: Profil auf ein anderes Gerät mitnehmen (nur mit Supabase)
 1. Altes Gerät: „📤 Auf anderes Gerät übertragen“ → `FJBoard.profileCreate(payload)` → `fj_profile_code_create`.
    Payload: `{ v, name, achievements, stats, scores: { grow, fixed }, onlineEntry }` (max. 16 KB).
@@ -88,4 +113,4 @@ Datenschutz: Punkt 4 (lokal) und Punkt 6b (Übertragung) in `datenschutz.html`.
 - Neuer Erfolg: Eintrag in `ACH` (id, cat, icon, t, hint, optional `group`/`tier`, `stat`/`need`, `secret`) und an passender Stelle `ach.unlock("id")` (nur über eine `ach.*`-Methode, die `ach.on()` prüft).
   Test in `tools/test/profile.py` ergänzen (Anzahl der Kacheln anpassen).
 - Neue Profil-Daten für die Übertragung: in `profilePayload()` aufnehmen, in `applyProfile()` zusammenführen, Datenschutz Punkt 6b ergänzen.
-- Ideen (Stufe 2/3 im Konzept): Frosch-Rang und Titel neben dem Namen, Erfolge im Mehrspieler mit Ankündigung am Rundenende, Tagesaufgaben, „Profil auf diesem Gerät zurücksetzen“.
+- Ideen (Stufe 3 im Konzept): Tagesaufgaben mit Streak, Rang in der Online-Rangliste, Saison-Rückblick, „Profil auf diesem Gerät zurücksetzen“.

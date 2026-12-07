@@ -243,6 +243,13 @@
   .ach > div.off { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.06); }
   .ach > div.off .i { filter: grayscale(1); opacity: .35; }
   .ach > div.off .t { color: var(--muted); }
+  .pf-rank { display: flex; align-items: center; gap: 12px; }
+  .pf-rank .ri { font-size: 40px; line-height: 1; }
+  .pf-rank b { display: block; font-size: 22px; color: var(--gold); }
+  .pf-rank small { display: block; font-size: 13px; color: var(--muted); }
+  #pfRankBar { height: 8px; margin: 10px 0 0; }
+  select#pfTitle { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2); background: #1d3346; color: var(--ink); font: inherit; font-size: 16px; }
+  button.who .ti { font-size: 12.5px; color: var(--gold); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 9em; }
   .pf-elo { font-size: 20px; font-weight: 800; color: var(--gold); }
   .pf-sub { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
   .pf-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -411,10 +418,19 @@
             <p class="note">Gilt für Bestenliste, Online-Rangliste und Mehrspieler. 2–12 Zeichen: Buchstaben, Zahlen, Leerzeichen, - und _.</p>
             <p class="err" id="pfNameErr"></p><p class="ok" id="pfNameOk"></p>
           </section>
+          <section class="pf-sec" id="pfRankSec">
+            <div class="pf-h">Frosch-Rang</div>
+            <div class="pf-rank"><span class="ri" id="pfRankIcon"></span><span><b id="pfRankName"></b><small id="pfRankPts"></small></span></div>
+            <div class="bar" id="pfRankBar"><i></i></div>
+            <p class="note" id="pfRankNext"></p>
+            <label class="pf-h" for="pfTitle" style="margin-top:12px">Dein Titel</label>
+            <select id="pfTitle"></select>
+            <p class="note">Steht unter deinem Namen, auch bei deinen Mitspielern im Mehrspieler. Jeder Erfolg ist ein Titel.</p>
+          </section>
           <section class="pf-sec">
             <div class="pf-h">Erfolge <span id="pfCount"></span></div>
             <div id="pfAch"></div>
-            <p class="note">Erfolge gibt es im Einzelspiel. Sie werden nur auf diesem Gerät gespeichert.</p>
+            <p class="note">Jeder Erfolg gibt Teichpunkte (Bronze 10, Silber 20, Gold 40, Diamant 80, sonst 25). Gespeichert wird nur auf diesem Gerät.</p>
           </section>
           <section class="pf-sec" id="pfMp" style="display:none">
             <div class="pf-h">Mehrspieler</div>
@@ -2027,13 +2043,15 @@ const profile = {
 };
 profile.migrate();
 window.FJProfile = { name: () => profile.name(), setName: n => profile.setName(n), check: n => profile.check(n),
-  rename: n => profile.rename(n) };
+  rename: n => profile.rename(n),
+  // rank icon and chosen title for the multiplayer player lists
+  badge: () => { const r = ach.rank(); return { icon: r.icon, rank: r.name, title: ach.title().slice(0, 20) }; } };
 
 // Achievements: flat list, one entry per tier. Entries with the same `group` form one tile in the
 // album (Bronze -> Silber -> Gold -> Diamant); `cat` is the chapter. Old ids stay valid (stored dates).
 // `need` + `stat` give a progress bar: ach.val(stat) / need.
 const TIERS_ACH = [null, { n: "Bronze", c: "#d08a4a" }, { n: "Silber", c: "#c9d3dc" }, { n: "Gold", c: "#ffcf3f" }, { n: "Diamant", c: "#7fe0ff" }];
-const ACH_CATS = [["adv", "🌿 Abenteuer"], ["skill", "🎯 Können"], ["collect", "🐞 Sammler"], ["loyal", "📅 Treue"], ["secret", "🎁 Geheim"]];
+const ACH_CATS = [["adv", "🌿 Abenteuer"], ["skill", "🎯 Können"], ["collect", "🐞 Sammler"], ["loyal", "📅 Treue"], ["mp", "👻 Mehrspieler"], ["secret", "🎁 Geheim"]];
 const ACH = [
   { id: "lvl5", group: "lvl", tier: 1, cat: "adv", icon: "🐸", t: "Teichwanderer", hint: "Schaffe Level 5 (egal welcher Modus)", stat: "bestLevel", need: 5 },
   { id: "lvl10", group: "lvl", tier: 2, cat: "adv", icon: "🐸", t: "Teichwanderer", hint: "Schaffe Level 10", stat: "bestLevel", need: 10 },
@@ -2064,6 +2082,20 @@ const ACH = [
   { id: "days10", group: "days", tier: 2, cat: "loyal", icon: "📅", t: "Stammfrosch", hint: "Spiel an 10 verschiedenen Tagen", stat: "days", need: 10 },
   { id: "days30", group: "days", tier: 3, cat: "loyal", icon: "📅", t: "Stammfrosch", hint: "Spiel an 30 verschiedenen Tagen", stat: "days", need: 30 },
   { id: "week", cat: "loyal", icon: "🔥", t: "Treuer Frosch", hint: "Spiel 7 Tage hintereinander", stat: "dayStreak", need: 7 },
+  { id: "mp1", group: "mprounds", tier: 1, cat: "mp", icon: "🎈", t: "Teichparty", hint: "Spiel eine Mehrspieler-Runde zu Ende", stat: "mpRounds", need: 1 },
+  { id: "mp10", group: "mprounds", tier: 2, cat: "mp", icon: "🎈", t: "Teichparty", hint: "Spiel 10 Mehrspieler-Runden", stat: "mpRounds", need: 10 },
+  { id: "mp50", group: "mprounds", tier: 3, cat: "mp", icon: "🎈", t: "Teichparty", hint: "Spiel 50 Mehrspieler-Runden", stat: "mpRounds", need: 50 },
+  { id: "mpwin1", group: "mpwins", tier: 1, cat: "mp", icon: "🏆", t: "Rundensieger", hint: "Gewinn eine Mehrspieler-Runde", stat: "mpWins", need: 1 },
+  { id: "mpwin5", group: "mpwins", tier: 2, cat: "mp", icon: "🏆", t: "Rundensieger", hint: "Gewinn 5 Mehrspieler-Runden", stat: "mpWins", need: 5 },
+  { id: "mpwin25", group: "mpwins", tier: 3, cat: "mp", icon: "🏆", t: "Rundensieger", hint: "Gewinn 25 Mehrspieler-Runden", stat: "mpWins", need: 25 },
+  { id: "ghost1", group: "ghost", tier: 1, cat: "mp", icon: "👻", t: "Geisterstunde", hint: "Erschreck als Geist den Führenden", stat: "ghostHits", need: 1 },
+  { id: "ghost10", group: "ghost", tier: 2, cat: "mp", icon: "👻", t: "Geisterstunde", hint: "Erschreck insgesamt 10 Mal", stat: "ghostHits", need: 10 },
+  { id: "ghost50", group: "ghost", tier: 3, cat: "mp", icon: "👻", t: "Geisterstunde", hint: "Erschreck insgesamt 50 Mal", stat: "ghostHits", need: 50 },
+  { id: "eat5", group: "eat", tier: 1, cat: "mp", icon: "🍽️", t: "Vielfraß", hint: "Friss als Geist 5 blaue Punkte", stat: "ate", need: 5 },
+  { id: "eat25", group: "eat", tier: 2, cat: "mp", icon: "🍽️", t: "Vielfraß", hint: "Friss als Geist 25 blaue Punkte", stat: "ate", need: 25 },
+  { id: "eat100", group: "eat", tier: 3, cat: "mp", icon: "🍽️", t: "Vielfraß", hint: "Friss als Geist 100 blaue Punkte", stat: "ate", need: 100 },
+  { id: "mpbig", cat: "mp", icon: "🎉", t: "Große Runde", hint: "Spiel eine Runde mit 5 oder mehr Spielern" },
+  { id: "mphost", cat: "mp", icon: "📨", t: "Gastgeber", hint: "Leite als Host eine Runde mit mindestens 3 Spielern" },
   { id: "surprise", cat: "secret", icon: "🎁", t: "Überraschung!", hint: "❔ mit Punkte-Bonus erwischt", secret: true },
   { id: "night", cat: "secret", icon: "🦉", t: "Nachteule", hint: "Ein Level zwischen Mitternacht und 4 Uhr geschafft", secret: true },
   { id: "lastsec", cat: "secret", icon: "⏱️", t: "Auf den letzten Drücker", hint: "Von einem fast versunkenen Blatt auf den Stern gesprungen", secret: true },
@@ -2073,11 +2105,16 @@ const ACH = [
   { id: "nostalgia", cat: "secret", icon: "🏫", t: "Wie damals", hint: "Level 1–7 im Modus Klassisch ohne Lebensverlust", secret: true },
 ];
 const ACH_BY = Object.fromEntries(ACH.map(a => [a.id, a]));
-const STAT_KEYS = ["jumps", "bugs", "blues", "days", "dayStreak", "bestScore", "bestGrow", "bestFixed", "l1deaths"];
+const STAT_KEYS = ["jumps", "bugs", "blues", "days", "dayStreak", "bestScore", "bestGrow", "bestFixed", "l1deaths", "mpRounds", "mpWins", "ghostHits", "ate"];
+// pond points per achievement (by tier) and frog ranks at a share of all points
+const ACH_PTS = a => [25, 10, 20, 40, 80][a.tier || 0];
+const ACH_TOTAL = ACH.reduce((n, a) => n + ACH_PTS(a), 0);
+const RANKS = [[0, "🥚", "Laich"], [0.05, "🐟", "Kaulquappe"], [0.2, "🐸", "Laubfrosch"], [0.45, "🐲", "Ochsenfrosch"], [0.75, "👑", "Froschkönig"]]
+  .map(([f, icon, name]) => ({ min: Math.round(f * ACH_TOTAL / 10) * 10, icon, name }));
 const dayKey = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 const ach = {
   got: store.get("achievements", {}) || {},
-  stats: Object.assign({ jumps: 0, bugs: 0, blues: 0, days: 0, dayStreak: 0, lastDay: 0, bestScore: 0, bestGrow: 0, bestFixed: 0, l1deaths: 0 }, store.get("stats", {})),
+  stats: Object.assign({ jumps: 0, bugs: 0, blues: 0, days: 0, dayStreak: 0, lastDay: 0, bestScore: 0, bestGrow: 0, bestFixed: 0, l1deaths: 0, mpRounds: 0, mpWins: 0, ghostHits: 0, ate: 0 }, store.get("stats", {})),
   clean: true, streak: 0, blueTaken: 0, dirty: 0, fresh: [], levelTicks: 0, stillTicks: 0, nearBee: 0,
   on: () => !mp.active,                            // single player only
   // current value of a progress statistic
@@ -2094,7 +2131,43 @@ const ach = {
     store.set("achievements", this.got);
     this.fresh.push(id);
     celebrate(ACH_BY[id]);
+    const r = this.rank();
+    if (r.i > (store.get("rankSeen", 0) || 0)) {
+      store.set("rankSeen", r.i); this.fresh.push("rank:" + r.i);
+      celebrate({ icon: r.icon, t: "Neuer Rang: " + r.name, rankUp: true });
+    }
     updateWho();
+  },
+  points() { return ACH.reduce((n, a) => n + (this.got[a.id] ? ACH_PTS(a) : 0), 0); },
+  // current frog rank { i, icon, name, pts, next }
+  rank() {
+    const pts = this.points(); let i = 0;
+    RANKS.forEach((r, k) => { if (pts >= r.min) i = k; });
+    return Object.assign({ i, pts, next: RANKS[i + 1] || null }, RANKS[i]);
+  },
+  // chosen title: group (or id) of an earned achievement; text = highest earned tier
+  title() {
+    const g = store.get("title", "");
+    const top = g && ACH.filter(a => (a.group || a.id) === g && this.got[a.id]).pop();
+    return top ? top.t : "";
+  },
+  // multiplayer round finished (mp/ui.js via FJ.achRound); returns what was unlocked
+  round(r) {
+    if (!r || typeof r !== "object") return [];
+    const n0 = this.fresh.length, s = this.stats;
+    const players = Math.max(1, r.players | 0), place = r.place | 0;
+    s.mpRounds++;
+    if (place === 1 && players > 1) s.mpWins++;
+    s.ghostHits += Math.max(0, Math.min(100, r.ghostHits | 0));
+    s.ate += Math.max(0, Math.min(200, r.ate | 0));
+    this.dirty++; this.save();
+    if (players >= 5) this.unlock("mpbig");
+    if (r.host && players >= 3) this.unlock("mphost");
+    this.checkStats();
+    return this.fresh.slice(n0).map(id => {
+      if (id.startsWith("rank:")) { const k = RANKS[id.slice(5) | 0]; return { icon: k.icon, t: "Neuer Rang: " + k.name, tier: "" }; }
+      const a = ACH_BY[id]; return { icon: a.icon, t: a.t, tier: a.tier ? TIERS_ACH[a.tier].n : "" };
+    });
   },
   // unlock every tier whose statistic has reached its goal
   checkStats() {
@@ -2174,7 +2247,7 @@ const ach = {
   next(limit) {
     const seen = new Set(), out = [];
     for (const a of ACH) {
-      if (this.got[a.id] || !a.stat || a.secret || a.stat === "streak") continue;   // streaks restart every game
+      if (this.got[a.id] || !a.stat || a.secret || a.stat === "streak" || (a.cat === "mp" && !this.stats.mpRounds)) continue;   // streaks restart every game
       const g = a.group || a.id; if (seen.has(g)) continue; seen.add(g);
       const cur = Math.min(this.val(a.stat), a.need);
       out.push({ a, cur, p: cur / a.need });
@@ -2204,6 +2277,7 @@ const ach = {
   for (const a of ACH) if (a.stat && a.stat !== "streak" && !ach.got[a.id] && ach.val(a.stat) >= a.need) ach.got[a.id] = Date.now();
   store.set("achievements", ach.got);
 })();
+if (store.get("rankSeen", null) == null) store.set("rankSeen", ach.rank().i);   // no rank-up party for old progress
 document.addEventListener("visibilitychange", () => { if (document.hidden) ach.save(); });
 
 // unlock moment: card at the top with icon, tier and a short jingle, sparkles on the frog; never during multiplayer
@@ -2224,7 +2298,7 @@ function nextToast() {
     const tier = TIERS_ACH[a.tier || 0];
     const i = document.createElement("span"); i.className = "ti"; i.textContent = a.icon;
     const w = document.createElement("span"); w.className = "tw";
-    const h = document.createElement("small"); h.textContent = a.secret ? "Geheimer Erfolg!" : "Erfolg freigeschaltet";
+    const h = document.createElement("small"); h.textContent = a.rankUp ? "Rang aufgestiegen!" : a.secret ? "Geheimer Erfolg!" : "Erfolg freigeschaltet";
     const b = document.createElement("b"); b.textContent = a.t + (tier ? " · " + tier.n : "");
     w.append(h, b); t.append(i, w);
     t.style.setProperty("--tc", tier ? tier.c : "#ffcf3f");
@@ -2268,7 +2342,27 @@ function achTile(list) {
   else add("d", top ? "✓ " + fmtDate(ach.got[top.id]) : hidden ? "Geheimer Erfolg" : a.hint);
   return d;
 }
+function renderRank() {
+  const r = ach.rank();
+  $("pfRankIcon").textContent = r.icon; $("pfRankName").textContent = r.name;
+  $("pfRankPts").textContent = r.pts + " Teichpunkte";
+  const lo = r.min, hi = r.next ? r.next.min : ACH_TOTAL;
+  $("pfRankBar").firstChild.style.width = Math.round(100 * Math.min(1, (r.pts - lo) / Math.max(1, hi - lo))) + "%";
+  $("pfRankNext").textContent = r.next ? "Noch " + (r.next.min - r.pts) + " Teichpunkte bis " + r.next.icon + " " + r.next.name
+    : "Höchster Rang erreicht – " + r.pts + " von " + ACH_TOTAL + " Punkten";
+  const sel = $("pfTitle"), cur = store.get("title", ""); sel.textContent = "";
+  const add = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); };
+  add("", "Kein Titel");
+  const seen = new Set();
+  for (const a of ACH) {
+    const g = a.group || a.id;
+    if (seen.has(g) || !ACH.some(x => (x.group || x.id) === g && ach.got[x.id])) continue;
+    seen.add(g); add(g, a.icon + " " + a.t);
+  }
+  sel.value = seen.has(cur) ? cur : "";
+}
 function renderAch() {
+  renderRank();
   const box = $("pfAch"); box.textContent = "";
   for (const [cat, title] of ACH_CATS) {
     const groups = new Map();
@@ -2290,7 +2384,8 @@ function renderOverAch() {
     const h = document.createElement("div"); h.className = "oa-h"; h.textContent = "✨ Neu freigeschaltet";
     const w = document.createElement("div"); w.className = "oa-list";
     ach.fresh.forEach((id, i) => {
-      const a = ACH_BY[id], tier = TIERS_ACH[a.tier || 0], c = document.createElement("span");
+      const a = id.startsWith("rank:") ? (k => ({ icon: k.icon, t: "Neuer Rang: " + k.name }))(RANKS[id.slice(5) | 0]) : ACH_BY[id];
+      const tier = TIERS_ACH[a.tier || 0], c = document.createElement("span");
       c.textContent = a.icon + " " + a.t + (tier ? " · " + tier.n : "");
       c.style.setProperty("--tc", tier ? tier.c : "#ffcf3f"); c.style.animationDelay = (0.15 + i * 0.18) + "s";
       w.appendChild(c);
@@ -2307,7 +2402,7 @@ function renderOverAch() {
     box.appendChild(n);
   }
 }
-const ACH_UNIT = { bestLevel: "Level", bestFixed: "Level", bestBoth: "Level", blues: "abgeräumte Level", bestScore: "Punkte", bugs: "Käfer", jumps: "Sprünge", days: "Tage", dayStreak: "Tage", streak: "" };
+const ACH_UNIT = { mpRounds: "Runden", mpWins: "Siege", ghostHits: "Erschreck-Treffer", ate: "gefressene Punkte", bestLevel: "Level", bestFixed: "Level", bestBoth: "Level", blues: "abgeräumte Level", bestScore: "Punkte", bugs: "Käfer", jumps: "Sprünge", days: "Tage", dayStreak: "Tage", streak: "" };
 function renderMenuGoal() {
   const el = $("menuGoal"); if (!el) return;
   const g = ach.next(1)[0];
@@ -2350,15 +2445,21 @@ async function renderPfMp() {
 }
 // The current player ("account"): chip in the menu, name in the header (desktop), box in the side panel.
 function updateWho() {
-  const n = profile.name(), got = ACH.filter(a => ach.got[a.id]).length;
+  const n = profile.name(), got = ACH.filter(a => ach.got[a.id]).length, r = ach.rank(), title = ach.title();
   $("whoName").textContent = n || "Namen festlegen";
+  $("bWho").querySelector(".ic").textContent = n ? r.icon : "👤";
+  let wt = $("whoTitle");
+  if (!wt) { wt = document.createElement("span"); wt.id = "whoTitle"; wt.className = "ti"; $("whoName").after(wt); }
+  wt.textContent = n && title ? title : ""; wt.style.display = n && title ? "" : "none";
+  $("bWhoH").querySelector("small").textContent = r.icon + " " + r.name;
   $("whoEdit").style.display = n ? "" : "none";
   $("bWho").classList.toggle("empty", !n);
   $("bWho").setAttribute("aria-label", n ? "Du spielst als " + n + ". Profil öffnen" : "Namen festlegen");
   $("whoH").textContent = n || "–";
   $("sideWho").textContent = n || "Noch ohne Namen";
+  $("sideWho").title = r.name;
   const elo = store.get("eloCache", null);
-  const sub = ["🏅 " + got + "/" + ACH.length + " Erfolge"];
+  const sub = [r.icon + " " + r.name + (title ? " · „" + title + "“" : ""), "🏅 " + got + "/" + ACH.length + " Erfolge"];
   if (elo && elo.icon) sub.push(elo.icon + " " + elo.rating + " Elo");
   $("sideWhoSub").textContent = sub.join(" · ");
 }
@@ -2395,6 +2496,7 @@ $("bWho").onclick = () => openProfile(true);
 $("bWhoH").onclick = () => { if (game.state === "menu" || !document.body.classList.contains("ingame")) openProfile(true); };
 updateWho();
 $("menuGoal").onclick = () => openProfile();
+$("pfTitle").onchange = () => { store.set("title", $("pfTitle").value); updateWho(); };
 renderMenuGoal();
 $("bPfName").onclick = saveProfileName;
 $("pfName").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveProfileName(); $("pfName").blur(); } });
@@ -2707,6 +2809,7 @@ const cleanGhosts = list => (Array.isArray(list) ? list : [])
 
 window.FJ = {
   version: 1,
+  achRound: r => ach.round(r),
 
   startMultiplayer(opts) {
     const o = opts || {};
