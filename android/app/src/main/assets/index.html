@@ -1236,7 +1236,7 @@ function drawFx() {
 function render() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawWater();
-  if (spec.on && spec.snap) { renderSpectator(); if (mp.peers.length) drawPeers(); drawGhostAid(); if (mp.ghosts.length) drawGhosts(); return; }
+  if (spec.on && spec.snap) { renderSpectator(); if (mp.peers.length) drawPeers(); drawGhostAid(); if (mp.ghosts.length) drawGhosts(); drawFx(); return; }
   if (!pond.L) return;
   for (let i = 0; i < pond.cols; i++) for (let j = 0; j < pond.rows; j++) drawLily(i, j, pond.f[i][j]);
   for (let i = 0; i < pond.cols; i++) for (let j = 0; j < pond.rows; j++) {
@@ -1332,14 +1332,20 @@ function drawCrown(x, y) {
 const ghostPos = {};
 // Ghost's own screen: dashed circle = "close enough to scare" around the leader's frog (gold when the
 // own ghost is inside), and an arrow from the own ghost towards the leader while it is outside.
+// where the leader's frog is on the spectator screen (own ponds: snapshot frog; shared: crowned peer)
+function leaderSpecPos() {
+  const sn = spec.snap;
+  if (spec.frog && sn && !sn.noFrog) { const f = spec.frog, t = ease(f.t); return [lerp(f.ox, f.x, t), lerp(f.oy, f.y, t)]; }
+  const lead = mp.peers.find(p => p.crown);
+  if (lead) { const q = peerPos[String(lead.id)] || lead; return [q.x, q.y]; }
+  return null;
+}
 function drawGhostAid() {
   const aid = mp.ghostAid;
   if (!aid) return;
-  let fx = null, fy = null;
-  const sn = spec.snap;
-  if (spec.frog && sn && !sn.noFrog) { const f = spec.frog, t = ease(f.t); fx = lerp(f.ox, f.x, t); fy = lerp(f.oy, f.y, t); }
-  else { const lead = mp.peers.find(p => p.crown); if (lead) { const q = peerPos[String(lead.id)] || lead; fx = q.x; fy = q.y; } }
-  if (fx == null) return;
+  const lp = leaderSpecPos();
+  if (!lp) return;
+  const [fx, fy] = lp;
   const me = mp.ghosts.find(g => g && g.me);
   const [cx, cy] = center(fx, fy);
   const inside = !!me && Math.hypot(me.x - fx, me.y - fy) <= aid.range;
@@ -1484,7 +1490,7 @@ function renderSpectator() {
     const f = spec.frog, t = ease(f.t);
     const [ax, ay] = center(f.ox, f.oy), [bx, by] = center(f.x, f.y);
     const dir = Array.isArray(sn.frog) && ["up", "down", "left", "right"].includes(sn.frog[2]) ? sn.frog[2] : "up";
-    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), dir, f.t < 1 ? f.t : 0, sn.buzzUntil || 0, true, sn.color | 0);
+    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), dir, f.t < 1 ? f.t : 0, Math.max(sn.buzzUntil || 0, spec.buzzLocal || 0), true, sn.color | 0);
   }
   for (const b of spec.bees) drawBee(b);
 }
@@ -2017,6 +2023,23 @@ window.FJ = {
   },
 
   setLeader(isLeader) { mp.leader = !!isLeader; },
+  // ghost screen: show what just happened at the leader ({ kind: "buzz", ms, mine } or { kind: "eat", x, y, mine })
+  ghostFeedback(f) {
+    if (!spec.on || !f) return;
+    if (f.kind === "buzz") {
+      const ms = Math.max(100, Math.min(5000, Number(f.ms) || 800));
+      spec.buzzLocal = Date.now() + ms;
+      const lp = leaderSpecPos();
+      if (lp) { view.text(Math.round(lp[0]), Math.round(lp[1]), f.mine ? "Treffer! 😱" : "😱 Erschreckt!", "#ffd54a"); view.puff(Math.round(lp[0]), Math.round(lp[1]), "#ffd54a"); }
+      Sound.tone(f.mine ? 660 : 440, 0.12, "triangle", 0.07, 220);
+      if (f.mine) vibrate(40);
+    } else if (f.kind === "eat") {
+      const x = Math.round(Number(f.x)), y = Math.round(Number(f.y));
+      if (!isFinite(x) || !isFinite(y)) return;
+      view.puff(x, y, "#b58cff"); view.text(x, y, f.mine ? "Happs! 🔵" : "Happs!", "#d7b8ff");
+      if (f.mine) Sound.tone(330, 0.12, "triangle", 0.08, -120);
+    }
+  },
   // ghost help on the own screen: { range } (circle around the leader + arrow), null = off
   setGhostAid(aid) { mp.ghostAid = aid && isFinite(aid.range) ? { range: +aid.range } : null; },
   // frog colours: [{ name, body, dark, belly }]; own colour during a round

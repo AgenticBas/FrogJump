@@ -28,7 +28,7 @@
   const BUZZ_RANGE = 1.5;        // a ghost can only buzz within 1.5 cells of the leader's frog
   const BUZZ_SLACK = 0.75;       // extra distance the leader accepts (positions arrive ~0.1-0.2 s late)
   const FROG_STALE = 3000;       // other frogs on a shared pond disappear after 3 s without news
-  const MSG_EVENTS = ["settings", "start", "progress", "snap", "ghost", "act", "buzzed", "end", "lobby", "frog", "pop"];
+  const MSG_EVENTS = ["settings", "start", "progress", "snap", "ghost", "act", "buzzed", "end", "lobby", "frog", "pop", "ate"];
 
   /* ------------------------------- helpers ------------------------------- */
   const now = () => performance.now();
@@ -194,7 +194,8 @@
   .dpad .mp-gb-buzz { grid-column:1; grid-row:3; }
   .dpad .mp-gb-eat { grid-column:3; grid-row:3; }
   body.touch.mp-ghost .dpad .mp-gbtn { display:flex; }
-  #mpBar .mp-gb { display:none; }   /* actions live below the pond (PC) or in the d-pad (touch) */
+  #mpBar .mp-gb { display:none; }
+  .dpad .mp-gb-eat, .mp-gkeys .mp-gk-eat { display:none !important; }   /* eating happens by flying over */   /* actions live below the pond (PC) or in the d-pad (touch) */
   /* PC: big action bar below the pond, with the keys on it */
   .mp-gkeys { display:none; gap:12px; justify-content:center; width:100%; max-width:560px; }
   body.mp-ghost:not(.touch) #pad { display:grid; }
@@ -382,7 +383,7 @@
       items.push(li("👀", ["Du siehst jetzt den Teich von ", el("b", { text: leadName }), " (👑 führt)."]));
       items.push(li("🟡", ["Dein Geist leuchtet gelb. Steuern: " + (touch ? "Steuerkreuz" : "Pfeiltasten") + "."]));
       if (b) items.push(li("🐝", [el("b", { text: "Erschrecken" }), ": ganz nah ran (gestrichelter Kreis) → " + secs(b.ms) + " kein Sprung. Knopf " + (touch ? "unten links" : "oder Leertaste") + "."]));
-      items.push(li("🔵", [el("b", { text: "Fressen" }), ": auf einen blauen Punkt fliegen → weg ist er. Knopf " + (touch ? "unten rechts" : "oder E") + "."]));
+      items.push(li("🔵", [el("b", { text: "Fressen" }), ": einfach über einen blauen Punkt fliegen – weg ist er."]));
       body = [el("h3", { text: "👻 Du bist jetzt eine Geister-Biene!" }), el("ul", {}, items)];
     }
     introEl.replaceChildren(el("div", { class: "box" }, [...body, el("button", { type: "button", text: "Los geht's!" })]));
@@ -869,7 +870,9 @@
         if (!handlesEat()) return;
         const x = Math.round(num(p.x, -1)), y = Math.round(num(p.y, -1));
         if (x < 0 || y < 0 || x > 63 || y > 63) return;
-        try { FJ.applyGhostAction({ type: "eat", x, y }); } catch (e) {}
+        let ok = false;
+        try { ok = FJ.applyGhostAction({ type: "eat", x, y }) !== false; } catch (e) {}
+        if (ok) send("ate", { by: from, x, y });
       } else if (p.type === "buzz") {
         const b = BUZZ[G.settings.buzz];
         if (!amLeader() || !b || now() < G.buzzEnd) return;
@@ -881,7 +884,7 @@
         if (!done) return;
         const cd = buzzCooldown(b);
         G.buzzEnd = now() + cd;
-        send("buzzed", { until: Date.now() + cd, left: cd });
+        send("buzzed", { until: Date.now() + cd, left: cd, by: from, ms: b.ms });
         renderGhostButtons();
       }
     },
@@ -891,6 +894,15 @@
       const left = clamp(num(p.left, num(p.until, 0) - Date.now()), 0, 30000);
       G.buzzEnd = Math.max(G.buzzEnd, now() + left);
       renderGhostButtons();
+      if (G.ghost && p.by) {
+        if (p.by === net.id) G.stats.scares++;
+        try { if (FJ.ghostFeedback) FJ.ghostFeedback({ kind: "buzz", ms: num(p.ms, 800), mine: p.by === net.id }); } catch (e) {}
+      }
+    },
+    ate(p, from) {
+      if (!G || !G.ghost || !G.roster.has(from)) return;
+      if (p.by === net.id) G.stats.eats++;
+      try { if (FJ.ghostFeedback) FJ.ghostFeedback({ kind: "eat", x: num(p.x, -1), y: num(p.y, -1), mine: p.by === net.id }); } catch (e) {}
     },
     end(p, from) {
       if (!fromHost(from) || !G || !Array.isArray(p.ranking)) return;
@@ -975,6 +987,7 @@
       round, seed, settings: Object.assign({}, settings), roster, prog,
       leaderId: null, wasLeader: false, ghost: false, ended: false,
       snap: null, ghosts: new Map(), frogs: new Map(), frogSent: "", frogAt: 0,
+      stats: { scares: 0, eats: 0 }, eatTry: new Map(),
       my: { x: -1, y: -1, sentX: NaN, sentY: NaN, sentAt: 0 },
       buzzEnd: 0, lastProg: 0, progTimer: 0, tick: 0, raf: 0, endTimer: 0, rankKey: "", lastFrame: now(),
     };
@@ -1176,7 +1189,7 @@
         const pc = !document.body.classList.contains("touch");
         if (pc) ghostLbl.append("Fliegen mit den Pfeiltasten. ");
         if (b) ghostLbl.append("Ganz nah dran: 🐝 ", el("b", { text: "Erschrecken" }), " – " + secs(b.ms) + " kein Sprung. ");
-        ghostLbl.append("🔵 ", el("b", { text: "Fressen" }), " schnappt blaue Punkte weg.");
+        ghostLbl.append("🔵 Über blaue Punkte fliegen: ", el("b", { text: "gefressen" }), ".");
       }
       // big screens: the same in short lines next to the buttons
       gHint.textContent = "";
@@ -1186,7 +1199,7 @@
         gHint.append(el("div", { class: "h" }, ["👻 Flieg zu ", el("b", { text: lead.name }), "!"]),
           el("div", { text: "⌨️ Pfeiltasten: fliegen" }),
           b ? el("div", { text: "🐝 Ganz nah dran erschrecken: " + secs(b.ms) + " kein Sprung" }) : null,
-          el("div", { text: "🔵 Auf einen blauen Punkt fliegen und wegfressen" }));
+          el("div", { text: "🔵 Über blaue Punkte fliegen: weg sind sie" }));
       }
       renderGhostButtons();
     }
@@ -1379,6 +1392,14 @@
       let s = null;
       try { s = FJ.snapshot(); } catch (e) { s = null; }
       if (s) send("snap", s);
+    }
+    // flying over a blue point eats it (no button): ask whoever simulates the leader's pond
+    if (amActiveGhost() && G.my.x >= 0 && G.leaderId && G.snap && typeof G.snap.bonus === "string") {
+      const cx = Math.round(G.my.x), cy = Math.round(G.my.y), sn = G.snap;
+      if (cx >= 0 && cy >= 0 && cx < sn.cols && cy < sn.rows && sn.bonus[cy * sn.cols + cx] === "s") {
+        const k = cx + "," + cy;
+        if (!(t - (G.eatTry.get(k) || 0) < 1500)) { G.eatTry.set(k, t); send("act", { type: "eat", x: cx, y: cy }); }
+      }
     }
     if (amActiveGhost() && G.my.x >= 0 && G.leaderId) {
       const m = G.my;

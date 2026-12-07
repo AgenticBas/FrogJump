@@ -132,9 +132,9 @@ try:
         time.sleep(0.4)
         check(C.is_disabled(".dpad .mp-gb-buzz"), "buzz disabled when far from the leader")
         check("Näher" in C.inner_text(".dpad .mp-gb-buzz"), "button says to get closer")
-        check(C.is_visible(".dpad .mp-gb-buzz") and C.is_visible(".dpad .mp-gb-eat"), "ghost buttons sit in the d-pad corners")
+        check(C.is_visible(".dpad .mp-gb-buzz") and not C.is_visible(".dpad .mp-gb-eat"), "Erschrecken in the d-pad corner, no eat button")
         check(not C.is_visible("#mpBar .mp-gb"), "no duplicate buttons in the bar on touch")
-        check("Erschrecken" in C.inner_text("#mpBar .mp-gl") and "Fressen" in C.inner_text("#mpBar .mp-gl"), "hint explains both actions")
+        check("Erschrecken" in C.inner_text("#mpBar .mp-gl") and "blaue Punkte" in C.inner_text("#mpBar .mp-gl"), "hint explains both actions")
         C.evaluate(f"FJMP.ghostTo({fx} + 1, {fy})")
         time.sleep(0.4)
         C.click(".dpad .mp-gb-buzz")
@@ -142,16 +142,20 @@ try:
         bl = st(C)["round"]["buzzLeft"]
         check(bl > 3000, f"C got buzzed cooldown {bl}")
         check(B.evaluate("game.buzzUntil > Date.now() - 2000"), "leader B was buzzed")
+        check(C.evaluate("spec.buzzLocal > Date.now() - 3000"), "ghost C sees that the leader got scared")
         check(C.is_disabled(".dpad .mp-gb-buzz"), "buzz disabled during cooldown")
         shot(C, pre + "10_ghost_cooldown")
         shot(B, pre + "11_leader_with_ghost")
         # eat: put a blue bonus at ghost cell on B
         my = st(C)["round"]["my"]
         x, y = round(my["x"]), round(my["y"])
-        B.evaluate(f"(()=>{{const c=pond.f[{x}][{y}]; c.s=0; c.bonus=BONUS.SMALL;}})()")
-        C.click(".dpad .mp-gb-eat")
-        time.sleep(0.5)
-        check(B.evaluate(f"pond.f[{x}][{y}].bonus") == 0, "leader applied eat")
+        B.evaluate(f"(()=>{{const c=pond.f[{x}][{y}]; c.s=0; c.decay=1; c.bonus=BONUS.SMALL;}})()")
+        ok = False
+        for _ in range(30):
+            time.sleep(0.2)
+            if B.evaluate(f"pond.f[{x}][{y}].bonus") == 0:
+                ok = True; break
+        check(ok, "flying over the blue point ate it (no button)")
         # leader B dies -> ghosts follow A
         B.evaluate("game.state='play'; game.reserve=0; game.die('water')")
         B.wait_for_function("FJMP.state().round.ghost", timeout=5000)

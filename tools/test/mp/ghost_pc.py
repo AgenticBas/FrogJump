@@ -56,7 +56,7 @@ try:
         check(not B.is_visible("#mpBar .mp-gb"), "no small buttons in the top bar")
         check(not B.is_visible(".dpad"), "no d-pad on the PC")
         txt = B.inner_text(".mp-gkeys")
-        check("Leertaste" in txt and "E" in txt and "Fressen" in txt, f"keys shown on the buttons ({txt!r})")
+        check("Leertaste" in txt and "blaue Punkte" in txt, f"key on the button, eating explained ({txt!r})")
         check("Pfeiltasten" in B.inner_text(".mp-ghint"), "hint with the arrow keys next to the buttons")
         check(B.is_visible("#mpBar .mp-exit .lbl"), "exit button says Verlassen")
         fx, fy = A.evaluate("[pond.fx, pond.fy]")

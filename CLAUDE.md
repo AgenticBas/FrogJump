@@ -94,7 +94,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 - **Nachrichten-Budget** (Supabase Free: 100 Events/s pro Projekt, jede Zustellung zählt → eine Nachricht kostet n Events):
   `mp/net.js` bündelt wartende Nachrichten (`_b`), wichtige (`act`, `buzzed`, `end`, `start`, `pop`) gehen sofort; `mp/ui.js` (`shareBudget`)
   teilt 70 Events/s auf: Führender/Teich-Besitzer ×6, Geister ×2, übrige ×1. Test: `tools/test/mp/load8.py [--shared]` (8 Spieler ≈ 72 Events/s).
-- Geister: Einführungskarte beim Ausscheiden (`#mpGhostIntro`), gestrichelter Erschreck-Kreis um den Führenden, gelber Pfeil zu ihm, eigener Geist „Du“.
+- Geister: Einführungskarte beim Ausscheiden (`#mpGhostIntro`), gestrichelter Erschreck-Kreis um den Führenden, gelber Pfeil zu ihm, eigener Geist „Du“. Fressen automatisch beim Überfliegen blauer Punkte (kein Knopf); Rückmeldung für Geister bei Treffern (`buzzed`/`ate` mit `by`, `FJ.ghostFeedback`).
 - Geister nur beim Führenden (gewollt, gegen Mobbing), max. 5 gleichzeitig, 4,5 Felder/s, Erschrecken (intern „buzz“) nur bis 1,5 Felder vom Frosch des Führenden, Abklingzeit −5 % je weiterem Geist (simuliert mit `tools/test/ghost_buzz.py`, Optionen `--smart`, `--range=`, `--speed=`).
 - Supabase-Projekt `FrogJump` (Ref `gypcyqancymdgqzbqjdg`, Region EU), Publishable key in `mp/config.js` (öffentlich gedacht).
   Ohne Werte zeigt „Mehrspieler“ einen Hinweis. `?mp=local` erzwingt immer den lokalen Test-Transport (mehrere Tabs).
@@ -115,7 +115,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v23). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v24). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`.
 4. Neue APK nötig → siehe unten.

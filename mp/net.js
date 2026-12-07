@@ -51,7 +51,7 @@
   var COALESCE_DEFAULT = ["snap", "ghost", "progress", "settings", "buzzed", "frog"];
   // Events that never wait for the rate limit (rare, but a player notices any delay). They may borrow
   // up to PRIO_DEBT tokens and take all pending messages along in the same bundle.
-  var PRIO = { act: 1, buzzed: 1, end: 1, start: 1, pop: 1 };
+  var PRIO = { act: 1, buzzed: 1, end: 1, start: 1, pop: 1, ate: 1 };
   var PRIO_DEBT = 3;
   // Supabase counts every message sent AND every delivery ("an event is a WebSocket message delivered
   // to, or sent from a client"); the free plan allows 100 per second for the whole project. One
