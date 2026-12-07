@@ -39,11 +39,24 @@
     --green-d: #3f8f2a;
     --gold: #ffcf3f;
     --red: #e9533c;
+    /* design tokens: surfaces, lines, status colours, radii, type scale */
+    --surface-1: rgba(255,255,255,0.05);
+    --surface-2: rgba(255,255,255,0.09);
+    --surface-3: rgba(255,255,255,0.14);
+    --line: rgba(255,255,255,0.08);
+    --line-strong: rgba(255,255,255,0.2);
+    --card: #0a1e31;
+    --danger: #ff9b9b;
+    --ok: #8fe07a;
+    --warn: #ffd08a;
+    --r-sm: 10px; --r-md: 14px; --r-lg: 22px; --r-pill: 999px;
+    --fs-label: 11px; --fs-sm: 13px; --fs-md: 15px; --fs-lg: 18px; --fs-h2: 26px; --fs-h1: 44px;
+    --font: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", Roboto, system-ui, sans-serif;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; height: 100%; background: var(--bg); color: var(--ink);
-    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    font-family: var(--font);
     overflow: hidden; overscroll-behavior: none;
     user-select: none; -webkit-user-select: none; touch-action: none;
   }
@@ -246,6 +259,9 @@
   #side .who-n { font-size: 22px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* ---- profile ---- */
   .card.pf { width: min(94vw, 460px); }
+  #pfMain[data-tab="me"] .pf-sec:not([data-pftab="me"]), #pfMain[data-tab="ach"] .pf-sec:not([data-pftab="ach"]),
+  #pfMain[data-tab="more"] .pf-sec:not([data-pftab="more"]) { display: none; }
+  .pf-tabs { position: sticky; top: -22px; z-index: 2; margin: 0 0 12px; background: #14293d; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
   .pf-sec { text-align: left; margin: 0 0 12px; padding: 12px; border-radius: 16px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.06); }
   .pf-sec .note, .pf-sec .err, .pf-sec .ok { text-align: left; }
   .pf-h { display: block; margin: 0 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
@@ -376,6 +392,78 @@
     font-size: 30px; font-weight: 800; display: none; pointer-events: none; text-align: center;
   }
   #banner small { display: block; font-size: 14px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  /* ---- design system: shared components (overrides the older one-off rules above) ---- */
+  .card { background: var(--panel); border-color: var(--line); border-radius: var(--r-lg); }
+  .card h2 { font-size: var(--fs-h2); letter-spacing: .01em; }
+  .btn { border-radius: var(--r-md); }
+  .btn.alt { background: var(--surface-3); }
+  .pf-h, #side h3, header .stat small, .who-h small, .mp-codebox small {
+    font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
+  input#name, input#pfName, input#pfCodeIn, textarea#fbText, select#pfTitle {
+    border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink); }
+  input#name:focus, input#pfName:focus, input#pfCodeIn:focus, textarea#fbText:focus, select#pfTitle:focus { outline: none; border-color: var(--green); }
+  select#pfTitle { background: #1d3346; }
+  .card p.err { color: var(--danger); } .card p.warn { color: var(--warn); }
+  .pf-sec, #side .box { background: var(--surface-1); border: 1px solid var(--line); border-radius: 16px; }
+  button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+  /* ---- start page ---- */
+  .card.menu { width: min(92vw, 440px); }
+  .card.menu h1 { font-size: var(--fs-h1); margin: 2px 0 0; }
+  .card.menu .sub { margin: 2px 0 12px; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 4px; }
+  .tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 8px 14px; border: 0; border-radius: 18px;
+    font: inherit; color: #10240a; cursor: pointer; background: linear-gradient(#7fd257, var(--green)); box-shadow: inset 0 -5px 0 var(--green-d), 0 6px 18px rgba(0,0,0,.25); }
+  .tile.mp { background: linear-gradient(#5aa9ff, #3b8be6); box-shadow: inset 0 -5px 0 #2a63a8, 0 6px 18px rgba(0,0,0,.25); color: #06203d; }
+  .tile:active { transform: translateY(2px); }
+  .tile .ti-ic { font-size: 38px; line-height: 1; filter: drop-shadow(0 2px 0 rgba(0,0,0,.15)); }
+  .tile b { font-size: 19px; font-weight: 800; }
+  .tile small { font-size: 12.5px; font-weight: 700; opacity: .8; line-height: 1.25; min-height: 2.5em; display: flex; align-items: center; }
+  .goalchip { display: block; margin: 10px auto 2px; font-size: 14px; color: var(--ink); line-height: 1.35; }
+  .iconrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0 0; }
+  .iconrow button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px 9px; border: 0; border-radius: var(--r-md);
+    background: var(--surface-2); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+  .iconrow button span { font-size: 22px; line-height: 1; }
+  .iconrow button:active { background: var(--surface-3); }
+  /* ---- single player: mode cards ---- */
+  .modes.modecards { grid-template-columns: 1fr 1fr; gap: 10px; padding: 0; background: none; margin: 4px 0 6px; }
+  .modecards button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 14px 8px 12px; border-radius: 18px;
+    background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 2px transparent; }
+  .modecards button.on { background: rgba(108,194,74,0.2); box-shadow: inset 0 0 0 3px var(--green); }
+  .modecards .mc-ic { font-size: 34px; line-height: 1; }
+  .modecards b { font-size: 18px; }
+  .modecards small { font-size: 12.5px; font-weight: 600; color: var(--muted); opacity: 1; min-height: 2.6em; }
+  .modecards .mc-rec { margin-top: 4px; font-size: 12.5px; font-weight: 800; color: var(--gold); }
+  /* ---- options ---- */
+  .set-list { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 6px; }
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: var(--r-md);
+    background: var(--surface-2); border: 0; color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: left; }
+  .set-link { cursor: pointer; } .set-link i { font-style: normal; font-size: 22px; color: var(--muted); }
+  .set-tog { min-width: 64px; padding: 7px 12px; border: 0; border-radius: var(--r-pill); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+    background: var(--surface-3); color: var(--muted); }
+  .set-tog.on { background: var(--green); color: #10240a; }
+  #ovSettings .legal { margin-top: 14px; }
+  /* ---- desktop: the side panel also stands next to the start page; panel starts at the top ---- */
+  #side { align-self: flex-start; padding-top: 18px; }
+  @media (min-width: 1200px) and (min-height: 600px) and (orientation: landscape) {
+    body:not(.touch):not(.mp-lobby).inmenu #side { display: flex; }
+    body:not(.touch):not(.mp-lobby).inmenu .who-h { display: none; }   /* the side panel already says who plays */
+    body.inmenu #sideGoal { display: none; }
+    body.inmenu #side { padding-top: 76px; }
+  }
+
+  /* phone in landscape: compact start page on one screen */
+  @media (max-height: 520px) and (orientation: landscape) {
+    .card.menu { width: min(94vw, 600px); padding-top: 12px; }
+    .card.menu h1 { font-size: 30px !important; }
+    .card.menu .sub, .card.menu .goalchip { display: none !important; }
+    .card.menu button.who { margin-bottom: 8px; }
+    .tile { flex-direction: row; justify-content: center; gap: 10px; padding: 10px 8px !important; }
+    .tile small { display: none; } .tile .ti-ic { font-size: 26px !important; }
+    .iconrow { margin-top: 8px; } .iconrow button { flex-direction: row; justify-content: center; gap: 6px; padding: 8px 2px; }
+    .iconrow button span { font-size: 18px; }
+    .modecards button { padding: 8px 6px; } .modecards button small { display: none; }
+  }
   /* short screens: keep the menu on one screen without scrolling */
   @media (max-height: 720px) {
     .card { padding: 16px 18px 14px; max-height: 94%; }
@@ -384,6 +472,9 @@
     .btn { padding: 11px 14px; margin-top: 7px; }
     .modes button { padding: 8px 6px; }
     .linkbtn { margin-top: 6px; }
+    .card.menu h1 { font-size: 36px; }
+    .tile { padding: 12px 8px 10px; } .tile .ti-ic { font-size: 30px; }
+    .iconrow { margin-top: 8px; } .iconrow button { padding: 8px 2px 7px; }
   }
 </style>
 </head>
@@ -406,23 +497,46 @@
       <canvas id="cv"></canvas>
       <div id="banner"></div>
 
-      <div class="overlay show" id="ovMenu"><div class="card">
+      <div class="overlay show" id="ovMenu"><div class="card menu">
         <h1>Frog Jump</h1>
-        <p class="sub">Hüpf von Blatt zu Blatt bis zum Stern, bevor die Seerosen versinken. Und pass auf die Bienen auf!</p>
+        <p class="sub">Hüpf von Blatt zu Blatt bis zum Stern – bevor die Seerosen versinken!</p>
         <button class="who" id="bWho" type="button"><span class="ic">👤</span><span class="nm" id="whoName"></span><span class="ed" id="whoEdit">ändern</span></button>
-        <div class="modes" role="radiogroup" aria-label="Spielmodus">
-          <button data-mode="grow" role="radio">Wachsend<small>Feld wird größer</small></button>
-          <button data-mode="fixed" role="radio">Klassisch<small>11 × 7 Felder, viele Bienen</small></button>
+        <div class="tiles" id="menuTiles">
+          <button class="tile" id="bSolo" type="button"><span class="ti-ic">🐸</span><b>Einzelspiel</b><small id="soloSub">Wachsend oder Klassisch</small></button>
         </div>
-        <button class="btn" id="bContinue" style="display:none"></button>
-        <button class="btn" id="bPlay">Neues Spiel</button>
-        <button class="btn alt" id="bHelp">So geht's</button>
-        <div class="row2"><button class="btn alt" id="bScores">Bestenliste</button><button class="btn alt" id="bProfile">👤 Profil</button></div>
         <button class="linkbtn goalchip" id="menuGoal" style="display:none"></button>
-        <button class="btn alt" id="bInstall" style="display:none">📲 Als App installieren</button>
-        <button class="linkbtn" id="bFeedback">💬 Feedback geben</button>
+        <nav class="iconrow" aria-label="Weitere Bereiche">
+          <button type="button" id="bProfile"><span>👤</span>Profil</button>
+          <button type="button" id="bScores"><span>🏆</span>Bestenliste</button>
+          <button type="button" id="bHelp"><span>❓</span>So geht's</button>
+          <button type="button" id="bSettings"><span>⚙️</span>Optionen</button>
+        </nav>
+      </div></div>
+
+      <div class="overlay" id="ovSolo"><div class="card">
+        <h2>Einzelspiel</h2>
+        <p class="sub">Wähl deinen Teich:</p>
+        <div class="modes modecards" role="radiogroup" aria-label="Spielmodus">
+          <button data-mode="grow" role="radio" type="button"><span class="mc-ic">🌱</span><b>Wachsend</b><small>Das Feld wird von Level zu Level größer</small><span class="mc-rec" id="recGrow"></span></button>
+          <button data-mode="fixed" role="radio" type="button"><span class="mc-ic">🐝</span><b>Klassisch</b><small>Immer 11 × 7 Felder, Bienen ausweichen</small><span class="mc-rec" id="recFixed"></span></button>
+        </div>
+        <div class="card-foot">
+          <button class="btn" id="bContinue" type="button" style="display:none"></button>
+          <button class="btn" id="bPlay" type="button">Neues Spiel</button>
+          <button class="btn alt" type="button" data-close>Zurück</button>
+        </div>
+      </div></div>
+
+      <div class="overlay" id="ovSettings"><div class="card">
+        <h2>Optionen</h2>
+        <div class="set-list">
+          <div class="set-row"><span>🔊 Ton</span><button type="button" class="set-tog" id="bSoundSet" role="switch"></button></div>
+          <button class="set-row set-link" id="bInstall" type="button" style="display:none"><span>📲 Als App installieren</span><i>›</i></button>
+          <button class="set-row set-link" id="bFeedback" type="button"><span>💬 Feedback geben</span><i>›</i></button>
+        </div>
         <div class="legal" id="legal"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></div>
         <div class="ver" id="appVersion"></div>
+        <div class="card-foot"><button class="btn alt" type="button" data-close>Zurück</button></div>
       </div></div>
 
       <div class="overlay" id="ovHelp"><div class="card">
@@ -450,7 +564,7 @@
           <li><b>Android ohne APK:</b> In Chrome über das Menü (⋮) <b>„Zum Startbildschirm hinzufügen“</b>.</li>
           <li>Danach startet Frog Jump im Vollbild und läuft auch offline.</li>
         </ul>
-        <button class="btn alt" data-close>Zurück</button>
+        <button class="btn alt" data-close="ovSettings">Zurück</button>
       </div></div>
 
       <div class="overlay" id="ovScores"><div class="card">
@@ -479,7 +593,7 @@
         <p class="err" id="fbErr"></p>
         <p class="ok" id="fbOk"></p>
         <button class="btn" id="bFbSend">Abschicken</button>
-        <button class="btn alt" data-close>Zurück</button>
+        <button class="btn alt" data-close="ovSettings">Zurück</button>
       </div></div>
 
       <div class="overlay" id="ovDaily"><div class="card daily">
@@ -495,14 +609,17 @@
 
       <div class="overlay" id="ovProfile"><div class="card pf">
         <h2>Mein Profil</h2>
-        <div id="pfMain">
-          <section class="pf-sec">
+        <div class="tabs pf-tabs" id="pfTabs" role="tablist" style="--tabs:3">
+          <button type="button" role="tab" data-tab="me">🐸 Ich</button><button type="button" role="tab" data-tab="ach">🏅 Erfolge</button><button type="button" role="tab" data-tab="more" id="pfTabMore">🔄 Mehr</button>
+        </div>
+        <div id="pfMain" data-tab="me">
+          <section class="pf-sec" data-pftab="me">
             <label class="pf-h" for="pfName">Dein Name</label>
             <div class="pf-name"><input id="pfName" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Spitzname" enterkeyhint="done"><button class="btn" id="bPfName" type="button">Speichern</button></div>
             <p class="note">Gilt für Bestenliste, Online-Rangliste und Mehrspieler. 2–12 Zeichen: Buchstaben, Zahlen, Leerzeichen, - und _.</p>
             <p class="err" id="pfNameErr"></p><p class="ok" id="pfNameOk"></p>
           </section>
-          <section class="pf-sec" id="pfRankSec">
+          <section class="pf-sec" id="pfRankSec" data-pftab="me">
             <div class="pf-h">Frosch-Rang</div>
             <div class="pf-rank"><span class="ri" id="pfRankIcon"></span><span><b id="pfRankName"></b><small id="pfRankPts"></small></span></div>
             <div class="bar" id="pfRankBar"><i></i></div>
@@ -511,23 +628,23 @@
             <select id="pfTitle"></select>
             <p class="note">Steht unter deinem Namen, auch bei deinen Mitspielern im Mehrspieler. Jeder Erfolg ist ein Titel.</p>
           </section>
-          <section class="pf-sec" id="pfWardrobe">
+          <section class="pf-sec" id="pfWardrobe" data-pftab="me">
             <div class="pf-h">Garderobe <span id="pfHatCount"></span></div>
             <div class="wd"><canvas id="wdPrev" width="112" height="112" aria-hidden="true"></canvas><div><b id="wdName"></b><p class="note" id="wdHint"></p></div></div>
             <div class="wd-tabs" id="wdTabs" role="tablist"><button type="button" role="tab" data-tab="hat" id="wdTabHat">🎩 Hüte</button><button type="button" role="tab" data-tab="pat" id="wdTabPat">🎨 Muster</button></div>
             <div class="hats" id="pfHats"></div>
             <p class="note">Hut und Muster sehen auch deine Mitspieler im Mehrspieler. Neues gibt es für Frosch-Rang, Erfolge und tägliches Vorbeischauen.</p>
           </section>
-          <section class="pf-sec">
+          <section class="pf-sec" data-pftab="ach">
             <div class="pf-h">Erfolge <span id="pfCount"></span></div>
             <div id="pfAch"></div>
             <p class="note">Jeder Erfolg gibt Teichpunkte (Bronze 10, Silber 20, Gold 40, Diamant 80, sonst 25). Gespeichert wird nur auf diesem Gerät.</p>
           </section>
-          <section class="pf-sec" id="pfMp" style="display:none">
+          <section class="pf-sec" id="pfMp" data-pftab="more" style="display:none">
             <div class="pf-h">Mehrspieler</div>
             <div id="pfMpBody"></div>
           </section>
-          <section class="pf-sec" id="pfMove" style="display:none">
+          <section class="pf-sec" id="pfMove" data-pftab="more" style="display:none">
             <div class="pf-h">Gerät wechseln</div>
             <p class="note" style="margin-top:0">Mit einem kurzen Code nimmst du Name, Erfolge, Bestenliste, Elo-Wertung und Abzeichen auf ein anderes Gerät mit – ohne E-Mail, ohne Konto.<span id="pfLegal" style="display:none"> <a href="datenschutz.html#profil" style="color:var(--muted)">Datenschutz</a></span></p>
             <button class="btn alt" id="bPfSend" type="button">📤 Auf anderes Gerät übertragen</button>
@@ -2206,7 +2323,7 @@ const side = {
     const missing = e => e.l > cur.l ? "Level " + e.l : fmt(e.s - cur.s) + " Punkte";
     $("sideRecTitle").textContent = "Dein Rekord · " + MODES[mode];
     $("sideRec").textContent = rec ? "Level " + rec.l + " · " + fmt(rec.s) : "–";
-    $("sideRecSub").textContent = !rec ? "Dein erstes Spiel in diesem Modus"
+    $("sideRecSub").textContent = !rec ? "Dein erstes Spiel in diesem Modus" : game.state === "menu" ? "Schaffst du mehr?"
       : ranksAbove(cur, rec) ? "Neuer Rekord! 🎉" : "Noch " + missing(rec) + " bis zum Rekord";
     $("sideListTitle").textContent = this.source === "online" ? "Heute online" : "Auf diesem Gerät";
     const ol = $("sideList"); ol.textContent = "";
@@ -2252,12 +2369,24 @@ function showOverlay(id) {
   if (id === "ovMenu") {
     try { if (daily.pending && daily.show()) return; } catch (e) {}
     updateWho();
-    $("bFeedback").style.display = board.ok() ? "block" : "none";
-    const sv = store.get(saveKey(), null);
-    const b = $("bContinue");
-    if (sv && sv.level > 0) { b.style.display = "block"; b.textContent = `Weiter: Level ${sv.level + 1}`; }
-    else b.style.display = "none";
+    $("bFeedback").style.display = board.ok() ? "" : "none";
+    renderSolo();
+    try { side.refresh(); } catch (e) {}
   }
+  if (id === "ovSolo") renderSolo();
+  if (id === "ovSettings") { $("bFeedback").style.display = board.ok() ? "" : "none"; syncSound(); }
+}
+// single player: record per mode on the mode cards, "Weiter" for the chosen mode, hint on the start tile
+function renderSolo() {
+  const rec = k => (store.get(k, []).sort(byRank)[0]) || null;
+  const recText = r => r ? "🏆 Level " + r.l + " · " + fmt(r.s) : "Noch kein Rekord";
+  $("recGrow").textContent = recText(rec("scores"));
+  $("recFixed").textContent = recText(rec("scores.fixed"));
+  const sv = store.get(saveKey(), null), b = $("bContinue"), cont = !!(sv && sv.level > 0);
+  b.style.display = cont ? "block" : "none";
+  if (cont) b.textContent = `Weiter: Level ${sv.level + 1}`;
+  $("bPlay").classList.toggle("alt", cont);
+  $("soloSub").textContent = cont ? MODES[mode] + " · weiter ab Level " + (sv.level + 1) : "Wachsend oder Klassisch";
 }
 function hideOverlays() { document.querySelectorAll(".overlay").forEach(o => o.classList.remove("show")); }
 function showBanner(t, sub) { const b = $("banner"); b.innerHTML = t + (sub ? `<small>${sub}</small>` : ""); b.style.display = "block"; }
@@ -3226,14 +3355,23 @@ $("pfHats").addEventListener("click", e => {
 document.querySelectorAll("#wdTabs button").forEach(b => b.onclick = () => { wdTab = b.dataset.tab; wdPeek = null; renderWardrobe(); });
 $("bDailyGo").onclick = () => showOverlay("ovMenu");
 $("bDailyHat").onclick = () => { openProfile(); setTimeout(() => $("pfWardrobe").scrollIntoView({ block: "start", behavior: "smooth" }), 60); };
-function openProfile(focusName) {
+// profile tabs: "me" (name, rank, wardrobe), "ach" (achievements), "more" (multiplayer rating, device transfer)
+let pfTabNow = "me";
+function pfTab(t) {
+  if (t === "more" && $("pfTabMore").style.display === "none") t = "me";
+  pfTabNow = t; $("pfMain").dataset.tab = t;
+  document.querySelectorAll("#pfTabs button").forEach(b => { const on = b.dataset.tab === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+}
+document.querySelectorAll("#pfTabs button").forEach(b => b.onclick = () => pfTab(b.dataset.tab));
+function openProfile(focusName, tab) {
   $("achDetail").classList.remove("show");
   $("pfName").value = profile.name();
   $("pfNameErr").textContent = $("pfNameOk").textContent = "";
   renderAch();
   wdPeek = null; wdTab = "hat"; renderWardrobe();
   const online = board.ok();
-  $("pfMp").style.display = $("pfMove").style.display = online ? "" : "none";
+  $("pfMp").style.display = $("pfMove").style.display = $("pfTabMore").style.display = online ? "" : "none";
+  pfTab(tab === "keep" ? pfTabNow : tab || (focusName === true ? "me" : "me"));
   if (online) renderPfMp();
   $("pfLegal").style.display = $("legal").style.display === "block" ? "" : "none";
   pfView("main");
@@ -3260,7 +3398,7 @@ $("bProfile").onclick = () => openProfile();
 $("bWho").onclick = () => openProfile(true);
 $("bWhoH").onclick = () => { if (game.state === "menu" || !document.body.classList.contains("ingame")) openProfile(true); };
 updateWho();
-$("menuGoal").onclick = () => openProfile();
+$("menuGoal").onclick = () => openProfile(false, "ach");
 $("pfAch").addEventListener("click", e => { const d = e.target.closest(".ach > div"); if (d) showAchDetail(d.dataset.group || d.dataset.id); });
 $("pfAch").addEventListener("keydown", e => { const d = e.target.closest(".ach > div"); if (d && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); showAchDetail(d.dataset.group || d.dataset.id); } });
 $("achDetail").addEventListener("click", e => { if (e.target.id === "achDetail" || e.target.id === "bAdClose") $("achDetail").classList.remove("show"); });
@@ -3269,7 +3407,7 @@ renderMenuGoal();
 $("bPfName").onclick = saveProfileName;
 $("pfName").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveProfileName(); $("pfName").blur(); } });
 $("pfName").addEventListener("input", () => { $("pfNameErr").textContent = $("pfNameOk").textContent = ""; });
-document.querySelectorAll("[data-pf-back]").forEach(b => b.onclick = () => openProfile());
+document.querySelectorAll("[data-pf-back]").forEach(b => b.onclick = () => openProfile(false, "keep"));
 
 // --- transfer: old device ---
 const PF_ERRORS = {
@@ -3465,7 +3603,8 @@ window.addEventListener("keydown", e => {
   }
   if ((e.key === "Enter" || e.key === " ") && e.target && e.target.closest && e.target.closest("button, a, select, label, [tabindex]")) return;
   if (e.key === "Enter" || e.key === " ") {
-    if (game.state === "menu" && $("ovMenu").classList.contains("show")) { e.preventDefault(); game.newGame(); }
+    if (game.state === "menu" && $("ovMenu").classList.contains("show")) { e.preventDefault(); showOverlay("ovSolo"); }
+    else if (game.state === "menu" && $("ovSolo").classList.contains("show")) { e.preventDefault(); game.newGame(); }
     else if ($("ovDaily").classList.contains("show")) { e.preventDefault(); showOverlay("ovMenu"); }
   }
 });
@@ -3505,15 +3644,18 @@ stage.addEventListener("pointercancel", endSwipe);
 $("bPlay").onclick = () => game.newGame();
 $("bContinue").onclick = () => { const sv = store.get(saveKey(), null); game.newGame(sv || undefined); };
 $("bHelp").onclick = () => showOverlay("ovHelp");
+$("bSolo").onclick = () => showOverlay("ovSolo");
+$("bSettings").onclick = () => showOverlay("ovSettings");
+$("bSoundSet").onclick = () => soundBtn.click();
 $("bScores").onclick = () => showOverlay("ovScores");
 $("bInstall").onclick = () => showOverlay("ovInstall");
 // The install button only appears where the APK sits next to the game (the GitHub Pages site),
 // not inside the Android app itself or on the Claude link.
 if (location.protocol.startsWith("http")) {
-  fetch("FrogJump.apk", { method: "HEAD" }).then(r => { if (r.ok) $("bInstall").style.display = "block"; }).catch(() => {});
+  fetch("FrogJump.apk", { method: "HEAD" }).then(r => { if (r.ok) $("bInstall").style.display = ""; }).catch(() => {});
   fetch("impressum.html", { method: "HEAD" }).then(r => { if (r.ok) $("legal").style.display = "block"; }).catch(() => {});
 }
-document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => showOverlay("ovMenu"));
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => showOverlay(b.dataset.close || "ovMenu"));
 $("bResume").onclick = () => game.resume();
 $("bQuit").onclick = () => { game.state = "menu"; hideBanner(); showOverlay("ovMenu"); };
 $("bOverOk").onclick = () => finishOver("board");
@@ -3522,7 +3664,10 @@ $("bOverMenu").onclick = () => finishOver("menu");
 $("nameEdit").onclick = () => { $("nameAs").style.display = "none"; $("name").style.display = ""; $("name").focus(); $("name").select(); };
 $("bPause").onclick = () => { if (game.state === "paused") game.resume(); else game.pause(); };
 const soundBtn = $("bSound");
-const syncSound = () => { soundBtn.textContent = Sound.on ? "🔊" : "🔇"; };
+function syncSound() {
+  soundBtn.textContent = Sound.on ? "🔊" : "🔇";
+  const t = $("bSoundSet"); t.textContent = Sound.on ? "An" : "Aus"; t.classList.toggle("on", Sound.on); t.setAttribute("aria-checked", Sound.on);
+}
 soundBtn.onclick = () => { Sound.on = !Sound.on; store.set("sound", Sound.on); Sound.init(); syncSound(); };
 syncSound();
 
@@ -3574,6 +3719,8 @@ function setMode(m) {
   });
   pond.reset(4); layout();
   if ($("ovMenu").classList.contains("show")) showOverlay("ovMenu");
+  if ($("ovSolo").classList.contains("show")) renderSolo();
+  try { side.refresh(); } catch (e) {}
 }
 document.querySelectorAll(".modes button").forEach(b => b.onclick = () => setMode(b.dataset.mode));
 setMode(store.get("mode", "grow"));

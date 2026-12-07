@@ -35,6 +35,7 @@ async def main():
         await page.route("**/rest/v1/rpc/fj_submit_feedback", fake)
         await page.goto(url + "index.html")
         await page.wait_for_load_state("load")
+        await page.click("#bSettings")
         assert await page.is_visible("#bFeedback"), "feedback button missing"
         await page.click("#bFeedback")
         assert await page.is_visible("#ovFeedback")
@@ -65,6 +66,7 @@ async def main():
         await page2.route("**/mp/config.js", lambda r: r.fulfill(status=200, content_type="text/javascript", body="window.FJ_CONFIG={};"))
         await page2.goto(url + "index.html")
         await page2.wait_for_load_state("load")
+        await page2.click("#bSettings")
         assert not await page2.is_visible("#bFeedback"), "button must hide without Supabase"
         await b.close()
     httpd.shutdown()

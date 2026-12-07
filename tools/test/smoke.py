@@ -67,6 +67,7 @@ async def main():
             await page.wait_for_timeout(1200)
             await page.screenshot(path=f"/tmp/frogjump-{name}-menu.png")
             for mode in ("grow", "fixed"):
+                await page.click("#bSolo")   # start page -> single player (mode cards)
                 await page.click(f"[data-mode={mode}]")
                 await page.click("#bPlay")
                 await page.wait_for_timeout(1500)

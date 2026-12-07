@@ -157,7 +157,7 @@
     background:rgba(5,18,32,0.55); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px); }
   #mpGhostIntro.show { display:grid; animation:mpIn .25s ease-out; }
   @keyframes mpIn { from { opacity:0; transform:scale(.96); } to { opacity:1; transform:none; } }
-  #mpGhostIntro .box { max-height:100%; overflow:auto; max-width:340px; background:var(--card, #12324a); border:2px solid rgba(215,184,255,.55);
+  #mpGhostIntro .box { max-height:100%; overflow:auto; max-width:340px; background:#12324a; border:2px solid rgba(215,184,255,.55);
     border-radius:20px; padding:18px 18px 14px; text-align:left; box-shadow:0 12px 40px rgba(0,0,0,.45); }
   #mpGhostIntro h3 { margin:0 0 6px; font-size:19px; text-align:center; }
   #mpGhostIntro p { margin:6px 0; font-size:15px; line-height:1.4; color:var(--ink); }
@@ -312,9 +312,11 @@
   }
 
   // menu entry
-  const bMp = el("button", { class: "btn alt", id: "bMp", type: "button", text: "👥 Mehrspieler" });
-  const bPlay = document.getElementById("bPlay");
-  if (bPlay && bPlay.parentNode === menuCard) bPlay.insertAdjacentElement("afterend", bMp);
+  const tiles = document.getElementById("menuTiles");
+  const bMp = tiles
+    ? el("button", { class: "tile mp", id: "bMp", type: "button" }, [el("span", { class: "ti-ic", text: "👥" }), el("b", { text: "Mehrspieler" }), el("small", { text: "Mit Freunden, jeder am eigenen Handy" })])
+    : el("button", { class: "btn alt", id: "bMp", type: "button", text: "👥 Mehrspieler" });
+  if (tiles) tiles.appendChild(bMp);
   else menuCard.appendChild(bMp);
 
   // not configured

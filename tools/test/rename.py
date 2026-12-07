@@ -155,12 +155,13 @@ with sync_playwright() as p:
     D = new_page(b, 1366, 768, init="if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.setItem('frogjump.name', '\"Sebastian\"');"
                                     " localStorage.setItem('frogjump.achievements', JSON.stringify({ lvl5: 1, clean1: 2 }));"
                                     " localStorage.setItem('frogjump.eloCache', JSON.stringify({ rating: 1123, icon: '🥇' })); }")
-    check(D.is_visible("#bWhoH") and D.text_content("#whoH") == "Sebastian", "desktop header shows the player")
+    D.wait_for_function("getComputedStyle(document.querySelector('#side')).display !== 'none'")
+    check(D.text_content("#sideWho") == "Sebastian" and D.text_content("#whoH") == "Sebastian", "desktop start page: side panel shows the player")
     D.screenshot(path="/tmp/rename-menu-desktop.png")
-    D.click("#bWhoH")
+    D.click("#bWho")
     D.wait_for_selector("#ovProfile.show")
     D.click("#bPfClose")
-    D.click("#bPlay")
+    D.click("#bSolo"); D.click("#bPlay")
     D.wait_for_function("getComputedStyle(document.querySelector('#side')).display !== 'none'")
     check(D.text_content("#sideWho") == "Sebastian", "side panel: current player")
     s = D.text_content("#sideWhoSub")

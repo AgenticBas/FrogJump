@@ -121,7 +121,10 @@ with sync_playwright() as p:
     mpbox = A.text_content("#pfMpBody")
     check("Gold" in mpbox and "Platz 3" in mpbox, "Elo card with tier: " + mpbox[:60])
     check("Erster Sieg" in mpbox and "×2" in mpbox, "multiplayer badges listed")
+    check(not A.is_visible("#bPfSend"), "transfer sits in the third profile tab")
+    A.click("#pfTabs [data-tab=more]")
     check(A.is_visible("#bPfSend") and A.is_visible("#bPfGet"), "transfer buttons visible with Supabase")
+    A.click("#pfTabs [data-tab=me]")
 
     # ---------- name: validation and propagation ----------
     A.fill("#pfName", "a.b"); A.click("#bPfName")
@@ -265,6 +268,7 @@ with sync_playwright() as p:
     check(r0["name"] in A.text_content("#pfRankName") and "Teichpunkte" in A.text_content("#pfRankPts"), "rank shown in the profile")
     opts = A.evaluate("[...document.querySelectorAll('#pfTitle option')].map(o => o.value)")
     check("" in opts and "bugs" in opts and "mprounds" not in opts, "titles: only earned groups: " + str(opts))
+    A.evaluate("pfTab('me')")
     A.select_option("#pfTitle", "bugs")
     check(json.loads(ls(A, "frogjump.title")) == "bugs" and A.evaluate("ach.title()") == "Käferjäger", "title chosen and stored")
     bd = A.evaluate("FJProfile.badge()")
@@ -287,6 +291,7 @@ with sync_playwright() as p:
     A.screenshot(path="/tmp/profile-rank.png")
 
     # ---------- tap a tile: detail sheet ----------
+    A.click("#pfTabs [data-tab=ach]")
     A.click("#pfAch [data-group=bugs]")
     A.wait_for_selector("#achDetail.show")
     det = A.text_content("#achDetail")
@@ -307,6 +312,7 @@ with sync_playwright() as p:
 
     # ---------- transfer: create on A ----------
     a_dev = A.evaluate("FJBoard.device()")
+    A.click("#pfTabs [data-tab=more]")
     A.click("#bPfSend")
     A.wait_for_function("/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(document.querySelector('#pfCode').textContent)")
     code = A.text_content("#pfCode")
@@ -329,7 +335,7 @@ with sync_playwright() as p:
                          " localStorage.setItem('frogjump.scores', JSON.stringify([{ n: 'Ben', s: 900, l: 2 }])); }")
     b_dev = B.evaluate("FJBoard.device()")
     check(b_dev != a_dev, "two devices")
-    B.click("#bProfile"); B.click("#bPfGet")
+    B.click("#bProfile"); B.click("#pfTabs [data-tab=more]"); B.click("#bPfGet")
     B.fill("#pfCodeIn", "abc")
     B.click("#bPfRedeem")
     check("8 Zeichen" in B.text_content("#pfGetErr"), "short code refused locally")
@@ -361,7 +367,7 @@ with sync_playwright() as p:
 
     # single use
     C = new_page(b)
-    C.click("#bProfile"); C.click("#bPfGet"); C.fill("#pfCodeIn", code); C.click("#bPfRedeem"); C.click("#bPfRedeem")
+    C.click("#bProfile"); C.click("#pfTabs [data-tab=more]"); C.click("#bPfGet"); C.fill("#pfCodeIn", code); C.click("#bPfRedeem"); C.click("#bPfRedeem")
     C.wait_for_function("document.querySelector('#pfGetErr').textContent.length > 0")
     check("gibt es nicht" in C.text_content("#pfGetErr"), "code works only once")
 
@@ -393,6 +399,8 @@ with sync_playwright() as p:
     E.route("**/mp/config.js", lambda r: r.fulfill(status=200, content_type="text/javascript", body="window.FJ_CONFIG={};"))
     E.goto(URL); E.wait_for_load_state("load")
     E.click("#bProfile")
+    check(not E.is_visible("#pfTabMore"), "without Supabase: no 'Mehr' tab")
+    E.click("#pfTabs [data-tab=ach]")
     check(E.is_visible("#pfAch") and not E.is_visible("#pfMp") and not E.is_visible("#pfMove"), "without Supabase: no online parts")
     E.click("#bPfClose")
     E.screenshot(path="/tmp/profile-menu-mobile.png")
