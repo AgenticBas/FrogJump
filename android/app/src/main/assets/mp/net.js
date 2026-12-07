@@ -51,7 +51,8 @@
     var i = typeof b.i === "string" ? Array.from(b.i).slice(0, 4).join("") : "";
     var t = typeof b.t === "string" ? b.t.replace(/[\u0000-\u001f<>]/g, "").slice(0, 20) : "";
     var h = typeof b.h === "string" && /^[a-z]{2,12}$/.test(b.h) ? b.h : "";   // hat id (wardrobe)
-    return i || t || h ? { i: i, t: t, h: h } : null;
+    var p = typeof b.p === "string" && /^[a-z]{2,12}$/.test(b.p) ? b.p : "";   // pattern id (wardrobe)
+    return i || t || h || p ? { i: i, t: t, h: h, p: p } : null;
   }
   var RESERVED = { players: 1, host: 1, connection: 1, _b: 1 };
   // Events where only the newest message matters: excess messages are coalesced (the latest one is

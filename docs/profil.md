@@ -107,7 +107,7 @@ Konzept: Claude-Doc „FrogJump: Belohnungen und täglicher Login“. Test: `too
   Einladungslink (`?raum=`, `daily.hold`); dann wartet sie auf den nächsten Besuch im Menü.
 - Ein verpasster Tag setzt die Serie auf 1 („Neue Serie“). Joker gibt es noch nicht (Paket 2).
 
-**Garderobe** (`HATS`, `wardrobe`, Abschnitt `#pfWardrobe` im Profil):
+**Garderobe** (`HATS`, `PATS`, `wardrobe`, Abschnitt `#pfWardrobe` im Profil, Reiter Hüte/Muster):
 - 16 Hüte, gezeichnet auf dem Canvas (`drawHat`, Brillen `drawEyewear` innerhalb von `drawFrog`), keine Bilddateien. Ob ein Hut gehört, wird
   berechnet (`has()`): Schirmmütze immer; Seerosenblatt/Zylinder/Stierhörner/Goldene Krone ab Rang 1–4; Bienen-Fühler `classic20`,
   Blütenkranz `clean5`, Käferhelm `bugs250`, Partyhut `mp10`, Gespenster-Kapuze `ghost50`, Schlafmütze `night`, Pixelbrille `nostalgia`;
@@ -117,7 +117,13 @@ Konzept: Claude-Doc „FrogJump: Belohnungen und täglicher Login“. Test: `too
 - Der Hut sitzt auf dem Kopf und dreht mit der Blickrichtung mit (`drawFrog(…, hat)`), auch bei „Autsch!“. Im Mehrspieler: `FJProfile.badge().hat`
   → Presence `badge.h`, Peers und Snapshots tragen `hat` (siehe `docs/mp-contract.md`). Der Führende hat statt der Krone einen goldenen Ring (`drawLeaderRing`), in Listen 🏆.
 - Profil-Übertragung: `wardrobe: { hat, got }` im Payload, `wardrobe.merge()` (Event-Hüte vereinigt, Hut nur übernommen, wenn lokal keiner gewählt ist).
-- Neuer Hut: Eintrag in `HATS` (`id` nur a–z, 2–12 Zeichen, sonst filtert der Mehrspieler ihn weg) und ein `case` in `drawHat`; Test `daily.py` zeichnet alle.
+- Hüte mit Verläufen, Glanzlicht und Schatten (Helfer `hatLin`, `hatRad`, `hatShine`, `hatShadow`, `hatFluff`); Fühler, Propeller, Geist, Mützenzipfel bewegen sich leicht.
+- **Muster** (Reiter „🎨 Muster“, `PATS`, `drawPattern` in `drawFrog`, auf den Rücken geclippt, Froschfarbe bleibt erhalten, damit man sich im Mehrspieler
+  an der Farbe erkennt): Punkte (Standard), Tupfen `jumps1000`, Streifen `lvl10`, Herzchen `days10`, Zebra `classic10`, Sterne `allblue3`,
+  Tarnfleck `score100k`, Leopard `fast`, Sternenstaub `mpwin5`, Regenbogen `allround`, Goldglanz `win`. Gewählt in `wardrobe.data.pat`, im Mehrspieler `badge.p`.
+- Kacheln zeigen kleine Frösche mit dem jeweiligen Hut/Muster (`drawFrogInto`, tauscht kurz `ctx`/`cell`); gesperrte blass mit 🔒, geheime Hüte bleiben verborgen.
+  `seen` enthält Hut-IDs und `p:`-Muster-IDs; mehr als 2 neue Sachen auf einmal → eine Sammel-Karte.
+- Neuer Hut/neues Muster: Eintrag in `HATS`/`PATS` (`id` nur a–z, 2–12 Zeichen, sonst filtert der Mehrspieler sie weg) und ein `case` in `drawHat`/`drawPattern`; Test `daily.py` zeichnet alle.
 
 ## Stufe 2: Profil auf ein anderes Gerät mitnehmen (nur mit Supabase)
 1. Altes Gerät: „📤 Auf anderes Gerät übertragen“ → `FJBoard.profileCreate(payload)` → `fj_profile_code_create`.

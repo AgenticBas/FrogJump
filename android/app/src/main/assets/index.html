@@ -304,12 +304,15 @@
   .wd canvas { width: 112px; height: 112px; border-radius: 50%; background: radial-gradient(circle at 50% 60%, #2f6f3a, #173a2a); flex: none; }
   .wd b { font-size: 18px; color: var(--gold); }
   .wd .note { margin: 4px 0 0; }
-  .hats { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+  .hats { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
   .hats button { position: relative; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; background: rgba(255,255,255,0.06); color: var(--ink);
     font: inherit; font-size: 11px; padding: 6px 2px 5px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.15; }
-  .hats button .ic { font-size: 24px; line-height: 1.1; }
+  .hats button canvas { width: 58px; height: 58px; margin: -4px 0 -6px; }
+  .wd-tabs { display: flex; gap: 6px; margin: 4px 0 8px; }
+  .wd-tabs button { flex: 1; border: 0; border-radius: 12px; padding: 9px 6px; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted);
+    background: rgba(255,255,255,0.06); cursor: pointer; }
+  .wd-tabs button.on { color: var(--ink); background: rgba(108,194,74,0.25); box-shadow: inset 0 0 0 2px var(--green); }
   .hats button > span:last-child { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
-  .hats button.lock .ic { filter: grayscale(1); opacity: .35; }
   .hats button.lock::after { content: "🔒"; position: absolute; right: 3px; top: 2px; font-size: 11px; }
   .hats button.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: rgba(255,207,63,0.12); }
   .hats button.peek { border-color: rgba(255,255,255,0.45); }
@@ -490,8 +493,9 @@
           <section class="pf-sec" id="pfWardrobe">
             <div class="pf-h">Garderobe <span id="pfHatCount"></span></div>
             <div class="wd"><canvas id="wdPrev" width="112" height="112" aria-hidden="true"></canvas><div><b id="wdName"></b><p class="note" id="wdHint"></p></div></div>
+            <div class="wd-tabs" id="wdTabs" role="tablist"><button type="button" role="tab" data-tab="hat" id="wdTabHat">🎩 Hüte</button><button type="button" role="tab" data-tab="pat" id="wdTabPat">🎨 Muster</button></div>
             <div class="hats" id="pfHats"></div>
-            <p class="note">Deinen Hut sehen auch deine Mitspieler im Mehrspieler. Neue Hüte gibt es für Frosch-Rang, Erfolge und tägliches Vorbeischauen.</p>
+            <p class="note">Hut und Muster sehen auch deine Mitspieler im Mehrspieler. Neues gibt es für Frosch-Rang, Erfolge und tägliches Vorbeischauen.</p>
           </section>
           <section class="pf-sec">
             <div class="pf-h">Erfolge <span id="pfCount"></span></div>
@@ -1336,7 +1340,7 @@ const FROG_COLORS = [
 ];
 const frogColor = c => FROG_COLORS[c] || FROG_COLORS[0];
 
-function drawFrog(x, y, dir, hopT, alpha = 1, color = 0, hat = "") {
+function drawFrog(x, y, dir, hopT, alpha = 1, color = 0, hat = "", pat = "") {
   const s = cell * 0.36;
   const ang = { up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 }[dir];
   const hop = Math.sin(Math.PI * hopT);
@@ -1353,9 +1357,12 @@ function drawFrog(x, y, dir, hopT, alpha = 1, color = 0, hat = "") {
   }
   ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(0, s * 0.12, s * 0.62, s * 0.72, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = belly; ctx.beginPath(); ctx.ellipse(0, s * 0.25, s * 0.32, s * 0.38, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = dark;
-  for (const [px, py, pr] of [[-0.25, 0.45, 0.09], [0.3, 0.3, 0.07], [0.05, 0.62, 0.06]]) {
-    ctx.beginPath(); ctx.arc(px * s, py * s, pr * s, 0, Math.PI * 2); ctx.fill();
+  if (pat && pat !== "spots" && PATS_BY[pat]) drawPattern(pat, s, { dark, body, belly });
+  else {
+    ctx.fillStyle = dark;
+    for (const [px, py, pr] of [[-0.25, 0.45, 0.09], [0.3, 0.3, 0.07], [0.05, 0.62, 0.06]]) {
+      ctx.beginPath(); ctx.arc(px * s, py * s, pr * s, 0, Math.PI * 2); ctx.fill();
+    }
   }
   for (const sx of [-1, 1]) {                             // eyes
     ctx.fillStyle = body; ctx.beginPath(); ctx.arc(sx * s * 0.32, -s * 0.5, s * 0.25, 0, Math.PI * 2); ctx.fill();
@@ -1467,7 +1474,7 @@ function drawFx() {
       }
       ctx.restore();
     } else if (e.kind === "sting") {
-      if (k < 0.7) drawFrog(cx, cy, pond.dir, 0, (1 - k / 0.7) * (Math.floor(e.age / 5) % 2 ? 0.3 : 1), mp.active ? mp.color : 0, wardrobe.current());
+      if (k < 0.7) drawFrog(cx, cy, pond.dir, 0, (1 - k / 0.7) * (Math.floor(e.age / 5) % 2 ? 0.3 : 1), mp.active ? mp.color : 0, wardrobe.current(), wardrobe.pattern());
       ctx.save(); ctx.globalAlpha = 1 - k;
       ctx.font = `800 ${Math.max(14, Math.round(cell * 0.36))}px sans-serif`; ctx.textAlign = "center";
       ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,20,40,0.8)";
@@ -1497,7 +1504,7 @@ function render() {
     const [ax, ay] = center(f.ox, f.oy), [bx, by] = center(f.x, f.y);
     const fx = lerp(ax, bx, t), fy = lerp(ay, by, t), mark = mp.active && mp.peers.length > 0;
     if (mark) drawOwnMark(fx, fy, false);
-    drawFrogMP(fx, fy, pond.dir, f.t < 1 ? f.t : 0, game.buzzed() ? game.buzzUntil : 0, mp.active && mp.leader, mp.active ? mp.color : 0, wardrobe.current());
+    drawFrogMP(fx, fy, pond.dir, f.t < 1 ? f.t : 0, game.buzzed() ? game.buzzUntil : 0, mp.active && mp.leader, mp.active ? mp.color : 0, wardrobe.current(), wardrobe.pattern());
     if (mark) drawOwnMark(fx, fy, true);
   }
   for (const b of pond.bees) if (b.alive) drawBee(b);
@@ -1530,7 +1537,7 @@ function drawPeers() {
     const [cx, cy] = center(q.x + off, q.y);
     ctx.save(); ctx.globalAlpha = PEER_LOOKS[peerLook()];
     if (off) { ctx.translate(cx, cy); ctx.scale(0.8, 0.8); ctx.translate(-cx, -cy); }
-    drawFrogMP(cx, cy, p.dir || "up", 0, 0, !!p.crown, p.color | 0, p.hat || "");
+    drawFrogMP(cx, cy, p.dir || "up", 0, 0, !!p.crown, p.color | 0, p.hat || "", p.pat || "");
     ctx.restore();
   }
   ctx.save();
@@ -1551,11 +1558,11 @@ function drawPeers() {
 
 /* ---------------------- multiplayer: drawing helpers ---------------------- */
 // Frog with optional buzz effect (shaking + "bzzz") and leader crown.
-function drawFrogMP(x, y, dir, hopT, buzzUntil, crown, color = 0, hat = "") {
+function drawFrogMP(x, y, dir, hopT, buzzUntil, crown, color = 0, hat = "", pat = "") {
   const buzz = buzzUntil && Date.now() < buzzUntil;
   if (buzz) x += Math.sin(view.time * 1.9) * cell * 0.06;
   if (crown) drawLeaderRing(x, y);
-  drawFrog(x, y, dir, hopT, 1, color, hat);
+  drawFrog(x, y, dir, hopT, 1, color, hat, pat);
   const lift = Math.sin(Math.PI * hopT) * cell * 0.18 + (hat && !HAT_EYES.has(hat) ? cell * 0.18 : 0);
   if (buzz) {
     ctx.save();
@@ -1586,102 +1593,217 @@ function drawCrown(x, y, still) {
 const HAT_EYES = new Set(["pixel", "goggles"]);
 function hatPath(pts) { ctx.beginPath(); pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath(); }
 function hatFill(fill, stroke, lw) { ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.stroke(); } }
+function hatLin(y0, y1, ...cs) { const g = ctx.createLinearGradient(0, y0, 0, y1); cs.forEach((c, i) => g.addColorStop(i / (cs.length - 1), c)); return g; }
+function hatLinX(x0, x1, ...cs) { const g = ctx.createLinearGradient(x0, 0, x1, 0); cs.forEach((c, i) => g.addColorStop(i / (cs.length - 1), c)); return g; }
+function hatRad(x, y, r, c0, c1) { const g = ctx.createRadialGradient(x, y, r * 0.05, x, y, r); g.addColorStop(0, c0); g.addColorStop(1, c1); return g; }
+function hatShine(x, y, rx, ry, rot = 0, a = 0.4) { ctx.save(); ctx.globalAlpha *= a; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+function hatShadow(s, w = 0.85) { ctx.save(); ctx.fillStyle = "rgba(0,25,15,0.3)"; ctx.beginPath(); ctx.ellipse(0, s * 0.14, s * w, s * 0.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+// fluffy band (fur, pompom): overlapping circles with a soft shade
+function hatFluff(pts, r, c = "#fbfbfb", sh = "#cfd6dc") {
+  for (const [px, py] of pts) { ctx.beginPath(); ctx.arc(px, py + r * 0.15, r, 0, Math.PI * 2); ctx.fillStyle = sh; ctx.fill(); }
+  for (const [px, py] of pts) { ctx.beginPath(); ctx.arc(px, py, r * 0.92, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill(); }
+}
+function hatBand(s, y, w, r) { const pts = []; for (let k = 0; k <= 6; k++) pts.push([-w + k * w / 3, y + Math.sin(k * 1.7) * r * 0.15]); hatFluff(pts, r); }
+function hatPom(x, y, r) { hatFluff([[x - r * 0.35, y], [x + r * 0.35, y], [x, y - r * 0.35], [x, y + r * 0.25]], r * 0.62); hatShine(x - r * 0.25, y - r * 0.3, r * 0.22, r * 0.15, -0.5, 0.6); }
+function flower5(x, y, r, petal, mid) {
+  ctx.fillStyle = petal;
+  for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5 - Math.PI / 2; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.5, 0, Math.PI * 2); ctx.fill(); }
+  ctx.beginPath(); ctx.arc(x, y, r * 0.38, 0, Math.PI * 2); ctx.fillStyle = mid; ctx.fill();
+}
 function drawHat(id, x, y) {
   if (!id || HAT_EYES.has(id) || !HATS_BY[id]) return;
-  const s = Math.max(5, cell * 0.17), lw = Math.max(1, s * 0.12), t = view.time;
-  ctx.save(); ctx.translate(x, y);
+  const s = Math.max(6, cell * 0.19), lw = Math.max(1, s * 0.09), t = view.time;
+  ctx.save(); ctx.translate(x, y); ctx.lineJoin = "round"; ctx.lineCap = "round";
   switch (id) {
-    case "cap":
-      ctx.beginPath(); ctx.ellipse(s * 0.55, s * 0.05, s * 0.75, s * 0.2, 0, 0, Math.PI * 2); hatFill("#c62f2f", "#7d1717", lw);
-      ctx.beginPath(); ctx.arc(0, s * 0.05, s * 0.7, Math.PI, 0); ctx.closePath(); hatFill("#e8433f", "#7d1717", lw);
-      ctx.beginPath(); ctx.arc(0, -s * 0.66, s * 0.12, 0, Math.PI * 2); hatFill("#7d1717");
+    case "cap": {
+      hatShadow(s);
+      ctx.beginPath(); ctx.ellipse(s * 0.62, s * 0.06, s * 0.78, s * 0.22, 0.05, 0, Math.PI * 2); hatFill(hatLin(-s * 0.1, s * 0.3, "#d8392f", "#7a1610"), "#5e0f0a", lw);
+      ctx.beginPath(); ctx.arc(0, s * 0.06, s * 0.74, Math.PI, 0); ctx.closePath(); hatFill(hatRad(-s * 0.25, -s * 0.5, s * 1.1, "#ff7a6b", "#b51f1a"), "#5e0f0a", lw);
+      ctx.strokeStyle = "rgba(80,10,8,0.45)"; ctx.lineWidth = Math.max(0.8, s * 0.05);
+      for (const a of [-0.5, 0, 0.5]) { ctx.beginPath(); ctx.moveTo(0, -s * 0.68); ctx.quadraticCurveTo(a * s * 0.9, -s * 0.35, a * s * 1.25, s * 0.06); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(-s * 0.05, -s * 0.28, s * 0.2, 0, Math.PI * 2); hatFill("#fff");
+      ctx.beginPath(); ctx.arc(-s * 0.05, -s * 0.28, s * 0.11, 0, Math.PI * 2); hatFill("#4caf35");
+      ctx.beginPath(); ctx.arc(0, -s * 0.72, s * 0.11, 0, Math.PI * 2); hatFill("#7a1610");
+      hatShine(-s * 0.35, -s * 0.45, s * 0.22, s * 0.1, -0.7);
       break;
-    case "lily":
-      ctx.rotate(-0.15);
-      ctx.beginPath(); ctx.ellipse(0, 0, s * 1.05, s * 0.4, 0, 0.35, Math.PI * 2 - 0.05); ctx.lineTo(0, 0); ctx.closePath(); hatFill("#58b947", "#2d6f22", lw);
-      for (let k = 0; k < 6; k++) {
-        ctx.save(); ctx.translate(-s * 0.15, -s * 0.2); ctx.rotate(k * Math.PI / 3);
-        ctx.beginPath(); ctx.ellipse(0, -s * 0.22, s * 0.11, s * 0.24, 0, 0, Math.PI * 2); hatFill("#ff9fcf"); ctx.restore();
-      }
-      ctx.beginPath(); ctx.arc(-s * 0.15, -s * 0.2, s * 0.1, 0, Math.PI * 2); hatFill("#ffd84a");
-      break;
-    case "tophat":
-      ctx.beginPath(); ctx.ellipse(0, 0, s * 1.0, s * 0.22, 0, 0, Math.PI * 2); hatFill("#1d1d24", "#000", lw);
-      hatPath([[-s * 0.6, 0], [-s * 0.55, -s * 1.35], [s * 0.55, -s * 1.35], [s * 0.6, 0]]); hatFill("#24242d", "#000", lw);
-      hatPath([[-s * 0.59, -s * 0.18], [-s * 0.58, -s * 0.42], [s * 0.58, -s * 0.42], [s * 0.59, -s * 0.18]]); hatFill("#c8323a");
-      break;
-    case "horns":
-      for (const d of [-1, 1]) {
-        ctx.beginPath(); ctx.moveTo(d * s * 0.35, 0);
-        ctx.quadraticCurveTo(d * s * 1.25, -s * 0.05, d * s * 1.05, -s * 1.0);
-        ctx.quadraticCurveTo(d * s * 0.95, -s * 0.35, d * s * 0.2, -s * 0.3); ctx.closePath(); hatFill("#f1e6c8", "#8c7a52", lw);
-      }
-      break;
-    case "crown":
-      drawCrown(0, -s * 0.45, true);
-      break;
-    case "antenna":
-      ctx.strokeStyle = "#1b1b1b"; ctx.lineWidth = Math.max(1, s * 0.13); ctx.lineCap = "round";
-      for (const d of [-1, 1]) {
-        const wob = Math.sin(t * 0.15 + d) * s * 0.08;
-        ctx.beginPath(); ctx.moveTo(d * s * 0.22, 0); ctx.quadraticCurveTo(d * s * 0.3, -s * 0.8, d * s * 0.6 + wob, -s * 1.15); ctx.stroke();
-        ctx.beginPath(); ctx.arc(d * s * 0.6 + wob, -s * 1.15, s * 0.2, 0, Math.PI * 2); hatFill("#ffcf3f", "#1b1b1b", lw);
-      }
-      break;
-    case "flowers":
-      ctx.beginPath(); ctx.ellipse(0, -s * 0.05, s * 0.85, s * 0.22, 0, 0, Math.PI * 2); ctx.strokeStyle = "#3f8f2c"; ctx.lineWidth = Math.max(1, s * 0.16); ctx.stroke();
-      ["#ff7fb8", "#fff", "#ffd84a", "#b98cff", "#ff7fb8", "#fff"].forEach((c, k) => {
-        const a = Math.PI + (k + 0.5) * Math.PI / 6;
-        const fx = Math.cos(a) * s * 0.85, fy = -s * 0.05 + Math.sin(a) * s * 0.22 - s * 0.08;
-        ctx.beginPath(); ctx.arc(fx, fy, s * 0.21, 0, Math.PI * 2); hatFill(c, "rgba(0,0,0,0.25)", Math.max(0.8, s * 0.06));
-        ctx.beginPath(); ctx.arc(fx, fy, s * 0.07, 0, Math.PI * 2); hatFill("#e68a00");
-      });
-      break;
-    case "bughelm":
-      ctx.beginPath(); ctx.arc(0, s * 0.05, s * 0.75, Math.PI, 0); ctx.closePath(); hatFill("#e23b2e", "#5a0f0a", lw);
-      ctx.strokeStyle = "#1b1b1b"; ctx.lineWidth = Math.max(1, s * 0.1); ctx.beginPath(); ctx.moveTo(0, s * 0.05); ctx.lineTo(0, -s * 0.7); ctx.stroke();
-      for (const [px, py] of [[-0.4, -0.25], [0.4, -0.25], [-0.2, -0.5], [0.22, -0.5]]) { ctx.beginPath(); ctx.arc(px * s, py * s, s * 0.11, 0, Math.PI * 2); hatFill("#1b1b1b"); }
-      break;
-    case "party":
-      ctx.rotate(0.18);
-      hatPath([[-s * 0.6, 0], [0, -s * 1.5], [s * 0.6, 0]]); hatFill("#4aa3ff", "#1f5fa8", lw);
-      ctx.save(); ctx.clip();
-      ctx.fillStyle = "#ffcf3f"; for (let k = 0; k < 3; k++) ctx.fillRect(-s, -s * (0.25 + k * 0.45), s * 2, s * 0.16);
+    }
+    case "lily": {
+      hatShadow(s, 0.95);
+      ctx.save(); ctx.rotate(-0.12);
+      ctx.beginPath(); ctx.ellipse(0, 0, s * 1.08, s * 0.42, 0, 0.32, Math.PI * 2 - 0.02); ctx.lineTo(0, 0); ctx.closePath();
+      hatFill(hatRad(-s * 0.3, -s * 0.15, s * 1.2, "#8ee06b", "#2f8a26"), "#1f5e19", lw);
+      ctx.strokeStyle = "rgba(25,80,20,0.55)"; ctx.lineWidth = Math.max(0.7, s * 0.045);
+      for (let k = 0; k < 7; k++) { const a = 0.5 + k * 0.82; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * s * 0.95, Math.sin(a) * s * 0.36); ctx.stroke(); }
+      hatShine(-s * 0.45, -s * 0.15, s * 0.3, s * 0.08, -0.1, 0.3);
       ctx.restore();
-      ctx.beginPath(); ctx.arc(0, -s * 1.5, s * 0.2, 0, Math.PI * 2); hatFill("#ff6fb5");
+      const fx = -s * 0.2, fy = -s * 0.32;
+      ctx.fillStyle = "#e86aa8"; for (let k = 0; k < 8; k++) { ctx.save(); ctx.translate(fx, fy); ctx.rotate(k * Math.PI / 4); ctx.beginPath(); ctx.ellipse(0, -s * 0.26, s * 0.1, s * 0.25, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      ctx.fillStyle = "#ffc2df"; for (let k = 0; k < 6; k++) { ctx.save(); ctx.translate(fx, fy - s * 0.04); ctx.rotate(k * Math.PI / 3 + 0.3); ctx.beginPath(); ctx.ellipse(0, -s * 0.17, s * 0.08, s * 0.18, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      ctx.beginPath(); ctx.arc(fx, fy - s * 0.04, s * 0.1, 0, Math.PI * 2); hatFill("#ffd84a", "#d19a00", Math.max(0.6, lw * 0.6));
+      ctx.beginPath(); ctx.arc(s * 0.55, -s * 0.06, s * 0.08, 0, Math.PI * 2); hatFill("rgba(210,240,255,0.9)"); hatShine(s * 0.53, -s * 0.09, s * 0.03, s * 0.02, 0, 0.9);
       break;
+    }
+    case "tophat": {
+      hatShadow(s, 1.0);
+      ctx.rotate(-0.07);
+      ctx.beginPath(); ctx.ellipse(0, 0, s * 1.02, s * 0.24, 0, 0, Math.PI * 2); hatFill(hatLin(-s * 0.2, s * 0.25, "#4a4a58", "#111117"), "#000", lw);
+      hatPath([[-s * 0.6, -s * 0.02], [-s * 0.56, -s * 1.42], [s * 0.56, -s * 1.42], [s * 0.6, -s * 0.02]]);
+      hatFill(hatLinX(-s * 0.6, s * 0.6, "#2b2b35", "#55556a", "#22222b", "#121218"), "#000", lw);
+      ctx.beginPath(); ctx.ellipse(0, -s * 1.42, s * 0.56, s * 0.14, 0, 0, Math.PI * 2); hatFill("#3a3a48", "#000", lw);
+      hatPath([[-s * 0.6, -s * 0.16], [-s * 0.585, -s * 0.44], [s * 0.585, -s * 0.44], [s * 0.6, -s * 0.16]]); hatFill(hatLin(-s * 0.44, -s * 0.16, "#ef4a52", "#9c1d25"));
+      ctx.beginPath(); ctx.rect(s * 0.18, -s * 0.47, s * 0.2, s * 0.34); hatFill("rgba(0,0,0,0)", "#ffcf3f", Math.max(1, s * 0.06));
+      hatShine(-s * 0.32, -s * 0.85, s * 0.06, s * 0.4, 0, 0.3);
+      break;
+    }
+    case "horns": {
+      ctx.beginPath(); ctx.ellipse(0, s * 0.02, s * 0.5, s * 0.22, 0, Math.PI, 0); hatFill(hatLin(-s * 0.2, s * 0.05, "#a0683a", "#5f3a1d"));
+      for (const d of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(d * s * 0.32, -s * 0.02);
+        ctx.bezierCurveTo(d * s * 1.15, -s * 0.05, d * s * 1.3, -s * 0.6, d * s * 1.0, -s * 1.15);
+        ctx.bezierCurveTo(d * s * 1.0, -s * 0.6, d * s * 0.75, -s * 0.38, d * s * 0.22, -s * 0.36); ctx.closePath();
+        hatFill(hatLinX(d * s * 0.2, d * s * 1.2, "#fff6dc", "#e8d3a2", "#9b7b47"), "#6e5530", lw);
+        ctx.strokeStyle = "rgba(110,85,48,0.6)"; ctx.lineWidth = Math.max(0.7, s * 0.05);
+        for (const k of [0.55, 0.75]) { ctx.beginPath(); ctx.moveTo(d * s * k, -s * 0.05 - (k - 0.5) * s * 0.4); ctx.lineTo(d * s * (k - 0.05), -s * 0.35 - (k - 0.5) * s * 0.3); ctx.stroke(); }
+        hatShine(d * s * 0.7, -s * 0.2, s * 0.18, s * 0.05, d * -0.3, 0.45);
+      }
+      break;
+    }
+    case "crown": {
+      hatShadow(s);
+      const pts = [[-s * 0.9, s * 0.05], [-s * 0.95, -s * 0.75], [-s * 0.48, -s * 0.32], [0, -s * 1.0], [s * 0.48, -s * 0.32], [s * 0.95, -s * 0.75], [s * 0.9, s * 0.05]];
+      hatPath(pts); hatFill(hatLinX(-s, s, "#ffe27a", "#ffc21a", "#ffdf6b", "#d98f00"), "#9a5b00", lw);
+      ctx.beginPath(); ctx.rect(-s * 0.9, -s * 0.18, s * 1.8, s * 0.24); hatFill(hatLin(-s * 0.18, s * 0.06, "#ffeaa0", "#d08a00"), "#9a5b00", lw);
+      for (const [px, py] of [[-s * 0.95, -s * 0.75], [0, -s * 1.0], [s * 0.95, -s * 0.75]]) { ctx.beginPath(); ctx.arc(px, py, s * 0.11, 0, Math.PI * 2); hatFill("#fffaf0", "#c9b48a", Math.max(0.6, lw * 0.6)); }
+      ctx.beginPath(); ctx.arc(0, -s * 0.06, s * 0.13, 0, Math.PI * 2); hatFill(hatRad(-s * 0.04, -s * 0.1, s * 0.15, "#ff8a8a", "#c0102a"));
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(d * s * 0.5, -s * 0.06, s * 0.1, s * 0.08, 0, 0, Math.PI * 2); hatFill(hatRad(d * s * 0.48, -s * 0.1, s * 0.12, "#9fd9ff", "#1a6fd0")); }
+      hatShine(-s * 0.55, -s * 0.45, s * 0.08, s * 0.25, 0.3, 0.45);
+      break;
+    }
+    case "antenna": {
+      ctx.save(); ctx.beginPath(); ctx.ellipse(0, s * 0.02, s * 0.62, s * 0.17, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.fillStyle = "#1b1b1b"; ctx.fillRect(-s, -s, s * 2, s * 2);
+      ctx.fillStyle = "#ffcf3f"; for (let k = -3; k <= 3; k += 2) ctx.fillRect(k * s * 0.17 - s * 0.08, -s, s * 0.17, s * 2);
+      ctx.restore();
+      for (const d of [-1, 1]) {
+        const wob = Math.sin(t * 0.15 + d) * s * 0.1;
+        ctx.strokeStyle = "#1b1b1b"; ctx.lineWidth = Math.max(1.2, s * 0.12);
+        ctx.beginPath(); ctx.moveTo(d * s * 0.25, -s * 0.05); ctx.bezierCurveTo(d * s * 0.2, -s * 0.6, d * s * 0.55, -s * 0.85, d * s * 0.65 + wob, -s * 1.2); ctx.stroke();
+        const bx = d * s * 0.65 + wob, by = -s * 1.24;
+        ctx.beginPath(); ctx.arc(bx, by, s * 0.24, 0, Math.PI * 2); hatFill(hatRad(bx - s * 0.08, by - s * 0.08, s * 0.3, "#fff1a0", "#f0a800"), "#1b1b1b", lw);
+        ctx.save(); ctx.beginPath(); ctx.arc(bx, by, s * 0.24, 0, Math.PI * 2); ctx.clip(); ctx.fillStyle = "#1b1b1b"; ctx.fillRect(bx - s * 0.3, by - s * 0.03, s * 0.6, s * 0.09); ctx.restore();
+        hatShine(bx - s * 0.08, by - s * 0.1, s * 0.07, s * 0.04, -0.6, 0.8);
+      }
+      break;
+    }
+    case "flowers": {
+      const ring = (a, back) => [Math.cos(a) * s * 0.86, -s * 0.06 + Math.sin(a) * s * 0.24 + (back ? -s * 0.02 : 0)];
+      ctx.beginPath(); ctx.ellipse(0, -s * 0.06, s * 0.86, s * 0.24, 0, 0, Math.PI * 2); ctx.strokeStyle = "#2f7d22"; ctx.lineWidth = Math.max(1.2, s * 0.13); ctx.stroke();
+      ctx.fillStyle = "#4fae38";
+      for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + 0.26, [lx, ly] = ring(a); ctx.beginPath(); ctx.ellipse(lx, ly, s * 0.14, s * 0.06, a + 1.2, 0, Math.PI * 2); ctx.fill(); }
+      const cols = [["#ff7fb8", "#ffd84a"], ["#fff", "#ffb020"], ["#b98cff", "#fff1a0"], ["#ffd84a", "#e67e00"], ["#ff9b6a", "#fff"]];
+      for (let k = 0; k < 5; k++) { const a = Math.PI + 0.2 + k * 0.68, [fx, fy] = ring(a, true); ctx.globalAlpha = 0.85; flower5(fx, fy, s * 0.17, cols[k][0], cols[k][1]); ctx.globalAlpha = 1; }
+      for (let k = 0; k < 4; k++) { const a = 0.45 + k * 0.75, [fx, fy] = ring(a); flower5(fx, fy, s * 0.23, cols[(k + 2) % 5][0], cols[(k + 2) % 5][1]); }
+      break;
+    }
+    case "bughelm": {
+      hatShadow(s);
+      ctx.strokeStyle = "#1b1b1b"; ctx.lineWidth = Math.max(1, s * 0.07);
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * s * 0.2, -s * 0.7); ctx.quadraticCurveTo(d * s * 0.35, -s * 1.1, d * s * 0.6, -s * 1.08); ctx.stroke(); ctx.beginPath(); ctx.arc(d * s * 0.6, -s * 1.08, s * 0.07, 0, Math.PI * 2); hatFill("#1b1b1b"); }
+      ctx.beginPath(); ctx.arc(0, s * 0.06, s * 0.8, Math.PI, 0); ctx.closePath(); hatFill(hatRad(-s * 0.3, -s * 0.5, s * 1.2, "#ff7b62", "#c3170c"), "#4a0b06", lw);
+      ctx.save(); ctx.beginPath(); ctx.arc(0, s * 0.06, s * 0.8, Math.PI, 0); ctx.closePath(); ctx.clip();
+      ctx.beginPath(); ctx.ellipse(0, s * 0.08, s * 0.5, s * 0.26, 0, Math.PI, 0); hatFill("#1b1b1b");
+      ctx.restore();
+      ctx.strokeStyle = "#1b1b1b"; ctx.lineWidth = Math.max(1, s * 0.08); ctx.beginPath(); ctx.moveTo(0, -s * 0.18); ctx.lineTo(0, -s * 0.74); ctx.stroke();
+      for (const [px, py, pr] of [[-0.45, -0.3, 0.13], [0.45, -0.3, 0.13], [-0.25, -0.56, 0.1], [0.27, -0.56, 0.1], [-0.62, -0.05, 0.08], [0.62, -0.05, 0.08]]) { ctx.beginPath(); ctx.arc(px * s, py * s, pr * s, 0, Math.PI * 2); hatFill("#1b1b1b"); }
+      hatShine(-s * 0.4, -s * 0.55, s * 0.2, s * 0.09, -0.7, 0.5);
+      break;
+    }
+    case "party": {
+      hatShadow(s, 0.65);
+      ctx.save(); ctx.rotate(0.2);
+      hatPath([[-s * 0.6, 0], [0, -s * 1.6], [s * 0.6, 0]]); hatFill(hatLinX(-s * 0.6, s * 0.6, "#7ec4ff", "#2f86e0", "#1a5aa8"), "#123f78", lw);
+      ctx.save(); hatPath([[-s * 0.6, 0], [0, -s * 1.6], [s * 0.6, 0]]); ctx.clip();
+      ctx.strokeStyle = "rgba(255,214,64,0.95)"; ctx.lineWidth = s * 0.14;
+      for (let k = -2; k < 4; k++) { ctx.beginPath(); ctx.moveTo(-s, -k * s * 0.42); ctx.lineTo(s, -k * s * 0.42 - s * 0.55); ctx.stroke(); }
+      for (const [px, py, c] of [[-0.2, -0.3, "#ff6fb5"], [0.25, -0.65, "#5fcf3a"], [-0.05, -0.95, "#ff6fb5"], [0.15, -0.2, "#fff"]]) { ctx.beginPath(); ctx.arc(px * s, py * s, s * 0.06, 0, Math.PI * 2); hatFill(c); }
+      ctx.restore();
+      ctx.beginPath(); ctx.moveTo(-s * 0.62, 0); for (let k = 0; k <= 8; k++) ctx.lineTo(-s * 0.62 + k * s * 0.155, k % 2 ? -s * 0.14 : 0); ctx.lineTo(s * 0.62, s * 0.05); ctx.lineTo(-s * 0.62, s * 0.05); ctx.closePath(); hatFill("#ffcf3f", "#b8741a", Math.max(0.6, lw * 0.6));
+      ctx.save(); ctx.translate(0, -s * 1.62); ctx.rotate(Math.sin(t * 0.1) * 0.15);
+      ctx.fillStyle = "#ff6fb5"; for (let k = 0; k < 7; k++) { ctx.save(); ctx.rotate(k * Math.PI * 2 / 7); ctx.beginPath(); ctx.ellipse(0, -s * 0.14, s * 0.06, s * 0.16, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.09, 0, Math.PI * 2); hatFill("#ffd1e8");
+      ctx.restore();
+      hatShine(-s * 0.18, -s * 0.7, s * 0.05, s * 0.32, 0.35, 0.35);
+      ctx.restore();
+      break;
+    }
     case "ghost": {
-      ctx.beginPath(); ctx.moveTo(-s * 0.8, s * 0.1); ctx.quadraticCurveTo(-s * 0.85, -s * 1.3, 0, -s * 1.3); ctx.quadraticCurveTo(s * 0.85, -s * 1.3, s * 0.8, s * 0.1);
-      for (let k = 0; k < 4; k++) { const x0 = s * 0.8 - k * s * 0.4; ctx.quadraticCurveTo(x0 - s * 0.2, -s * 0.12 + Math.sin(t * 0.12 + k) * s * 0.05, x0 - s * 0.4, s * 0.1); }
-      ctx.closePath(); hatFill("rgba(245,245,255,0.95)", "#9a9ab8", lw);
-      for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(d * s * 0.28, -s * 0.7, s * 0.12, s * 0.18, 0, 0, Math.PI * 2); hatFill("#2a2a3a"); }
+      const bob = Math.sin(t * 0.08) * s * 0.06;
+      ctx.translate(0, bob);
+      ctx.beginPath(); ctx.moveTo(-s * 0.85, s * 0.12); ctx.bezierCurveTo(-s * 0.95, -s * 1.0, -s * 0.5, -s * 1.42, 0, -s * 1.42); ctx.bezierCurveTo(s * 0.5, -s * 1.42, s * 0.95, -s * 1.0, s * 0.85, s * 0.12);
+      for (let k = 0; k < 5; k++) { const x0 = s * 0.85 - k * s * 0.34; ctx.quadraticCurveTo(x0 - s * 0.17, -s * 0.14 + Math.sin(t * 0.14 + k) * s * 0.06, x0 - s * 0.34, s * 0.12); }
+      ctx.closePath(); hatFill(hatLin(-s * 1.4, s * 0.1, "#ffffff", "#e6e3fb", "#c8c2ef"), "#8f88c4", lw);
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(d * s * 0.3, -s * 0.78, s * 0.13, s * 0.2, 0, 0, Math.PI * 2); hatFill("#2a2640"); hatShine(d * s * 0.3 - s * 0.04, -s * 0.86, s * 0.04, s * 0.05, 0, 0.9); }
+      ctx.beginPath(); ctx.ellipse(0, -s * 0.42, s * 0.1, s * 0.13, 0, 0, Math.PI * 2); hatFill("#2a2640");
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(d * s * 0.55, -s * 0.5, s * 0.12, s * 0.07, 0, 0, Math.PI * 2); hatFill("rgba(255,140,180,0.45)"); }
+      hatShine(-s * 0.45, -s * 1.05, s * 0.16, s * 0.08, -0.7, 0.7);
       break;
     }
-    case "nightcap":
-      ctx.beginPath(); ctx.moveTo(-s * 0.7, 0); ctx.quadraticCurveTo(-s * 0.4, -s * 1.3, s * 0.9, -s * 1.0); ctx.quadraticCurveTo(s * 0.3, -s * 0.6, s * 0.7, 0); ctx.closePath(); hatFill("#3f5bd1", "#1e2c74", lw);
-      ctx.fillStyle = "#ffe98a"; for (const [px, py] of [[-0.2, -0.5], [0.3, -0.75], [0.15, -0.3]]) { ctx.save(); ctx.translate(px * s, py * s); starPath(s * 0.12, s * 0.05); ctx.fill(); ctx.restore(); }
-      ctx.beginPath(); ctx.ellipse(0, 0, s * 0.78, s * 0.17, 0, 0, Math.PI * 2); hatFill("#f4f4f4", "#b8b8b8", Math.max(0.8, lw * 0.7));
-      ctx.beginPath(); ctx.arc(s * 0.92, -s * 0.98, s * 0.2, 0, Math.PI * 2); hatFill("#f4f4f4", "#b8b8b8", Math.max(0.8, lw * 0.7));
+    case "nightcap": {
+      hatShadow(s);
+      const sway = Math.sin(t * 0.06) * s * 0.08;
+      ctx.beginPath(); ctx.moveTo(-s * 0.72, -s * 0.02); ctx.bezierCurveTo(-s * 0.6, -s * 1.1, s * 0.3, -s * 1.5, s * 1.05 + sway, -s * 0.85);
+      ctx.bezierCurveTo(s * 0.5, -s * 0.95, s * 0.45, -s * 0.5, s * 0.72, -s * 0.02); ctx.closePath();
+      hatFill(hatLin(-s * 1.3, 0, "#6f86ff", "#3346c4", "#1f2a80"), "#141c5c", lw);
+      ctx.fillStyle = "#ffe98a";
+      for (const [px, py, r] of [[-0.3, -0.5, 0.12], [0.2, -0.85, 0.1], [0.1, -0.35, 0.08], [0.55, -0.9, 0.07]]) { ctx.save(); ctx.translate(px * s, py * s); starPath(s * r, s * r * 0.42); ctx.fill(); ctx.restore(); }
+      ctx.beginPath(); ctx.arc(-s * 0.05, -s * 0.72, s * 0.11, 0.6, Math.PI * 1.6 + 0.6); ctx.arc(-s * 0.0, -s * 0.74, s * 0.09, Math.PI * 1.6 + 0.6, 0.6, true); ctx.fill();
+      hatBand(s, s * 0.02, s * 0.72, s * 0.17);
+      hatPom(s * 1.08 + sway, -s * 0.86, s * 0.26);
+      hatShine(-s * 0.45, -s * 0.55, s * 0.06, s * 0.25, 0.4, 0.3);
       break;
-    case "sun":
-      ctx.beginPath(); ctx.ellipse(0, 0, s * 1.3, s * 0.32, 0, 0, Math.PI * 2); hatFill("#f2cf6b", "#9c7a22", lw);
-      ctx.beginPath(); ctx.ellipse(0, -s * 0.2, s * 0.6, s * 0.55, 0, Math.PI, 0); ctx.closePath(); hatFill("#f6d97e", "#9c7a22", lw);
-      hatPath([[-s * 0.6, -s * 0.18], [-s * 0.58, -s * 0.38], [s * 0.58, -s * 0.38], [s * 0.6, -s * 0.18]]); hatFill("#ef5350");
+    }
+    case "sun": {
+      hatShadow(s, 1.25);
+      ctx.beginPath(); ctx.ellipse(0, 0, s * 1.35, s * 0.34, 0, 0, Math.PI * 2); hatFill(hatLin(-s * 0.3, s * 0.3, "#fbe39a", "#d9a93c"), "#8c6a1c", lw);
+      ctx.strokeStyle = "rgba(140,106,28,0.45)"; ctx.lineWidth = Math.max(0.6, s * 0.04);
+      for (const k of [0.8, 1.05, 1.25]) { ctx.beginPath(); ctx.ellipse(0, 0, s * k, s * k * 0.25, 0, 0.15, Math.PI - 0.15); ctx.stroke(); }
+      ctx.beginPath(); ctx.ellipse(0, -s * 0.18, s * 0.62, s * 0.62, 0, Math.PI, 0); ctx.closePath(); hatFill(hatRad(-s * 0.2, -s * 0.6, s * 0.9, "#fff0b8", "#dcae46"), "#8c6a1c", lw);
+      ctx.strokeStyle = "rgba(140,106,28,0.4)";
+      for (const k of [0.35, 0.55]) { ctx.beginPath(); ctx.ellipse(0, -s * 0.18, s * 0.62, s * k, 0, Math.PI + 0.1, -0.1); ctx.stroke(); }
+      hatPath([[-s * 0.62, -s * 0.16], [-s * 0.6, -s * 0.38], [s * 0.6, -s * 0.38], [s * 0.62, -s * 0.16]]); hatFill(hatLin(-s * 0.38, -s * 0.16, "#ff6a6a", "#c62f2f"));
+      ctx.fillStyle = "#c62f2f";
+      ctx.beginPath(); ctx.moveTo(s * 0.5, -s * 0.27); ctx.lineTo(s * 0.85, -s * 0.45); ctx.lineTo(s * 0.85, -s * 0.08); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(s * 0.5, -s * 0.27); ctx.lineTo(s * 0.7, s * 0.15); ctx.lineTo(s * 0.48, s * 0.12); ctx.closePath(); ctx.fill();
+      flower5(-s * 0.35, -s * 0.3, s * 0.16, "#fff", "#ffcf3f");
+      hatShine(-s * 0.3, -s * 0.6, s * 0.18, s * 0.08, -0.4, 0.45);
       break;
+    }
     case "propeller": {
-      ctx.beginPath(); ctx.arc(0, s * 0.05, s * 0.72, Math.PI, 0); ctx.closePath(); ctx.save(); ctx.clip();
-      ["#ef5350", "#ffcf3f", "#4aa3ff", "#5fcf3a"].forEach((c, k) => { ctx.fillStyle = c; ctx.fillRect(-s * 0.75 + k * s * 0.375, -s, s * 0.38, s * 1.2); });
-      ctx.restore(); ctx.beginPath(); ctx.arc(0, s * 0.05, s * 0.72, Math.PI, 0); ctx.closePath(); hatFill("rgba(0,0,0,0)", "#333", lw);
-      ctx.fillStyle = "#333"; ctx.fillRect(-s * 0.05, -s * 1.0, s * 0.1, s * 0.35);
-      const w = Math.cos(t * 0.6) * s * 0.9;
-      ctx.beginPath(); ctx.ellipse(0, -s * 1.02, Math.abs(w) + s * 0.05, s * 0.12, 0, 0, Math.PI * 2); hatFill("#ffcf3f", "#b8741a", Math.max(0.8, lw * 0.7));
+      hatShadow(s);
+      ctx.beginPath(); ctx.ellipse(s * 0.55, s * 0.06, s * 0.5, s * 0.14, 0.05, 0, Math.PI * 2); hatFill("#2e6fd0", "#123f78", lw);
+      ctx.save(); ctx.beginPath(); ctx.arc(0, s * 0.06, s * 0.74, Math.PI, 0); ctx.closePath(); ctx.clip();
+      ["#ef5350", "#ffcf3f", "#4aa3ff", "#5fcf3a"].forEach((c, k) => { ctx.beginPath(); ctx.moveTo(0, s * 0.06); ctx.arc(0, s * 0.06, s, Math.PI + k * Math.PI / 4, Math.PI + (k + 1) * Math.PI / 4); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); });
+      ctx.fillStyle = hatRad(-s * 0.3, -s * 0.5, s * 1.1, "rgba(255,255,255,0.35)", "rgba(0,0,0,0.25)"); ctx.fillRect(-s, -s, s * 2, s * 1.2);
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(0, s * 0.06, s * 0.74, Math.PI, 0); ctx.closePath(); hatFill("rgba(0,0,0,0)", "#333", lw);
+      ctx.fillStyle = "#555"; ctx.fillRect(-s * 0.05, -s * 1.02, s * 0.1, s * 0.36);
+      const a = t * 0.5, w1 = Math.cos(a) * s * 0.95, w2 = Math.cos(a + Math.PI / 2) * s * 0.95;
+      for (const [w, c] of [[w1, "#ffcf3f"], [w2, "#ef5350"]]) { ctx.beginPath(); ctx.ellipse(w / 2, -s * 1.04, Math.abs(w) / 2 + s * 0.04, s * 0.1, 0, 0, Math.PI * 2); hatFill(c, "rgba(0,0,0,0.35)", Math.max(0.6, lw * 0.6)); }
+      ctx.beginPath(); ctx.arc(0, -s * 1.04, s * 0.09, 0, Math.PI * 2); hatFill("#333");
+      hatShine(-s * 0.35, -s * 0.45, s * 0.2, s * 0.09, -0.7, 0.5);
       break;
     }
-    case "santa":
-      ctx.beginPath(); ctx.moveTo(-s * 0.7, 0); ctx.quadraticCurveTo(-s * 0.3, -s * 1.5, s * 0.85, -s * 0.85); ctx.quadraticCurveTo(s * 0.35, -s * 0.5, s * 0.7, 0); ctx.closePath(); hatFill("#d42a2a", "#7a1010", lw);
-      ctx.beginPath(); ctx.ellipse(0, 0, s * 0.82, s * 0.2, 0, 0, Math.PI * 2); hatFill("#fafafa", "#c8c8c8", Math.max(0.8, lw * 0.7));
-      ctx.beginPath(); ctx.arc(s * 0.88, -s * 0.85, s * 0.22, 0, Math.PI * 2); hatFill("#fafafa", "#c8c8c8", Math.max(0.8, lw * 0.7));
+    case "santa": {
+      hatShadow(s);
+      const sway = Math.sin(t * 0.06) * s * 0.08;
+      ctx.beginPath(); ctx.moveTo(-s * 0.74, -s * 0.02); ctx.bezierCurveTo(-s * 0.6, -s * 1.3, s * 0.4, -s * 1.6, s * 1.0 + sway, -s * 0.75);
+      ctx.bezierCurveTo(s * 0.45, -s * 0.85, s * 0.42, -s * 0.45, s * 0.74, -s * 0.02); ctx.closePath();
+      hatFill(hatLin(-s * 1.4, 0, "#ff5a4f", "#d42a2a", "#8e1414"), "#6a0d0d", lw);
+      hatShine(-s * 0.35, -s * 0.65, s * 0.08, s * 0.3, 0.45, 0.3);
+      hatBand(s, s * 0.02, s * 0.74, s * 0.19);
+      hatPom(s * 1.02 + sway, -s * 0.76, s * 0.28);
       break;
+    }
   }
   ctx.restore();
 }
@@ -1695,16 +1817,105 @@ function drawEyewear(id, s) {
       ctx.fillRect(d * s * 0.32 - p * 2.5, -s * 0.72, p * 5, p * 3.2);
       ctx.fillRect(d * s * 0.32 - p * 1.5, -s * 0.72 + p * 3.2, p * 3, p);
     }
-    ctx.fillStyle = "rgba(255,255,255,0.75)";
-    for (const d of [-1, 1]) ctx.fillRect(d * s * 0.32 - p * 1.6, -s * 0.72 + p * 0.6, p, p);
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    for (const d of [-1, 1]) { ctx.fillRect(d * s * 0.32 - p * 1.8, -s * 0.72 + p * 0.6, p, p); ctx.fillRect(d * s * 0.32 - p * 0.8, -s * 0.72 + p * 1.6, p, p); }
   } else if (id === "goggles") {
-    ctx.strokeStyle = "#1f3a5a"; ctx.lineWidth = Math.max(1, s * 0.09);
-    ctx.beginPath(); ctx.moveTo(-s * 0.62, -s * 0.54); ctx.lineTo(s * 0.62, -s * 0.54); ctx.stroke();
+    ctx.strokeStyle = "#1f3a5a"; ctx.lineWidth = Math.max(1.2, s * 0.12);
+    ctx.beginPath(); ctx.moveTo(-s * 0.66, -s * 0.5); ctx.lineTo(s * 0.66, -s * 0.5); ctx.stroke();
     for (const d of [-1, 1]) {
-      ctx.beginPath(); ctx.arc(d * s * 0.32, -s * 0.56, s * 0.22, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(120,210,255,0.45)"; ctx.fill(); ctx.strokeStyle = "#ff8a3d"; ctx.lineWidth = Math.max(1, s * 0.09); ctx.stroke();
+      ctx.beginPath(); ctx.arc(d * s * 0.32, -s * 0.56, s * 0.23, 0, Math.PI * 2);
+      const g = ctx.createRadialGradient(d * s * 0.28, -s * 0.62, s * 0.02, d * s * 0.32, -s * 0.56, s * 0.24);
+      g.addColorStop(0, "rgba(220,245,255,0.55)"); g.addColorStop(1, "rgba(60,170,230,0.6)");
+      ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = "#ff8a3d"; ctx.lineWidth = Math.max(1.2, s * 0.1); ctx.stroke();
+      ctx.save(); ctx.globalAlpha *= 0.85; ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(0.8, s * 0.05);
+      ctx.beginPath(); ctx.arc(d * s * 0.32, -s * 0.56, s * 0.15, Math.PI * 1.1, Math.PI * 1.5); ctx.stroke(); ctx.restore();
+    }
+    ctx.fillStyle = "#ff8a3d"; ctx.fillRect(-s * 0.06, -s * 0.6, s * 0.12, s * 0.1);
+  }
+}
+// Patterns (wardrobe "Muster"): drawn on the frog's back in frog coordinates, clipped to the body.
+// They keep the frog's colour (in multiplayer the colour tells the players apart).
+function heartPath(x, y, r) {
+  ctx.beginPath(); ctx.moveTo(x, y + r * 0.9);
+  ctx.bezierCurveTo(x - r * 1.4, y - r * 0.1, x - r * 0.7, y - r * 1.1, x, y - r * 0.35);
+  ctx.bezierCurveTo(x + r * 0.7, y - r * 1.1, x + r * 1.4, y - r * 0.1, x, y + r * 0.9); ctx.closePath();
+}
+function drawPattern(id, s, c) {
+  const t = view.time;
+  ctx.save();
+  ctx.beginPath(); ctx.ellipse(0, s * 0.12, s * 0.62, s * 0.72, 0, 0, Math.PI * 2); ctx.clip();
+  switch (id) {
+    case "stripes":
+      ctx.strokeStyle = c.dark; ctx.lineWidth = s * 0.12; ctx.globalAlpha *= 0.85;
+      for (let k = 0; k < 5; k++) { const y = -s * 0.42 + k * s * 0.3; ctx.beginPath(); ctx.moveTo(-s * 0.7, y + s * 0.1); ctx.quadraticCurveTo(0, y - s * 0.12, s * 0.7, y + s * 0.1); ctx.stroke(); }
+      break;
+    case "dots":
+      ctx.fillStyle = c.belly;
+      for (let r = 0; r < 6; r++) for (let q = 0; q < 5; q++) { const x = (q - 2) * s * 0.26 + (r % 2) * s * 0.13, y = -s * 0.5 + r * s * 0.24; ctx.beginPath(); ctx.arc(x, y, s * 0.065, 0, Math.PI * 2); ctx.fill(); }
+      break;
+    case "hearts":
+      for (const [px, py, r, a] of [[-0.3, -0.25, 0.12, -0.3], [0.28, -0.05, 0.14, 0.25], [-0.1, 0.42, 0.11, 0.1], [0.32, 0.55, 0.09, -0.2], [-0.38, 0.2, 0.08, 0.3]]) {
+        ctx.save(); ctx.translate(px * s, py * s); ctx.rotate(a); heartPath(0, 0, r * s);
+        ctx.fillStyle = "#ff4f8f"; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = Math.max(0.6, s * 0.025); ctx.stroke(); ctx.restore();
+      }
+      break;
+    case "stars":
+      for (const [px, py, r] of [[-0.28, -0.2, 0.13], [0.3, 0.02, 0.15], [-0.05, 0.45, 0.12], [0.32, 0.55, 0.08], [-0.4, 0.3, 0.08]]) {
+        ctx.save(); ctx.translate(px * s, py * s); starPath(r * s, r * s * 0.45); ctx.fillStyle = "#ffd23f"; ctx.fill();
+        ctx.strokeStyle = "#b8741a"; ctx.lineWidth = Math.max(0.6, s * 0.025); ctx.stroke(); ctx.restore();
+      }
+      break;
+    case "zebra":
+      ctx.fillStyle = "#1d1d22"; ctx.globalAlpha *= 0.85;
+      for (let k = 0; k < 6; k++) {
+        const y = -s * 0.55 + k * s * 0.26;
+        ctx.beginPath(); ctx.moveTo(-s * 0.7, y);
+        ctx.bezierCurveTo(-s * 0.35, y - s * 0.12, -s * 0.15, y + s * 0.12, 0, y + s * 0.02);
+        ctx.bezierCurveTo(s * 0.15, y - s * 0.1, s * 0.35, y + s * 0.12, s * 0.7, y);
+        ctx.lineTo(s * 0.7, y + s * 0.09); ctx.bezierCurveTo(s * 0.35, y + s * 0.17, s * 0.15, y - s * 0.02, 0, y + s * 0.1);
+        ctx.bezierCurveTo(-s * 0.15, y + s * 0.2, -s * 0.35, y - s * 0.02, -s * 0.7, y + s * 0.08); ctx.closePath(); ctx.fill();
+      }
+      break;
+    case "leopard":
+      for (const [px, py, r] of [[-0.3, -0.35, 0.11], [0.2, -0.3, 0.1], [-0.05, -0.05, 0.12], [0.38, 0.12, 0.1], [-0.38, 0.15, 0.1], [0.12, 0.35, 0.11], [-0.2, 0.55, 0.09], [0.35, 0.6, 0.08]]) {
+        ctx.beginPath(); ctx.arc(px * s, py * s, r * s * 0.6, 0, Math.PI * 2); ctx.fillStyle = "rgba(196,120,30,0.75)"; ctx.fill();
+        ctx.strokeStyle = "#2a1a0a"; ctx.lineWidth = s * 0.05;
+        for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(px * s, py * s, r * s, k * 2.1 + px * 3, k * 2.1 + 1.5 + px * 3); ctx.stroke(); }
+      }
+      break;
+    case "camo":
+      for (const [px, py, rx, ry, a, col] of [[-0.3, -0.35, 0.25, 0.14, 0.4, "#3d4a22"], [0.25, -0.2, 0.22, 0.12, -0.5, "#7d8c3c"], [-0.1, 0.1, 0.28, 0.13, 0.2, "#2b3417"],
+                                             [0.35, 0.3, 0.2, 0.12, 0.8, "#3d4a22"], [-0.35, 0.4, 0.22, 0.11, -0.3, "#7d8c3c"], [0.05, 0.62, 0.25, 0.1, 0.1, "#2b3417"], [0.1, -0.55, 0.2, 0.08, 0, "#7d8c3c"]]) {
+        ctx.beginPath(); ctx.ellipse(px * s, py * s, rx * s, ry * s, a, 0, Math.PI * 2); ctx.fillStyle = col; ctx.globalAlpha = 0.8; ctx.fill();
+      }
+      break;
+    case "rainbow":
+      ["#ff4b4b", "#ff9f2e", "#ffe14a", "#5fcf3a", "#4aa3ff", "#a86bff"].forEach((col, k) => {
+        ctx.strokeStyle = col; ctx.globalAlpha = 0.55; ctx.lineWidth = s * 0.14;
+        ctx.beginPath(); ctx.arc(0, s * 1.0, s * (0.55 + k * 0.14), Math.PI, 0); ctx.stroke();
+      });
+      break;
+    case "gold": {
+      const g = ctx.createLinearGradient(-s * 0.6, -s * 0.6, s * 0.6, s * 0.8);
+      g.addColorStop(0, "rgba(255,240,150,0.75)"); g.addColorStop(0.5, "rgba(255,190,30,0.7)"); g.addColorStop(1, "rgba(190,120,0,0.75)");
+      ctx.fillStyle = g; ctx.fillRect(-s, -s, s * 2, s * 2);
+      const sx = ((t * 0.02) % 3 - 1) * s * 1.4;
+      ctx.save(); ctx.translate(sx, 0); ctx.rotate(0.5); ctx.fillStyle = "rgba(255,255,255,0.45)"; ctx.fillRect(-s * 0.08, -s * 1.2, s * 0.16, s * 2.4); ctx.restore();
+      ctx.fillStyle = "#fff8d0";
+      for (const [px, py, ph] of [[-0.3, -0.2, 0], [0.25, 0.25, 2], [-0.1, 0.55, 4]]) { const k = 0.5 + 0.5 * Math.sin(t * 0.1 + ph); ctx.save(); ctx.translate(px * s, py * s); starPath(s * 0.1 * k + s * 0.02, s * 0.025); ctx.fill(); ctx.restore(); }
+      break;
+    }
+    case "stardust": {
+      ctx.fillStyle = "rgba(60,30,140,0.35)"; ctx.fillRect(-s, -s, s * 2, s * 2);
+      for (let k = 0; k < 14; k++) {
+        const px = Math.sin(k * 12.9898) * s * 0.55, py = -s * 0.55 + ((k * 0.37) % 1) * s * 1.3, tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 0.08 + k));
+        ctx.fillStyle = `rgba(255,255,255,${tw})`; ctx.beginPath(); ctx.arc(px, py, s * (k % 4 ? 0.025 : 0.045), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = "#fff"; for (const [px, py] of [[-0.22, -0.1], [0.28, 0.4]]) { ctx.save(); ctx.translate(px * s, py * s); starPath(s * 0.09, s * 0.025); ctx.fill(); ctx.restore(); }
+      break;
     }
   }
+  ctx.restore();
 }
 // leader marker in multiplayer: a pulsing golden ring around the frog (the crown is a hat now)
 // Shared pond with other frogs: bright ring under the own frog (in its colour) and a "Du" tag below it
@@ -1903,7 +2114,7 @@ function renderSpectator() {
     const f = spec.frog, t = ease(f.t);
     const [ax, ay] = center(f.ox, f.oy), [bx, by] = center(f.x, f.y);
     const dir = Array.isArray(sn.frog) && ["up", "down", "left", "right"].includes(sn.frog[2]) ? sn.frog[2] : "up";
-    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), dir, f.t < 1 ? f.t : 0, Math.max(sn.buzzUntil || 0, spec.buzzLocal || 0), true, sn.color | 0, HATS_BY[sn.hat] ? sn.hat : "");
+    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), dir, f.t < 1 ? f.t : 0, Math.max(sn.buzzUntil || 0, spec.buzzLocal || 0), true, sn.color | 0, HATS_BY[sn.hat] ? sn.hat : "", PATS_BY[sn.pat] ? sn.pat : "");
   }
   for (const b of spec.bees) drawBee(b);
 }
@@ -2296,7 +2507,7 @@ profile.migrate();
 window.FJProfile = { name: () => profile.name(), setName: n => profile.setName(n), check: n => profile.check(n),
   rename: n => profile.rename(n),
   // rank icon and chosen title for the multiplayer player lists
-  badge: () => { const r = ach.rank(); return { icon: r.icon, rank: r.name, title: ach.title().slice(0, 20), hat: wardrobe.current() }; } };
+  badge: () => { const r = ach.rank(); return { icon: r.icon, rank: r.name, title: ach.title().slice(0, 20), hat: wardrobe.current(), pat: wardrobe.pattern() }; } };
 
 // Achievements: flat list, one entry per tier. Entries with the same `group` form one tile in the
 // album (Bronze -> Silber -> Gold -> Diamant); `cat` is the chapter. Old ids stay valid (stored dates).
@@ -2551,39 +2762,65 @@ const HATS = [
   { id: "santa", icon: "🎅", name: "Weihnachtsmütze", hint: "Schau im Dezember an 3 Tagen vorbei. Tragbar nur im Dezember", has: () => !!wardrobe.data.got.santa },
 ];
 const HATS_BY = Object.fromEntries(HATS.map(h => [h.id, h]));
+// patterns for the frog's back ("Muster"); the classic spots are the default
+const PATS = [
+  { id: "spots", icon: "🟢", name: "Punkte", hint: "Der klassische Frosch, von Anfang an dabei", has: () => true },
+  { id: "dots", icon: "⚪", name: "Tupfen", hint: "Erfolg 🦘 Sprungprofi in Bronze (1.000 Sprünge)", has: HAT_GOT("jumps1000") },
+  { id: "stripes", icon: "〰️", name: "Streifen", hint: "Erfolg 🐸 Teichwanderer in Silber (Level 10)", has: HAT_GOT("lvl10") },
+  { id: "hearts", icon: "💗", name: "Herzchen", hint: "Erfolg 📅 Stammfrosch in Silber (an 10 Tagen vorbeigeschaut)", has: HAT_GOT("days10") },
+  { id: "zebra", icon: "🦓", name: "Zebra", hint: "Erfolg 🐝 Klassiker in Silber (Level 10 im Modus Klassisch)", has: HAT_GOT("classic10") },
+  { id: "stars", icon: "⭐", name: "Sterne", hint: "Erfolg 🔵 Alles abgeräumt in Silber (3 Level komplett abgeräumt)", has: HAT_GOT("allblue3") },
+  { id: "camo", icon: "🪖", name: "Tarnfleck", hint: "Erfolg 💰 Punktejäger in Silber (100.000 Punkte in einem Spiel)", has: HAT_GOT("score100k") },
+  { id: "leopard", icon: "🐆", name: "Leopard", hint: "Erfolg ⚡ Blitzfrosch (ein Level ab Level 5 in unter 20 s)", has: HAT_GOT("fast") },
+  { id: "stardust", icon: "✨", name: "Sternenstaub", hint: "Erfolg 🏆 Rundensieger in Silber (5 Mehrspieler-Runden gewonnen)", has: HAT_GOT("mpwin5") },
+  { id: "rainbow", icon: "🌈", name: "Regenbogen", hint: "Erfolg 🌈 Allrounder (Level 15 in beiden Modi)", has: HAT_GOT("allround") },
+  { id: "gold", icon: "🥇", name: "Goldglanz", hint: "Erfolg 🐸 Teichwanderer in Diamant (Level 25 geschafft)", has: HAT_GOT("win") },
+];
+const PATS_BY = Object.fromEntries(PATS.map(p => [p.id, p]));
+HATS.forEach(h => { h.kind = "hat"; h.key = h.id; });
+PATS.forEach(p => { p.kind = "pat"; p.key = "p:" + p.id; });
+const WD_ITEMS = HATS.concat(PATS);
 const isDecember = () => new Date().getMonth() === 11;
 const wardrobe = {
   data: (() => {
     const d = store.get("wardrobe", null) || {};
-    return { hat: typeof d.hat === "string" ? d.hat : "", got: d.got && typeof d.got === "object" ? d.got : {}, seen: Array.isArray(d.seen) ? d.seen : null };
+    return { hat: typeof d.hat === "string" ? d.hat : "", pat: typeof d.pat === "string" ? d.pat : "",
+             got: d.got && typeof d.got === "object" ? d.got : {}, seen: Array.isArray(d.seen) ? d.seen : null };
   })(),
   save() { store.set("wardrobe", this.data); },
-  owns(id) { const h = HATS_BY[id]; try { return !!h && h.has(); } catch (e) { return false; } },
-  owned() { return HATS.filter(h => this.owns(h.id)); },
+  has(item) { try { return !!item && item.has(); } catch (e) { return false; } },
+  owns(id) { return this.has(HATS_BY[id]); },
+  ownsPat(id) { return this.has(PATS_BY[id]); },
+  owned() { return HATS.filter(h => this.has(h)); },
+  ownedPats() { return PATS.filter(p => this.has(p)); },
   // the hat drawn on the frog ("" = none); the santa hat only in December
   current() {
     const h = this.data.hat;
     if (!h || !this.owns(h) || (h === "santa" && !isDecember())) return "";
     return h;
   },
+  pattern() { const p = this.data.pat; return p && p !== "spots" && this.ownsPat(p) ? p : ""; },
   set(id) { this.data.hat = HATS_BY[id] ? id : ""; this.save(); },
+  setPat(id) { this.data.pat = PATS_BY[id] ? id : ""; this.save(); },
   grant(id) { if (!this.data.got[id]) { this.data.got[id] = Date.now(); this.save(); } },
-  // owned hats the player has not been told about yet
-  fresh() { const seen = new Set(this.data.seen || []); return this.owned().filter(h => !seen.has(h.id)); },
-  markSeen() { this.data.seen = this.owned().map(h => h.id); this.save(); },
-  // card for every newly owned hat (after an achievement or rank-up); quiet while the daily card collects
+  // owned hats and patterns the player has not been told about yet (the free starters never count)
+  fresh() { const seen = new Set(this.data.seen || []); return WD_ITEMS.filter(i => i.id !== "cap" && i.id !== "spots" && this.has(i) && !seen.has(i.key)); },
+  markSeen() { this.data.seen = WD_ITEMS.filter(i => this.has(i)).map(i => i.key); this.save(); },
+  // card for every new hat/pattern (after an achievement or rank-up); quiet while the daily card collects
   announce() {
     if (ach.quiet || this.data.seen == null) return;
     const f = this.fresh();
     if (!f.length) return;
     this.markSeen();
-    for (const h of f) celebrate({ icon: h.icon, t: h.name, head: "Neuer Hut!" });
+    if (f.length > 2) { celebrate({ icon: "🎩", t: f.length + " neue Sachen in der Garderobe", head: "Neu für deinen Frosch!" }); return; }
+    for (const i of f) celebrate({ icon: i.icon, t: i.name, head: i.kind === "hat" ? "Neuer Hut!" : "Neues Muster!" });
   },
   merge(other) {
     if (!other || typeof other !== "object") return;
     const got = other.got && typeof other.got === "object" ? other.got : {};
     for (const id of Object.keys(got)) { const t = Number(got[id]); if (HATS_BY[id] && t > 0 && !this.data.got[id]) this.data.got[id] = t; }
     if (!this.data.hat && typeof other.hat === "string" && HATS_BY[other.hat]) this.data.hat = other.hat;
+    if (!this.data.pat && typeof other.pat === "string" && PATS_BY[other.pat]) this.data.pat = other.pat;
     this.save();
   },
 };
@@ -2644,9 +2881,10 @@ const daily = {
       const a = ACH_BY[id]; return a ? { icon: a.icon, t: a.t + (a.tier ? " · " + TIERS_ACH[a.tier].n : ""), tc: a.tier ? TIERS_ACH[a.tier].c : "" } : null;
     }).filter(Boolean);
     const intro = wardrobe.data.seen == null;       // first start of the wardrobe version
-    const hats = wardrobe.fresh().filter(x => !(intro && x.id === "cap"));
+    const hats = wardrobe.fresh();
     if (intro) items.push({ icon: "🎩", t: "Neu im Profil: die Garderobe für deinen Frosch" });
-    for (const hh of hats) items.push({ icon: hh.icon, t: "Neuer Hut: " + hh.name });
+    for (const hh of hats.slice(0, hats.length > 4 ? 3 : 4)) items.push({ icon: hh.icon, t: (hh.kind === "hat" ? "Neuer Hut: " : "Neues Muster: ") + hh.name });
+    if (hats.length > 4) items.push({ icon: "🎁", t: "… und " + (hats.length - 3) + " weitere Sachen in der Garderobe" });
     if (items.length) {
       const hd = document.createElement("div"); hd.className = "dl-h"; hd.textContent = "Heute neu"; list.appendChild(hd);
       for (const it of items) {
@@ -2897,48 +3135,63 @@ function updateWho() {
   if (elo && elo.icon) sub.push(elo.icon + " " + elo.rating + " Elo");
   $("sideWhoSub").textContent = sub.join(" · ");
 }
-// Wardrobe in the profile: preview of the frog with the chosen (or tapped, still locked) hat and a grid of all hats.
-let wdPeek = null;
-function drawHatPreview(id, locked) {
-  const c = $("wdPrev"), r = window.devicePixelRatio || 1, px = 112;
-  if (c.width !== px * r) { c.width = c.height = px * r; }
+// Wardrobe in the profile: big preview (chosen hat + pattern, or a tapped locked item), tabs Hüte / Muster,
+// and a grid of small frogs wearing each item (locked ones greyed with a lock).
+let wdPeek = null, wdTab = "hat";
+// draw a frog into another canvas (swaps the global ctx/cell for a moment)
+function drawFrogInto(c, px, size, hat, pat, locked) {
+  const r = window.devicePixelRatio || 1;
+  if (c.width !== Math.round(px * r)) { c.width = c.height = Math.round(px * r); }
   const g = c.getContext("2d"), oldCtx = ctx, oldCell = cell;
   g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, px, px);
-  ctx = g; cell = 88;
+  ctx = g; cell = size;
   try {
-    g.fillStyle = "#3f9a3a"; g.beginPath(); g.ellipse(56, 76, 40, 22, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = locked ? "#4a5a50" : "#3f9a3a"; g.beginPath(); g.ellipse(px / 2, px * 0.68, px * 0.36, px * 0.2, 0, 0, Math.PI * 2); g.fill();
     if (locked) { g.save(); g.globalAlpha = 0.45; }
-    drawFrog(56, 74, "up", 0, 1, 0, id);
+    drawFrog(px / 2, px * 0.66, "up", 0, 1, 0, hat, pat);
     if (locked) g.restore();
   } finally { ctx = oldCtx; cell = oldCell; }
 }
 function renderWardrobe() {
-  const box = $("pfHats"), cur = wardrobe.data.hat, owned = wardrobe.owned();
-  $("pfHatCount").textContent = owned.length + "/" + HATS.length;
+  const hatTab = wdTab === "hat", list = hatTab ? HATS : PATS, cur = hatTab ? wardrobe.data.hat : (wardrobe.data.pat || "spots");
+  const box = $("pfHats");
+  $("pfHatCount").textContent = (wardrobe.owned().length + wardrobe.ownedPats().length) + "/" + WD_ITEMS.length;
+  document.querySelectorAll("#wdTabs button").forEach(b => { const on = b.dataset.tab === wdTab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  $("wdTabHat").textContent = "🎩 Hüte " + wardrobe.owned().length + "/" + HATS.length;
+  $("wdTabPat").textContent = "🎨 Muster " + wardrobe.ownedPats().length + "/" + PATS.length;
   box.textContent = "";
-  const tile = (id, icon, name, lock) => {
-    const b = document.createElement("button"); b.type = "button"; b.dataset.hat = id;
-    b.className = lock ? (id === wdPeek ? "lock peek" : "lock") : id === cur ? "on" : "";
-    const i = document.createElement("span"); i.className = "ic"; i.textContent = icon;
+  const wearHat = wardrobe.current(), wearPat = wardrobe.pattern();
+  const tile = (item, id, name) => {
+    const lock = !!item && !wardrobe.has(item);
+    const b = document.createElement("button"); b.type = "button"; b.dataset.id = id;
+    b.className = lock ? (wdPeek && wdPeek.id === id && wdPeek.kind === wdTab ? "lock peek" : "lock") : id === cur ? "on" : "";
+    const c = document.createElement("canvas"); c.setAttribute("aria-hidden", "true");
     const t = document.createElement("span"); t.textContent = name;
-    b.append(i, t); b.setAttribute("aria-label", name + (lock ? " (gesperrt)" : id === cur ? " (getragen)" : ""));
+    b.append(c, t); b.setAttribute("aria-label", name + (lock ? " (gesperrt)" : id === cur ? " (gewählt)" : ""));
     box.appendChild(b);
+    const show = lock && item.tease ? "" : id;   // secret hats stay hidden until earned
+    if (hatTab) drawFrogInto(c, 58, 50, show, wearPat, lock); else drawFrogInto(c, 58, 50, wearHat, id, lock);
   };
-  tile("", "🐸", "Ohne", false);
-  for (const h of HATS) tile(h.id, h.icon, h.name, !wardrobe.owns(h.id));
-  const show = wdPeek == null ? cur : wdPeek, h = HATS_BY[show], lock = h && !wardrobe.owns(h.id);
-  $("wdName").textContent = h ? h.name : "Ohne Hut";
-  $("wdHint").textContent = !h ? "Tipp auf einen Hut, um ihn aufzusetzen." : lock ? "🔒 " + (h.tease && !wardrobe.owns(h.id) ? h.tease : h.hint)
-    : h.id === "santa" && !isDecember() ? "Gehört dir. Tragbar nur im Dezember." : (h.id === cur ? "Trägst du gerade. " : "") + h.hint + " ✓";
-  drawHatPreview(show, lock);
+  if (hatTab) tile(null, "", "Ohne");
+  for (const it of list) tile(it, it.id, it.name);
+  // preview + text
+  const peek = wdPeek && wdPeek.kind === wdTab ? (hatTab ? HATS_BY : PATS_BY)[wdPeek.id] : null;
+  const item = peek || (hatTab ? HATS_BY[cur] : PATS_BY[cur]), lock = !!peek;
+  $("wdName").textContent = item ? item.name : "Ohne Hut";
+  $("wdHint").textContent = !item ? "Tipp auf einen Hut, um ihn aufzusetzen." : lock ? "🔒 " + (item.tease || item.hint)
+    : item.id === "santa" && !isDecember() ? "Gehört dir. Tragbar nur im Dezember." : "Trägst du gerade. " + item.hint + " ✓";
+  const pHat = hatTab ? (peek ? (peek.tease ? "" : peek.id) : wearHat) : wearHat;
+  const pPat = hatTab ? wearPat : (peek ? peek.id : wearPat);
+  drawFrogInto($("wdPrev"), 112, 88, pHat, pPat, lock);
 }
 $("pfHats").addEventListener("click", e => {
-  const b = e.target.closest("button[data-hat]"); if (!b) return;
-  const id = b.dataset.hat;
-  if (id && !wardrobe.owns(id)) wdPeek = id;
-  else { wdPeek = null; wardrobe.set(id); try { Sound.ach(1); } catch (er) {} }
+  const b = e.target.closest("button[data-id]"); if (!b) return;
+  const id = b.dataset.id, item = wdTab === "hat" ? HATS_BY[id] : PATS_BY[id];
+  if (item && !wardrobe.has(item)) wdPeek = { kind: wdTab, id };
+  else { wdPeek = null; if (wdTab === "hat") wardrobe.set(id); else wardrobe.setPat(id); try { Sound.ach(1); } catch (er) {} }
   renderWardrobe();
 });
+document.querySelectorAll("#wdTabs button").forEach(b => b.onclick = () => { wdTab = b.dataset.tab; wdPeek = null; renderWardrobe(); });
 $("bDailyGo").onclick = () => showOverlay("ovMenu");
 $("bDailyHat").onclick = () => { openProfile(); setTimeout(() => $("pfWardrobe").scrollIntoView({ block: "start", behavior: "smooth" }), 60); };
 function openProfile(focusName) {
@@ -2946,7 +3199,7 @@ function openProfile(focusName) {
   $("pfName").value = profile.name();
   $("pfNameErr").textContent = $("pfNameOk").textContent = "";
   renderAch();
-  wdPeek = null; renderWardrobe();
+  wdPeek = null; wdTab = "hat"; renderWardrobe();
   const online = board.ok();
   $("pfMp").style.display = $("pfMove").style.display = online ? "" : "none";
   if (online) renderPfMp();
@@ -2998,7 +3251,7 @@ const PF_ERRORS = {
 };
 function profilePayload() {
   return {
-    v: 1, name: profile.name(), achievements: ach.got, stats: ach.stats, wardrobe: { hat: wardrobe.data.hat, got: wardrobe.data.got },
+    v: 1, name: profile.name(), achievements: ach.got, stats: ach.stats, wardrobe: { hat: wardrobe.data.hat, pat: wardrobe.data.pat, got: wardrobe.data.got },
     scores: { grow: store.get("scores", []).slice(0, 10), fixed: store.get("scores.fixed", []).slice(0, 10) },
     onlineEntry: !!store.get("onlineEntry", false),
   };
@@ -3356,7 +3609,7 @@ window.FJ = {
       bugs: pond.bugs.map((b, i) => b.alive ? [b.x, b.y, i, b.speed] : null).filter(Boolean),
       buzzUntil: game.buzzed() ? game.buzzUntil : 0,
       color: mp.color,
-      hat: wardrobe.current(),
+      hat: wardrobe.current(), pat: wardrobe.pattern(),
     };
   },
 
@@ -3449,7 +3702,7 @@ window.FJ = {
   setPeers(list) {
     mp.peers = (Array.isArray(list) ? list : []).filter(p => p && isFinite(p.x) && isFinite(p.y))
       .map(p => ({ id: p.id, name: String(p.name || "").slice(0, 12), x: +p.x, y: +p.y, dir: p.dir, crown: !!p.crown,
-                   color: FROG_COLORS[p.color] ? p.color : 0, hat: HATS_BY[p.hat] ? p.hat : "" }));
+                   color: FROG_COLORS[p.color] ? p.color : 0, hat: HATS_BY[p.hat] ? p.hat : "", pat: PATS_BY[p.pat] ? p.pat : "" }));
   },
   role() { return mp.active && mp.shared ? mp.role : null; },
   // runtime change: "owner" continues the pond as it is now, "follower" waits for snapshots

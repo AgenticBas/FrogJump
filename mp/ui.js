@@ -557,12 +557,13 @@
     const i = typeof b.i === "string" ? Array.from(b.i).slice(0, 4).join("") : "";
     const t = typeof b.t === "string" ? b.t.replace(/[\u0000-\u001f<>]/g, "").slice(0, 20) : "";
     const h = typeof b.h === "string" && /^[a-z]{2,12}$/.test(b.h) ? b.h : "";   // hat id (wardrobe), drawn by index.html
-    return i || t || h ? { i, t, h } : null;
+    const p = typeof b.p === "string" && /^[a-z]{2,12}$/.test(b.p) ? b.p : "";   // pattern id (wardrobe)
+    return i || t || h || p ? { i, t, h, p } : null;
   }
   function myBadge() {
     const P = window.FJProfile;
     if (!P || typeof P.badge !== "function") return null;
-    try { const b = P.badge() || {}; return cleanBadge({ i: b.icon, t: b.title, h: b.hat }); } catch (e) { return null; }
+    try { const b = P.badge() || {}; return cleanBadge({ i: b.icon, t: b.title, h: b.hat, p: b.pat }); } catch (e) { return null; }
   }
   function syncBadge() { if (net && typeof net.setBadge === "function") { try { net.setBadge(myBadge()); } catch (e) {} } }
   // rank icon before a name, title as small muted text after it (textContent only)
@@ -1577,7 +1578,7 @@
     G.frogs.forEach((f, id) => {
       const info = G.roster.get(id), p = G.prog[id];
       if (id === net.id || !info || info.gone || !p || !active(p) || !f.on || f.level !== level || t - f.t > FROG_STALE) return;
-      out.push({ id, name: info.name, x: f.x, y: f.y, dir: f.dir, crown: id === G.leaderId, color: info.color, hat: (info.badge && info.badge.h) || "" });
+      out.push({ id, name: info.name, x: f.x, y: f.y, dir: f.dir, crown: id === G.leaderId, color: info.color, hat: (info.badge && info.badge.h) || "", pat: (info.badge && info.badge.p) || "" });
     });
     return out;
   }
