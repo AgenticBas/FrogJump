@@ -464,6 +464,51 @@
     .iconrow button span { font-size: 18px; }
     .modecards button { padding: 8px 6px; } .modecards button small { display: none; }
   }
+  /* ---- desktop game: three columns (status | pond | records), pond always in the middle ---- */
+  #status { display: none; order: -1; flex: 0 0 auto; width: var(--side-w, 270px); padding: 18px 4px 14px 18px; flex-direction: column; gap: 12px; align-self: flex-start; }
+  #status .box { background: var(--surface-1); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+  #status h3 { margin: 0 0 6px; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  #status .st-big { font-size: 40px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  #status .st-big.gold { color: var(--gold); font-size: 34px; }
+  #status .sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  #status .st-lives { font-size: 28px; color: var(--red); letter-spacing: 2px; min-height: 1.2em; }
+  #status .st-keys { font-size: 13px; color: var(--muted); line-height: 1.9; }
+  #status kbd { font: inherit; font-size: 12px; font-weight: 700; color: var(--ink); padding: 1px 6px; border-radius: 6px; background: var(--surface-3); }
+  @media (min-width: 1200px) and (min-height: 600px) and (orientation: landscape) {
+    body:not(.touch):not(.mp-game).ingame #status { display: flex; }
+    body:not(.touch):not(.mp-game).ingame #main { padding-left: 0; }
+    body:not(.touch):not(.mp-game).ingame header .stat, body:not(.touch):not(.mp-game).ingame .keyhint { visibility: hidden; }
+    /* multiplayer: the player list stands left, the same room on the right keeps the pond centred */
+    body:not(.touch).mp-game:not(.mp-ghost) #main { padding-right: 240px; }
+  }
+  /* ---- help pages ---- */
+  .help-card { position: relative; }
+  .card-x { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--surface-2);
+    color: var(--ink); font: inherit; font-size: 16px; cursor: pointer; z-index: 2; }
+  .hp-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y; margin: 0 -4px; }
+  .hp-track::-webkit-scrollbar { display: none; }
+  .hp-page { flex: 0 0 100%; scroll-snap-align: start; padding: 0 4px; box-sizing: border-box; }
+  .hp-page h3 { margin: 10px 0 4px; font-size: 20px; }
+  .hp-art { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 14px 0; border-radius: 18px;
+    background: radial-gradient(circle at 30% 30%, #3a86c8, #1d5b93); }
+  .hp-art .leaf { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 30px;
+    background: radial-gradient(circle at 40% 35%, #8fd16a, #4f9a35); box-shadow: inset 0 -4px 0 rgba(0,0,0,.18); }
+  .hp-art canvas { width: 58px; height: 58px; }
+  .hp-art .hp-dots-row { color: rgba(255,255,255,.7); font-size: 22px; font-weight: 800; letter-spacing: 4px; }
+  .hp-dots { display: flex; justify-content: center; gap: 8px; margin: 10px 0 0; }
+  .hp-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-3); transition: background .2s, width .2s; }
+  .hp-dots i.on { background: var(--green); width: 22px; border-radius: 4px; }
+  body.touch .hp-ctl-desk, body:not(.touch) .hp-ctl-touch { display: none; }
+  /* ---- leaderboard: single player / multiplayer, mode switch ---- */
+  .hs-modes { display: flex; justify-content: center; gap: 6px; margin: 0 0 8px; }
+  .hs-modes button { border: 0; border-radius: var(--r-pill); padding: 6px 12px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+    background: var(--surface-2); color: var(--muted); }
+  .hs-modes button.on { background: rgba(108,194,74,0.25); color: var(--ink); box-shadow: inset 0 0 0 2px var(--green); }
+  #hsTabs button[data-p="elo"] { display: none; }
+  #hsTabs { --tabs: 4; }
+  /* ---- touch targets ---- */
+  table.hs td.f button { min-width: 36px; min-height: 36px; }
+
   /* short screens: keep the menu on one screen without scrolling */
   @media (max-height: 720px) {
     .card { padding: 16px 18px 14px; max-height: 94%; }
@@ -539,20 +584,43 @@
         <div class="card-foot"><button class="btn alt" type="button" data-close>Zurück</button></div>
       </div></div>
 
-      <div class="overlay" id="ovHelp"><div class="card">
+      <div class="overlay" id="ovHelp"><div class="card help-card">
+        <button class="card-x" type="button" data-close aria-label="Schließen">✕</button>
         <h2>So geht's</h2>
-        <ul class="help">
-          <li>Steuern mit den <b>Pfeiltasten</b> (oder WASD) oder per <b>Mausklick</b> neben den Frosch. Am Handy <b>wischen</b> oder das Steuerkreuz benutzen.</li>
-          <li>Du startest unten links. Erreiche den <span class="ic">⭐</span> Stern oben rechts.</li>
-          <li>Die Blätter werden kleiner, gelber und versinken, und später tauchen sie woanders wieder auf. Wer im Wasser landet, verliert ein Leben.</li>
-          <li><span class="ic">🐝</span> <b>Bienen</b> jagen dich von Blatt zu Blatt. Versinkt ihr Blatt, ist die Biene weg und lässt ein <span class="ic">❔</span> zurück.</li>
-          <li><span class="ic">🐞</span> <b>Käfer</b> laufen vor dir weg. Fang sie für 7000 Punkte!</li>
-          <li><span class="ic">🔵</span> +300 &nbsp; <span class="ic">🟠</span> +2500 &nbsp; <span class="ic">🟫</span> −1000. Blätter mit 🟫 oder ❔ versinken nicht.</li>
-          <li><span class="ic">❔</span> Überraschung: Punkte, Extraleben, eine neue Biene … oder Pech.</li>
-          <li><b>Wachsend:</b> Das Feld wird von Level zu Level größer. <b>Klassisch:</b> Immer 11 × 7 Felder. Ab Level 3 jagen dich Bienen, es werden mehr, und sie werden mit jedem Level schneller.</li>
-          <li>Alle 40.000 Punkte gibt es ein Extraleben. Ab Level 10 kann der Stern die Ecke wechseln!</li>
-        </ul>
-        <div class="card-foot"><button class="btn" data-close>Alles klar</button></div>
+        <div class="hp-track" id="hpTrack">
+          <section class="hp-page" aria-label="Seite 1 von 3: Ziel">
+            <div class="hp-art"><span class="leaf"><canvas id="hpFrog" width="88" height="88"></canvas></span><span class="hp-dots-row">· · ·</span><span class="leaf">⭐</span></div>
+            <h3>Hüpf zum Stern</h3>
+            <ul class="help">
+              <li>Du startest <b>unten links</b>. Erreiche den <span class="ic">⭐</span> Stern <b>oben rechts</b>.</li>
+              <li>Die Blätter werden kleiner, gelber und <b>versinken</b>. Später tauchen sie woanders wieder auf.</li>
+              <li>Wer im Wasser landet, verliert ein <span class="ic">♥</span> Leben.</li>
+              <li class="hp-ctl-touch">Steuern: <b>wischen</b> oder das Steuerkreuz.</li>
+              <li class="hp-ctl-desk">Steuern: <b>Pfeiltasten</b>, WASD oder <b>Mausklick</b> neben den Frosch.</li>
+            </ul>
+          </section>
+          <section class="hp-page" aria-label="Seite 2 von 3: Tiere">
+            <div class="hp-art"><span class="leaf">🐝</span><span class="leaf">🐞</span><span class="leaf">❔</span></div>
+            <h3>Bienen und Käfer</h3>
+            <ul class="help">
+              <li><span class="ic">🐝</span> <b>Bienen</b> jagen dich von Blatt zu Blatt. Ab Level 3 kommen sie, später mehr und schneller.</li>
+              <li>Versinkt ihr Blatt, ist die Biene weg und lässt ein <span class="ic">❔</span> zurück.</li>
+              <li><span class="ic">🐞</span> <b>Käfer</b> laufen vor dir weg. Fang sie für 7000 Punkte!</li>
+            </ul>
+          </section>
+          <section class="hp-page" aria-label="Seite 3 von 3: Punkte und Modi">
+            <div class="hp-art"><span class="leaf">🔵</span><span class="leaf">🟠</span><span class="leaf">🟫</span></div>
+            <h3>Punkte und Modi</h3>
+            <ul class="help">
+              <li><span class="ic">🔵</span> +300 &nbsp; <span class="ic">🟠</span> +2500 &nbsp; <span class="ic">🟫</span> −1000. Blätter mit 🟫 oder ❔ versinken nicht.</li>
+              <li><span class="ic">❔</span> Überraschung: Punkte, Extraleben, eine neue Biene … oder Pech.</li>
+              <li>Alle 40.000 Punkte gibt es ein Extraleben. Ab Level 10 kann der Stern die Ecke wechseln!</li>
+              <li><b>Wachsend:</b> Das Feld wächst von Level zu Level. <b>Klassisch:</b> immer 11 × 7 Felder, viele Bienen.</li>
+            </ul>
+          </section>
+        </div>
+        <div class="hp-dots" id="hpDots" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="card-foot"><div class="row2"><button class="btn alt" id="hpPrev" type="button">‹</button><button class="btn" id="hpNext" type="button">Weiter ›</button></div></div>
       </div></div>
 
       <div class="overlay" id="ovInstall"><div class="card">
@@ -569,6 +637,8 @@
 
       <div class="overlay" id="ovScores"><div class="card">
         <h2>Bestenliste</h2>
+        <div class="tabs hs-kind" id="hsKind" style="--tabs:2;display:none"><button type="button" data-k="solo">🐸 Einzelspiel</button><button type="button" data-k="mp">👥 Mehrspieler</button></div>
+        <div class="hs-modes" id="hsModes"><button type="button" data-m="grow">🌱 Wachsend</button><button type="button" data-m="fixed">🐝 Klassisch</button></div>
         <div class="tabs" id="hsTabs" style="display:none">
           <button data-p="local">Gerät</button><button data-p="day">Heute</button><button data-p="week">Woche</button><button data-p="all">Gesamt</button><button data-p="elo">🏅 Elo</button>
         </div>
@@ -701,6 +771,12 @@
         </div>
       </div></div>
     </div>
+    <aside id="status" aria-label="Spielstand">
+      <div class="box"><h3>Level</h3><div class="st-big" id="stLevel">1</div><div class="sub" id="stMode"></div></div>
+      <div class="box"><h3>Punkte</h3><div class="st-big gold" id="stScore">0</div></div>
+      <div class="box"><h3>Leben</h3><div class="st-lives" id="stLives"></div></div>
+      <div class="box st-keys"><h3>Steuern</h3><div><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> oder <kbd>WASD</kbd></div><div>Klick neben den Frosch</div><div><kbd>P</kbd> Pause · <kbd>M</kbd> Ton</div></div>
+    </aside>
     <aside id="side" aria-label="Profil, Rekord und Bestenliste">
       <div class="box who-box"><h3>Du spielst als</h3><div class="who-n" id="sideWho"></div><div class="sub" id="sideWhoSub"></div></div>
       <div class="box"><h3 id="sideRecTitle">Dein Rekord</h3><div class="big" id="sideRec">–</div><div class="sub" id="sideRecSub"></div></div>
@@ -2359,6 +2435,10 @@ function hud() {
   $("hScore").textContent = fmt(game.shown);
   $("lives").textContent = ghost ? "👻 Geist" : "♥".repeat(Math.max(0, lives));
   $("lives").classList.toggle("ghost", ghost);
+  $("stLevel").textContent = game.level + 1;
+  $("stScore").textContent = fmt(game.shown);
+  $("stLives").textContent = ghost ? "👻" : "♥".repeat(Math.max(0, lives));
+  $("stMode").textContent = MODES[mode];
   side.update();
 }
 
@@ -2424,8 +2504,13 @@ function hsMessage(text) {
 
 function renderBoard(highlight) {
   const online = board.ok();
-  $("hsTabs").style.display = online ? "" : "none";
   if (!online) board.tab = "local";
+  const mpView = board.tab === "elo";
+  $("hsKind").style.display = online ? "" : "none";
+  $("hsKind").querySelectorAll("button").forEach(b => b.classList.toggle("on", (b.dataset.k === "mp") === mpView));
+  $("hsTabs").style.display = online && !mpView ? "" : "none";
+  $("hsModes").style.display = mpView ? "none" : "";
+  $("hsModes").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === mode));
   $("hsTabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.p === board.tab));
   $("hsChamps").style.display = "none"; $("hsMe").style.display = "none"; $("hsNote").textContent = "";
   if (board.tab === "local") renderScores(highlight);
@@ -2433,6 +2518,13 @@ function renderBoard(highlight) {
   else renderOnline(board.tab, highlight);
 }
 $("hsTabs").querySelectorAll("button").forEach(b => b.onclick = () => { board.tab = b.dataset.p; store.set("boardTab", board.tab); renderBoard(); });
+// single player / multiplayer split; the single player part remembers its last tab
+$("hsKind").querySelectorAll("button").forEach(b => b.onclick = () => {
+  if (b.dataset.k === "mp") { if (board.tab !== "elo") board.soloTab = board.tab; board.tab = "elo"; }
+  else board.tab = board.soloTab && board.soloTab !== "elo" ? board.soloTab : "day";
+  store.set("boardTab", board.tab); renderBoard();
+});
+$("hsModes").querySelectorAll("button").forEach(b => b.onclick = () => { if (b.dataset.m !== mode) setMode(b.dataset.m); renderBoard(); });
 
 function renderScores(highlight) {
   const list = store.get(scoresKey(), []);
@@ -3643,7 +3735,24 @@ stage.addEventListener("pointercancel", endSwipe);
 
 $("bPlay").onclick = () => game.newGame();
 $("bContinue").onclick = () => { const sv = store.get(saveKey(), null); game.newGame(sv || undefined); };
-$("bHelp").onclick = () => showOverlay("ovHelp");
+// help: three pages, swipe or Weiter; last page closes
+const hp = {
+  idx() { const t = $("hpTrack"); return Math.round(t.scrollLeft / Math.max(1, t.clientWidth)); },
+  go(i) { const t = $("hpTrack"); t.scrollTo({ left: i * t.clientWidth, behavior: "smooth" }); this.sync(i); },
+  sync(i = this.idx()) {
+    const n = $("hpTrack").children.length;
+    $("hpDots").querySelectorAll("i").forEach((d, k) => d.classList.toggle("on", k === i));
+    $("hpPrev").textContent = i === 0 ? "Schließen" : "‹ Zurück";
+    $("hpNext").textContent = i >= n - 1 ? "Alles klar" : "Weiter ›";
+  },
+};
+$("hpTrack").addEventListener("scroll", () => hp.sync(), { passive: true });
+$("hpPrev").onclick = () => { const i = hp.idx(); if (i === 0) showOverlay("ovMenu"); else hp.go(i - 1); };
+$("hpNext").onclick = () => { const i = hp.idx(), n = $("hpTrack").children.length; if (i >= n - 1) showOverlay("ovMenu"); else hp.go(i + 1); };
+$("bHelp").onclick = () => {
+  showOverlay("ovHelp"); $("hpTrack").scrollLeft = 0; hp.sync(0);
+  try { drawFrogInto($("hpFrog"), 58, 50, wardrobe.current(), wardrobe.pattern()); } catch (e) {}
+};
 $("bSolo").onclick = () => showOverlay("ovSolo");
 $("bSettings").onclick = () => showOverlay("ovSettings");
 $("bSoundSet").onclick = () => soundBtn.click();

@@ -108,7 +108,7 @@ try:
         B.screenshot(path="/tmp/frogjump-rating-end.png")
         # Bestenliste -> Elo tab (leave the room first)
         A.click("#ovMpEnd .btn.alt"); A.wait_for_selector("#ovMenu.show", timeout=6000)
-        A.click("#bScores"); A.click("#hsTabs button[data-p=elo]")
+        A.click("#bScores"); A.click("#hsKind [data-k=mp]")
         A.wait_for_function("document.querySelector('#hsMe').textContent.includes('1016')", timeout=6000)
         t = A.inner_text("#ovScores")
         check("Saison Dezember 2026" in t and "Profi" in t and "Oma" in t, "Elo tab: season, list, last champion")
