@@ -109,9 +109,13 @@ with sync_playwright() as p:
     A.click("#bProfile")
     A.wait_for_selector("#ovProfile.show")
     check(A.input_value("#pfName") == "Oldie", "profile shows the name")
-    check(A.locator("#pfAch > div").count() == 12, "12 achievements shown")
-    check(A.locator("#pfAch > div.off").count() == 12, "all locked at first")
-    check("0 / 12" in A.text_content("#pfCount"), "counter 0 / 12")
+    n_groups = A.evaluate("new Set(ACH.map(a => a.group || a.id)).size")
+    n_ach = A.evaluate("ACH.length")
+    check(A.locator("#pfAch .ach > div").count() == n_groups, f"one tile per group ({n_groups} tiles, {n_ach} tiers)")
+    check(A.locator("#pfAch .ach > div.off").count() == n_groups, "all locked at first")
+    check(f"0 / {n_ach}" in A.text_content("#pfCount"), "counter 0 / " + str(n_ach))
+    check(A.locator("#pfAch .ach-cat").count() == 5, "five chapters")
+    check("0 / 10" in A.text_content("#pfAch [data-group=bugs]"), "progress shown for beetles")
     check("???" in A.text_content("#pfAch [data-id=surprise]"), "secret achievement hidden")
     A.wait_for_function("document.querySelector('#pfMpBody').textContent.includes('1123')")
     mpbox = A.text_content("#pfMpBody")
@@ -150,7 +154,7 @@ with sync_playwright() as p:
     tick_on(A, "pond.fx = pond.ex; pond.fy = pond.ey")                       # level 1 cleared, no life lost
     check(A.evaluate("!!ach.got.clean1"), "level without losing a life")
     A.wait_for_selector("#toast.show")
-    check("🏅 Erfolg: Ohne Kratzer" in A.text_content("#toast"), "toast shown: " + A.text_content("#toast"))
+    check("Erfolg freigeschaltet" in A.text_content("#toast") and "Ohne Kratzer" in A.text_content("#toast"), "toast shown: " + A.text_content("#toast"))
     # three blue points, then the star with no blue point left
     A.evaluate("() => { game.level = 4; game.startLevel(); game.state = 'play'; }")
     for x in range(3):
@@ -190,14 +194,64 @@ with sync_playwright() as p:
     # stored with date, shown after a reload
     A.reload(); A.wait_for_load_state("load")
     A.click("#bProfile")
-    earned = A.locator("#pfAch > div.on").count()
-    check(earned == 10, f"10 achievements earned after reload ({earned})")
+    earned = A.evaluate("ACH.filter(a => ach.got[a.id]).length")
+    tiles = A.evaluate("new Set(ACH.filter(a => ach.got[a.id]).map(a => a.group || a.id)).size")
+    check(earned >= 10 and A.locator("#pfAch .ach > div.on").count() == tiles, f"{earned} achievements earned after reload, {tiles} tiles on")
+    lvl = A.text_content("#pfAch [data-group=lvl]")
+    check("Silber" in lvl and "10 / 15" in lvl, "level tile: silver tier, progress to gold: " + lvl)
+    check("Gold" not in A.text_content("#pfAch [data-group=bugs]") and "10 / 50" in A.text_content("#pfAch [data-group=bugs]"), "beetles: bronze, progress to silver")
     check("✓" in A.text_content("#pfAch [data-id=surprise]") and "Überraschung" in A.text_content("#pfAch [data-id=surprise]"),
           "secret achievement revealed with date")
     A.wait_for_function("document.querySelector('#pfMpBody').textContent.includes('1123')")
     A.screenshot(path="/tmp/profile-mobile.png", full_page=True)
     A.locator("#ovProfile .card").evaluate("c => c.scrollTop = c.scrollHeight")
     A.screenshot(path="/tmp/profile-mobile-bottom.png")
+
+
+    # ---------- tiers, secrets, game over, menu goal ----------
+    A.click("#bPfClose")
+    A.evaluate("() => { game.newGame(); }")
+    A.evaluate("() => { ach.stats.bugs = 49; }")
+    tick_on(A, "pond.addBug(); const g = pond.bugs[pond.bugs.length - 1]; g.x = pond.fx; g.y = pond.fy; g.alive = true")
+    check(A.evaluate("!!ach.got.bugs50"), "beetles silver tier at 50")
+    A.wait_for_function("document.querySelector('#toast').textContent.includes('Käferjäger · Silber')")
+    check(True, "toast with tier: " + A.text_content("#toast"))
+    # patient: 15 s without hopping
+    A.evaluate("() => { game.level = 1; game.startLevel(); game.state = 'play'; pond.bees = []; ach.stillTicks = 899; }")
+    tick_on(A, "const c = pond.f[pond.fx][pond.fy]; c.s = pond.fresh()")
+    check(A.evaluate("!!ach.got.patient"), "secret: 15 s on one lily")
+    # bee whisperer: land next to a bee, survive 1 s
+    A.evaluate("""() => { game.level = 3; game.startLevel(); game.state = 'play'; pond.bees = [];
+      pond.fx = 1; pond.fy = 1; for (const col of pond.f) for (const c of col) c.s = pond.fresh();
+      pond.addBee(); const b = pond.bees[pond.bees.length - 1]; b.x = 3; b.y = 1; b.alive = true; pond.moveBee = () => {};
+      game.queue = ['right']; game.tick(); for (let i = 0; i < 61; i++) { pond.fx = 2; pond.fy = 1; game.state = 'play'; ach.tick(); } }""")
+    check(A.evaluate("!!ach.got.beeclose"), "secret: next to a bee and survived")
+    # unlucky: three lives lost in level 1
+    A.evaluate("() => { ach.stats.l1deaths = 0; for (let i = 0; i < 3; i++) { game.level = 0; game.startLevel(true); game.state = 'play'; game.die('water'); } }")
+    check(A.evaluate("!!ach.got.unlucky"), "secret: three times in level 1")
+    # nostalgia: classic level 1-7 clean, fast level, night owl
+    A.evaluate("() => { mode = 'fixed'; game.newGame(); }")
+    for lv in range(7):
+        A.evaluate(f"() => {{ game.level = {lv}; game.startLevel(); }}")
+        tick_on(A, "pond.fx = pond.ex; pond.fy = pond.ey")
+    got = A.evaluate("Object.keys(ach.got)")
+    check("nostalgia" in got and "classic5" in got and "clean5" in got and "fast" in got, "classic 1-7 clean, tiers, fast level: " + str(got))
+    A.evaluate("() => { const H = Date.prototype.getHours; Date.prototype.getHours = () => 2; game.level = 7; game.startLevel(); game.state = 'play'; pond.bees = []; pond.fx = pond.ex; pond.fy = pond.ey; game.tick(); Date.prototype.getHours = H; }")
+    check(A.evaluate("!!ach.got.night"), "secret: night owl")
+    A.evaluate("() => { game.score = 4000; game.gameOver(false); }")
+    over = A.text_content("#overAch")
+    check("Neu freigeschaltet" in over and "Wie damals" in over and "Fast geschafft" in over, "game over: new achievements and next goal: " + over[:120])
+    A.wait_for_timeout(1500)
+    A.screenshot(path="/tmp/profile-gameover.png")
+    A.click("#bOverOk")
+    A.evaluate("() => { mode = 'grow'; showOverlay('ovMenu'); }")
+    check(A.is_visible("#menuGoal") and "Nächstes Ziel" in A.text_content("#menuGoal"), "menu: next goal: " + A.text_content("#menuGoal"))
+    A.screenshot(path="/tmp/profile-menu-goal.png")
+    A.click("#menuGoal"); A.wait_for_selector("#ovProfile.show")
+    A.wait_for_timeout(300)
+    A.screenshot(path="/tmp/profile-album.png", full_page=True)
+    A.locator("#ovProfile .card").evaluate("c => c.scrollTop = 0"); A.wait_for_timeout(3500)
+    A.screenshot(path="/tmp/profile-album-top.png")
 
     # ---------- transfer: create on A ----------
     a_dev = A.evaluate("FJBoard.device()")
@@ -250,7 +304,8 @@ with sync_playwright() as p:
     scB = json.loads(ls(B, "frogjump.scores"))
     check(any(e["n"] == "Ben" for e in scB) and any(e["n"] == "Opa" for e in scB), "best lists merged")
     B.click("#pfGetView [data-pf-back]")
-    check(B.locator("#pfAch > div.on").count() == 10 and B.input_value("#pfName") == "Mia", "profile overlay shows the merged profile")
+    check(B.evaluate("ACH.filter(a => ach.got[a.id]).length") >= 10 and B.input_value("#pfName") == "Mia", "profile overlay shows the merged profile")
+    check(B.evaluate("ach.stats.jumps") >= 1000, "statistics merged")
 
     # single use
     C = new_page(b)
@@ -266,6 +321,19 @@ with sync_playwright() as p:
     D.screenshot(path="/tmp/profile-desktop.png")
     D.click("#bPfClose")
     D.screenshot(path="/tmp/profile-menu-desktop.png")
+    D.evaluate("() => { game.newGame(); }")
+    D.wait_for_timeout(300)
+    side = D.text_content("#sideAch")
+    check(D.is_visible("#sideAch") and "Nächste Erfolge" in side and "/" in side, "desktop side panel: next achievements: " + side[:80])
+    D.screenshot(path="/tmp/profile-side-desktop.png")
+
+    # ---------- old data: new tiers unlocked silently from best lists ----------
+    M = new_page(b, init="if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.setItem('frogjump.achievements', JSON.stringify({ classic10: 1000 }));"
+                         " localStorage.setItem('frogjump.stats', JSON.stringify({ jumps: 12000, bugs: 3 }));"
+                         " localStorage.setItem('frogjump.scores.fixed', JSON.stringify([{ n: 'X', s: 60000, l: 12 }])); }")
+    got = M.evaluate("Object.keys(ach.got)")
+    check("classic5" in got and "jumps10k" in got and "score50k" in got and "classic20" not in got, "migration: " + str(got))
+    check(not M.is_visible("#toast.show"), "no celebration for old progress")
 
     # ---------- without Supabase: only local content ----------
     ctx = b.new_context(viewport={"width": 390, "height": 844})

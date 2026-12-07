@@ -50,7 +50,7 @@
   <ul>
     <li>Bestenliste mit den von dir eingegebenen Namen, Punkten und Leveln,</li>
     <li>deinen Namen aus „Mein Profil“ (ein Name für Bestenliste, Online-Rangliste und Mehrspieler),</li>
-    <li>deine Erfolge aus dem Einzelspiel mit dem Datum, an dem du sie erreicht hast, sowie die Zahl deiner Sprünge und gefangenen Käfer,</li>
+    <li>deine Erfolge aus dem Einzelspiel mit dem Datum, an dem du sie erreicht hast, sowie eine kleine Spielstatistik dafür (Zahl der Sprünge, gefangenen Käfer und komplett abgeräumten Level, Zahl der Spieltage und Datum des letzten Spieltags, beste Punktzahl und bestes Level je Modus),</li>
     <li>den Spielstand für „Weiter“, den gewählten Spielmodus und die Toneinstellung,</li>
     <li>für die Online-Rangliste: eine zufällige Geräte-Kennung, deine Wahl beim Häkchen und welche Einträge du gemeldet hast.</li>
   </ul>
@@ -116,7 +116,7 @@
   Nur wenn du dort „Auf anderes Gerät übertragen“ antippst, speichert das Spiel in der Datenbank bei Supabase (wie Punkt 6) vorübergehend:</p>
   <ul>
     <li>den Code (8 zufällige Zeichen) und die zufällige Geräte-Kennung aus Punkt 4,</li>
-    <li>dein Profil: deinen Namen, deine Erfolge mit Datum, die Zahl deiner Sprünge und Käfer, die Bestenlisten dieses Geräts (Namen, Punkte, Level) und ob du schon in der Online-Rangliste stehst,</li>
+    <li>dein Profil: deinen Namen, deine Erfolge mit Datum, die Spielstatistik für die Erfolge (siehe Punkt 4), die Bestenlisten dieses Geräts (Namen, Punkte, Level) und ob du schon in der Online-Rangliste stehst,</li>
     <li>den Zeitpunkt. Zum Schutz vor Missbrauch wird außerdem bis zu einen Tag lang protokolliert, wann eine Geräte-Kennung einen Code erstellt oder eingegeben hat und ob das geklappt hat.</li>
   </ul>
   <p>Der Code gilt <b>10 Minuten</b> und <b>nur einmal</b>. Gibst du ihn auf dem neuen Gerät ein, bekommt dieses Gerät dein Profil und deine Geräte-Kennung

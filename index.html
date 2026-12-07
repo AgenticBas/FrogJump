@@ -257,6 +257,33 @@
     box-shadow: 0 10px 30px rgba(0,0,0,.45); font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     transition: opacity .25s, transform .25s; }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .ach-cat { margin: 10px 0 6px; font-size: 13px; font-weight: 800; color: var(--ink); }
+  .ach-cat:first-child { margin-top: 0; }
+  .ach > div.on { border-color: var(--tc, rgba(255,207,63,0.5)); box-shadow: inset 0 0 0 1px var(--tc, transparent); }
+  .ach .tier { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--tc, var(--gold)); margin-top: 1px; }
+  .ach .pips { display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
+  .ach .pips i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.15); }
+  .bar { display: block; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.1); overflow: hidden; margin: 5px 4px 0; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #7bd35a, #ffcf3f); border-radius: 3px; }
+  #toast { display: flex; align-items: center; gap: 10px; border-color: var(--tc, rgba(255,207,63,0.6)); }
+  #toast .ti { font-size: 30px; line-height: 1; }
+  #toast .tw { display: flex; flex-direction: column; text-align: left; min-width: 0; }
+  #toast .tw small { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tc, var(--gold)); }
+  #toast .tw b { overflow: hidden; text-overflow: ellipsis; }
+  #toast.show .ti { animation: achpop .6s ease-out; }
+  @keyframes achpop { 0% { transform: scale(.3) rotate(-30deg); } 60% { transform: scale(1.35) rotate(8deg); } 100% { transform: scale(1); } }
+  #overAch .oa-h { font-size: 13px; font-weight: 800; color: var(--gold); margin: 4px 0 6px; }
+  #overAch .oa-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 8px; }
+  #overAch .oa-list span { padding: 6px 10px; border-radius: 12px; font-weight: 700; font-size: 14px; background: rgba(255,255,255,0.07);
+    border: 1px solid var(--tc); opacity: 0; animation: achin .45s ease-out forwards; }
+  @keyframes achin { from { opacity: 0; transform: translateY(8px) scale(.8); } to { opacity: 1; transform: none; } }
+  #overAch .oa-next { font-size: 14px; color: var(--muted); margin: 2px 0 10px; }
+  #overAch .oa-next b { color: var(--ink); }
+  .goalchip { font-size: 13.5px; line-height: 1.35; padding: 8px 10px; margin-top: 2px; }
+  #side .sa { padding: 5px 0; }
+  #side .sa-t { display: flex; justify-content: space-between; gap: 6px; font-size: 13.5px; font-weight: 700; }
+  #side .sa-t span { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #side .sa .bar { margin: 4px 0 0; }
   input#name {
     width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
     background: rgba(255,255,255,0.08); color: var(--ink); font: inherit; font-size: 18px; text-align: center;
@@ -311,6 +338,7 @@
         <button class="btn" id="bPlay">Neues Spiel</button>
         <button class="btn alt" id="bHelp">So geht's</button>
         <div class="row2"><button class="btn alt" id="bScores">Bestenliste</button><button class="btn alt" id="bProfile">👤 Profil</button></div>
+        <button class="linkbtn goalchip" id="menuGoal" style="display:none"></button>
         <button class="btn alt" id="bInstall" style="display:none">📲 Als App installieren</button>
         <button class="linkbtn" id="bFeedback">💬 Feedback geben</button>
         <div class="legal" id="legal"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></div>
@@ -385,7 +413,7 @@
           </section>
           <section class="pf-sec">
             <div class="pf-h">Erfolge <span id="pfCount"></span></div>
-            <div class="ach" id="pfAch"></div>
+            <div id="pfAch"></div>
             <p class="note">Erfolge gibt es im Einzelspiel. Sie werden nur auf diesem Gerät gespeichert.</p>
           </section>
           <section class="pf-sec" id="pfMp" style="display:none">
@@ -429,6 +457,7 @@
         <h2 id="overTitle">Game Over</h2>
         <div class="big" id="overScore">0</div>
         <p id="overInfo"></p>
+        <div id="overAch"></div>
         <div id="nameBox">
           <p style="margin-bottom:8px" id="nameLead">Neuer Eintrag in der Bestenliste! Dein Name:</p>
           <input id="name" maxlength="12" autocomplete="off">
@@ -442,6 +471,7 @@
     <aside id="side" aria-label="Profil, Rekord und Bestenliste">
       <div class="box who-box"><h3>Du spielst als</h3><div class="who-n" id="sideWho"></div><div class="sub" id="sideWhoSub"></div></div>
       <div class="box"><h3 id="sideRecTitle">Dein Rekord</h3><div class="big" id="sideRec">–</div><div class="sub" id="sideRecSub"></div></div>
+      <div class="box" id="sideAch"><h3>Nächste Erfolge</h3><div id="sideAchList"></div></div>
       <div class="box"><h3 id="sideListTitle">Bestenliste</h3><ol id="sideList"></ol></div>
       <div class="box goal" id="sideGoal"></div>
     </aside>
@@ -608,6 +638,7 @@ const Sound = {
   sting() { this.tone(900, 0.07, "square", 0.08, -500); this.noise(0.25, 0.12, 2500); },
   life()  { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.14, "square", 0.06, 0, i * 0.08)); },
   level() { [392, 523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.18, "triangle", 0.11, 0, i * 0.09)); },
+  ach(t)  { const f = [659, 784, 988, 1319, 1568].slice(0, 2 + Math.min(3, t)); f.forEach((v, i) => this.tone(v, 0.16, "triangle", 0.09, 0, i * 0.07)); },
   win()   { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.22, "triangle", 0.11, 0, i * 0.12)); },
 };
 
@@ -957,6 +988,7 @@ const game = {
       return;
     }
     if (this.state !== "play") return;
+    ach.tick();
 
     if (this.buzzed()) this.queue = [];             // a ghost buzzed us: no hopping for a moment
     // player input (one hop per key press / swipe)
@@ -994,7 +1026,7 @@ const game = {
   checkClear() {
     if (pond.fx === pond.ex && pond.fy === pond.ey) {
       this.state = "clear"; this.timer = 70; Sound.level();
-      ach.cleared(this.level + 1);
+      ach.cleared(this.level + 1, { x: view.frog.ox, y: view.frog.oy });
       view.burst(pond.ex, pond.ey);
       return true;
     }
@@ -1019,6 +1051,7 @@ const game = {
     $("onlineLegal").style.display = $("legal").style.display === "block" ? "" : "none";
     $("nameErr").textContent = "";
     $("name").value = store.get("name", "");
+    renderOverAch();
     this.pendingScore = qualifies ? { s: this.score, l: this.level + 1 } : null;
     this.pendingOnline = online ? { score: this.score, level: this.level + 1, mode, won, duration: this.playTicks * TICK / 1000 } : null;
     showOverlay("ovOver");
@@ -1625,7 +1658,8 @@ const side = {
   visible() { return getComputedStyle($("side")).display !== "none"; },
   // called at the start of a game and after a game over; online list once per game, not per level
   refresh() {
-    this.mode = mode; this.key = "";
+    this.mode = mode; this.key = ""; this.achKey = "";
+    if (!mp.active && this.visible()) this.updateAch();
     const local = store.get(scoresKey(), []).sort(byRank);
     this.rows = local.slice(0, 5).map(e => ({ name: e.n, score: e.s, level: e.l }));
     this.source = "local";
@@ -1637,7 +1671,23 @@ const side = {
       this.source = "online"; this.key = "";
     }).catch(() => {});
   },
+  achKey: "",
+  updateAch() {
+    const goals = ach.next(3), key = goals.map(g => g.a.id + ":" + g.cur).join("|") + "|" + ach.fresh.length;
+    if (key === this.achKey) return;
+    this.achKey = key;
+    const box = $("sideAchList"); box.textContent = "";
+    if (!goals.length) { box.textContent = "🏆 Alles geschafft!"; return; }
+    for (const g of goals) {
+      const row = document.createElement("div"); row.className = "sa";
+      const t = document.createElement("div"); t.className = "sa-t"; t.textContent = g.a.icon + " " + g.a.t + (g.a.tier ? " · " + TIERS_ACH[g.a.tier].n : "");
+      const v = document.createElement("span"); v.textContent = g.a.stat === "streak" ? g.cur + " / " + g.a.need : fmt(g.cur) + " / " + fmt(g.a.need); t.appendChild(v);
+      const bar = document.createElement("div"); bar.className = "bar"; const f = document.createElement("i"); f.style.width = Math.round(100 * g.p) + "%"; bar.appendChild(f);
+      row.title = g.a.hint; row.append(t, bar); box.appendChild(row);
+    }
+  },
   update() {
+    if (!mp.active && this.visible()) this.updateAch();
     if (!this.rows || mp.active) return;
     const rec = store.get(scoresKey(), []).sort(byRank)[0] || null;
     const cur = { l: game.level + 1, s: game.score };
@@ -1688,6 +1738,7 @@ function hud() {
 }
 
 function showOverlay(id) {
+  if (id === "ovMenu") { try { renderMenuGoal(); } catch (e) {} }
   document.querySelectorAll(".overlay").forEach(o => o.classList.toggle("show", o.id === id));
   if (id === "ovScores") renderBoard();
   if (id === "ovMenu") {
@@ -1978,71 +2029,157 @@ profile.migrate();
 window.FJProfile = { name: () => profile.name(), setName: n => profile.setName(n), check: n => profile.check(n),
   rename: n => profile.rename(n) };
 
+// Achievements: flat list, one entry per tier. Entries with the same `group` form one tile in the
+// album (Bronze -> Silber -> Gold -> Diamant); `cat` is the chapter. Old ids stay valid (stored dates).
+// `need` + `stat` give a progress bar: ach.val(stat) / need.
+const TIERS_ACH = [null, { n: "Bronze", c: "#d08a4a" }, { n: "Silber", c: "#c9d3dc" }, { n: "Gold", c: "#ffcf3f" }, { n: "Diamant", c: "#7fe0ff" }];
+const ACH_CATS = [["adv", "🌿 Abenteuer"], ["skill", "🎯 Können"], ["collect", "🐞 Sammler"], ["loyal", "📅 Treue"], ["secret", "🎁 Geheim"]];
 const ACH = [
-  { id: "lvl5", icon: "🐸", t: "Level 5", hint: "Schaffe Level 5 (egal welcher Modus)" },
-  { id: "lvl10", icon: "🌿", t: "Level 10", hint: "Schaffe Level 10" },
-  { id: "lvl15", icon: "🌸", t: "Level 15", hint: "Schaffe Level 15" },
-  { id: "win", icon: "🏆", t: "Alle 25 Level", hint: "Schaffe alle 25 Level" },
-  { id: "classic10", icon: "🐝", t: "Klassiker", hint: "Schaffe Level 10 im Modus Klassisch" },
-  { id: "clean1", icon: "💚", t: "Ohne Kratzer", hint: "Schaffe ein Level, ohne ein Leben zu verlieren" },
-  { id: "clean3", icon: "✨", t: "Dreimal sauber", hint: "Schaffe 3 Level hintereinander ohne Lebensverlust" },
-  { id: "allblue", icon: "🔵", t: "Alles abgeräumt", hint: "Sammle in einem Level alle blauen Punkte ein (mind. 3)" },
-  { id: "bugs10", icon: "🐞", t: "Käferjäger", hint: "Fang insgesamt 10 Käfer" },
-  { id: "jumps1000", icon: "🦘", t: "Sprungprofi", hint: "Hüpf insgesamt 1000 Mal" },
-  { id: "score50k", icon: "💰", t: "50.000 Punkte", hint: "Hol 50.000 Punkte in einem Spiel" },
-  { id: "surprise", icon: "🎁", t: "Überraschung!", hint: "Geheimer Erfolg", secret: true },
+  { id: "lvl5", group: "lvl", tier: 1, cat: "adv", icon: "🐸", t: "Teichwanderer", hint: "Schaffe Level 5 (egal welcher Modus)", stat: "bestLevel", need: 5 },
+  { id: "lvl10", group: "lvl", tier: 2, cat: "adv", icon: "🐸", t: "Teichwanderer", hint: "Schaffe Level 10", stat: "bestLevel", need: 10 },
+  { id: "lvl15", group: "lvl", tier: 3, cat: "adv", icon: "🐸", t: "Teichwanderer", hint: "Schaffe Level 15", stat: "bestLevel", need: 15 },
+  { id: "win", group: "lvl", tier: 4, cat: "adv", icon: "🐸", t: "Teichwanderer", hint: "Schaffe alle 25 Level", stat: "bestLevel", need: 25 },
+  { id: "classic5", group: "classic", tier: 1, cat: "adv", icon: "🐝", t: "Klassiker", hint: "Schaffe Level 5 im Modus Klassisch", stat: "bestFixed", need: 5 },
+  { id: "classic10", group: "classic", tier: 2, cat: "adv", icon: "🐝", t: "Klassiker", hint: "Schaffe Level 10 im Modus Klassisch", stat: "bestFixed", need: 10 },
+  { id: "classic20", group: "classic", tier: 3, cat: "adv", icon: "🐝", t: "Klassiker", hint: "Schaffe Level 20 im Modus Klassisch", stat: "bestFixed", need: 20 },
+  { id: "allround", cat: "adv", icon: "🌈", t: "Allrounder", hint: "Schaffe Level 15 in beiden Modi", stat: "bestBoth", need: 15 },
+  { id: "clean1", group: "clean", tier: 1, cat: "skill", icon: "💚", t: "Ohne Kratzer", hint: "Schaffe ein Level, ohne ein Leben zu verlieren", stat: "streak", need: 1 },
+  { id: "clean3", group: "clean", tier: 2, cat: "skill", icon: "💚", t: "Ohne Kratzer", hint: "Schaffe 3 Level hintereinander ohne Lebensverlust", stat: "streak", need: 3 },
+  { id: "clean5", group: "clean", tier: 3, cat: "skill", icon: "💚", t: "Ohne Kratzer", hint: "Schaffe 5 Level hintereinander ohne Lebensverlust", stat: "streak", need: 5 },
+  { id: "clean10", group: "clean", tier: 4, cat: "skill", icon: "💚", t: "Ohne Kratzer", hint: "Schaffe 10 Level hintereinander ohne Lebensverlust", stat: "streak", need: 10 },
+  { id: "allblue", group: "blue", tier: 1, cat: "skill", icon: "🔵", t: "Alles abgeräumt", hint: "Sammle in einem Level alle blauen Punkte ein (mind. 3)", stat: "blues", need: 1 },
+  { id: "allblue3", group: "blue", tier: 2, cat: "skill", icon: "🔵", t: "Alles abgeräumt", hint: "Räume 3 Level komplett ab", stat: "blues", need: 3 },
+  { id: "allblue10", group: "blue", tier: 3, cat: "skill", icon: "🔵", t: "Alles abgeräumt", hint: "Räume 10 Level komplett ab", stat: "blues", need: 10 },
+  { id: "fast", cat: "skill", icon: "⚡", t: "Blitzfrosch", hint: "Schaffe ein Level ab Level 5 in unter 20 Sekunden" },
+  { id: "score50k", group: "score", tier: 1, cat: "skill", icon: "💰", t: "Punktejäger", hint: "Hol 50.000 Punkte in einem Spiel", stat: "bestScore", need: 50000 },
+  { id: "score100k", group: "score", tier: 2, cat: "skill", icon: "💰", t: "Punktejäger", hint: "Hol 100.000 Punkte in einem Spiel", stat: "bestScore", need: 100000 },
+  { id: "score150k", group: "score", tier: 3, cat: "skill", icon: "💰", t: "Punktejäger", hint: "Hol 150.000 Punkte in einem Spiel", stat: "bestScore", need: 150000 },
+  { id: "bugs10", group: "bugs", tier: 1, cat: "collect", icon: "🐞", t: "Käferjäger", hint: "Fang insgesamt 10 Käfer", stat: "bugs", need: 10 },
+  { id: "bugs50", group: "bugs", tier: 2, cat: "collect", icon: "🐞", t: "Käferjäger", hint: "Fang insgesamt 50 Käfer", stat: "bugs", need: 50 },
+  { id: "bugs250", group: "bugs", tier: 3, cat: "collect", icon: "🐞", t: "Käferjäger", hint: "Fang insgesamt 250 Käfer", stat: "bugs", need: 250 },
+  { id: "jumps1000", group: "jumps", tier: 1, cat: "collect", icon: "🦘", t: "Sprungprofi", hint: "Hüpf insgesamt 1.000 Mal", stat: "jumps", need: 1000 },
+  { id: "jumps10k", group: "jumps", tier: 2, cat: "collect", icon: "🦘", t: "Sprungprofi", hint: "Hüpf insgesamt 10.000 Mal", stat: "jumps", need: 10000 },
+  { id: "jumps50k", group: "jumps", tier: 3, cat: "collect", icon: "🦘", t: "Sprungprofi", hint: "Hüpf insgesamt 50.000 Mal", stat: "jumps", need: 50000 },
+  { id: "days3", group: "days", tier: 1, cat: "loyal", icon: "📅", t: "Stammfrosch", hint: "Spiel an 3 verschiedenen Tagen", stat: "days", need: 3 },
+  { id: "days10", group: "days", tier: 2, cat: "loyal", icon: "📅", t: "Stammfrosch", hint: "Spiel an 10 verschiedenen Tagen", stat: "days", need: 10 },
+  { id: "days30", group: "days", tier: 3, cat: "loyal", icon: "📅", t: "Stammfrosch", hint: "Spiel an 30 verschiedenen Tagen", stat: "days", need: 30 },
+  { id: "week", cat: "loyal", icon: "🔥", t: "Treuer Frosch", hint: "Spiel 7 Tage hintereinander", stat: "dayStreak", need: 7 },
+  { id: "surprise", cat: "secret", icon: "🎁", t: "Überraschung!", hint: "❔ mit Punkte-Bonus erwischt", secret: true },
+  { id: "night", cat: "secret", icon: "🦉", t: "Nachteule", hint: "Ein Level zwischen Mitternacht und 4 Uhr geschafft", secret: true },
+  { id: "lastsec", cat: "secret", icon: "⏱️", t: "Auf den letzten Drücker", hint: "Von einem fast versunkenen Blatt auf den Stern gesprungen", secret: true },
+  { id: "beeclose", cat: "secret", icon: "🐝", t: "Bienenflüsterer", hint: "Direkt neben eine Biene gesprungen und davongekommen", secret: true },
+  { id: "patient", cat: "secret", icon: "🧘", t: "Geduldsfrosch", hint: "15 Sekunden auf einem Blatt gesessen", secret: true },
+  { id: "unlucky", cat: "secret", icon: "😅", t: "Pechvogel", hint: "Dreimal hintereinander in Level 1 ein Leben verloren", secret: true },
+  { id: "nostalgia", cat: "secret", icon: "🏫", t: "Wie damals", hint: "Level 1–7 im Modus Klassisch ohne Lebensverlust", secret: true },
 ];
+const ACH_BY = Object.fromEntries(ACH.map(a => [a.id, a]));
+const STAT_KEYS = ["jumps", "bugs", "blues", "days", "dayStreak", "bestScore", "bestGrow", "bestFixed", "l1deaths"];
+const dayKey = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 const ach = {
   got: store.get("achievements", {}) || {},
-  stats: Object.assign({ jumps: 0, bugs: 0 }, store.get("stats", {})),
-  clean: true, streak: 0, blueTaken: 0, dirty: 0,
+  stats: Object.assign({ jumps: 0, bugs: 0, blues: 0, days: 0, dayStreak: 0, lastDay: 0, bestScore: 0, bestGrow: 0, bestFixed: 0, l1deaths: 0 }, store.get("stats", {})),
+  clean: true, streak: 0, blueTaken: 0, dirty: 0, fresh: [], levelTicks: 0, stillTicks: 0, nearBee: 0,
   on: () => !mp.active,                            // single player only
+  // current value of a progress statistic
+  val(stat) {
+    const s = this.stats;
+    if (stat === "bestLevel") return Math.max(s.bestGrow, s.bestFixed);
+    if (stat === "bestBoth") return Math.min(s.bestGrow, s.bestFixed);
+    if (stat === "streak") return this.streak;      // per game, not stored
+    return s[stat] || 0;
+  },
   unlock(id) {
-    if (this.got[id] || !ACH.some(a => a.id === id)) return;
+    if (this.got[id] || !ACH_BY[id]) return;
     this.got[id] = Date.now();
     store.set("achievements", this.got);
-    const a = ACH.find(a => a.id === id);
-    toast("🏅 Erfolg: " + a.t);
+    this.fresh.push(id);
+    celebrate(ACH_BY[id]);
     updateWho();
   },
+  // unlock every tier whose statistic has reached its goal
+  checkStats() {
+    for (const a of ACH) if (a.stat && a.stat !== "streak" && !this.got[a.id] && this.val(a.stat) >= a.need) this.unlock(a.id);
+  },
   save() { if (this.dirty) { store.set("stats", this.stats); this.dirty = 0; } },
-  newGame() { this.streak = 0; },
+  newGame() {
+    this.streak = 0; this.fresh = [];
+    if (!this.on()) return;
+    const s = this.stats, today = dayKey();       // days played (single player)
+    if (s.lastDay !== today) {
+      const y = dayKey(Date.now() - 864e5);
+      s.dayStreak = s.lastDay === y ? s.dayStreak + 1 : 1;
+      s.days++; s.lastDay = today; this.dirty++; this.save(); this.checkStats();
+    }
+  },
   levelStart(respawn) {
     if (!this.on()) return;
-    if (!respawn) this.clean = true;
+    if (!respawn) { this.clean = true; this.levelTicks = 0; }
     this.blueTaken = 0;                            // every start (also after losing a life) is a new pond
+    this.stillTicks = 0; this.nearBee = 0;
     this.save();
   },
-  died() { if (!this.on()) return; this.clean = false; this.streak = 0; this.save(); },
+  // every tick while playing
+  tick() {
+    if (!this.on()) return;
+    this.levelTicks++;
+    if (++this.stillTicks === 900) this.unlock("patient");
+    if (this.nearBee && --this.nearBee === 0) this.unlock("beeclose");
+  },
+  died() {
+    if (!this.on()) return;
+    this.clean = false; this.streak = 0; this.nearBee = 0;
+    if (game.level === 0) { if (++this.stats.l1deaths >= 3) this.unlock("unlucky"); }
+    this.dirty++; this.save();
+  },
   jump() {
     if (!this.on()) return;
-    this.stats.jumps++; this.dirty++;
+    this.stats.jumps++; this.dirty++; this.stillTicks = 0;
     if (this.dirty >= 20) this.save();
-    if (this.stats.jumps >= 1000) this.unlock("jumps1000");
+    // landed right next to a bee: survive one more second for the secret achievement
+    if (!this.nearBee && pond.bees.some(b => b.alive && Math.abs(b.x - pond.fx) + Math.abs(b.y - pond.fy) === 1)) this.nearBee = 60;
+    this.checkStats();
   },
   bug() {
     if (!this.on()) return;
-    this.stats.bugs++; this.dirty++; this.save();
-    if (this.stats.bugs >= 10) this.unlock("bugs10");
+    this.stats.bugs++; this.dirty++; this.save(); this.checkStats();
   },
   blue() { if (this.on()) this.blueTaken++; },
-  score(s) { if (this.on() && s >= 50000) this.unlock("score50k"); },
+  score(s) {
+    if (!this.on() || s <= this.stats.bestScore) return;
+    this.stats.bestScore = s; this.dirty++; this.checkStats();
+  },
   surprise() { if (this.on()) this.unlock("surprise"); },
-  // n = number of the level just cleared (frog reached the star)
-  cleared(n) {
+  // n = number of the level just cleared (frog reached the star); from = lily the frog jumped from
+  cleared(n, from) {
     if (!this.on()) return;
-    if (n >= 5) this.unlock("lvl5");
-    if (n >= 10) this.unlock("lvl10");
-    if (n >= 15) this.unlock("lvl15");
-    if (n >= NUM_LEVELS) this.unlock("win");
-    if (n >= 10 && mode === "fixed") this.unlock("classic10");
-    if (this.clean) { this.unlock("clean1"); if (++this.streak >= 3) this.unlock("clean3"); }
-    else this.streak = 0;
+    const s = this.stats, k = mode === "fixed" ? "bestFixed" : "bestGrow";
+    if (n > s[k]) s[k] = n;
+    if (n === 1) s.l1deaths = 0;
+    if (this.clean) {
+      ++this.streak;
+      for (const a of ACH) if (a.stat === "streak" && this.streak >= a.need) this.unlock(a.id);
+      if (mode === "fixed" && n === 7 && this.streak >= 7) this.unlock("nostalgia");
+    } else this.streak = 0;
     this.clean = true;
     let left = 0;
     for (const col of pond.f) for (const c of col) if (c.bonus === BONUS.SMALL) left++;
-    if (!left && this.blueTaken >= 3) this.unlock("allblue");
-    this.save();
+    if (!left && this.blueTaken >= 3) s.blues++;
+    if (n >= 5 && this.levelTicks < 20 / TICK * 1000) this.unlock("fast");
+    const h = new Date().getHours(); if (h < 4) this.unlock("night");
+    if (from && pond.ok(from.x, from.y) && pond.f[from.x][from.y].s >= SAFE) this.unlock("lastsec");
+    this.levelTicks = 0;
+    this.dirty++; this.save(); this.checkStats();
+  },
+  // nearest goals: unearned tiers with progress (lowest open tier per group), sorted by how close they are
+  next(limit) {
+    const seen = new Set(), out = [];
+    for (const a of ACH) {
+      if (this.got[a.id] || !a.stat || a.secret || a.stat === "streak") continue;   // streaks restart every game
+      const g = a.group || a.id; if (seen.has(g)) continue; seen.add(g);
+      const cur = Math.min(this.val(a.stat), a.need);
+      out.push({ a, cur, p: cur / a.need });
+    }
+    return out.sort((x, y) => y.p - x.p).slice(0, limit);
   },
   // transfer: union, the earlier date wins
   merge(other) {
@@ -2054,21 +2191,48 @@ const ach = {
     store.set("achievements", this.got);
   },
 };
+// older versions: derive best levels / score from earned achievements and the best lists
+(function migrateStats() {
+  const s = ach.stats;
+  if (s.v === 2) return;
+  const best = key => Math.max(0, ...store.get(key, []).map(e => (e.l | 0) - 1));
+  s.bestGrow = Math.max(s.bestGrow, best("scores"), ach.got.win ? 25 : ach.got.lvl15 ? 15 : ach.got.lvl10 ? 10 : ach.got.lvl5 ? 5 : 0);
+  s.bestFixed = Math.max(s.bestFixed, best("scores.fixed"), ach.got.classic10 ? 10 : 0);
+  s.bestScore = Math.max(s.bestScore, ...["scores", "scores.fixed"].map(k => Math.max(0, ...store.get(k, []).map(e => e.s | 0))));
+  if (ach.got.allblue) s.blues = Math.max(s.blues, 1);
+  s.v = 2; store.set("stats", s);
+  for (const a of ACH) if (a.stat && a.stat !== "streak" && !ach.got[a.id] && ach.val(a.stat) >= a.need) ach.got[a.id] = Date.now();
+  store.set("achievements", ach.got);
+})();
 document.addEventListener("visibilitychange", () => { if (document.hidden) ach.save(); });
 
-// small non-blocking message at the top ("🏅 Erfolg: …"); queued, never during multiplayer
+// unlock moment: card at the top with icon, tier and a short jingle, sparkles on the frog; never during multiplayer
 const toastQ = [];
 let toastBusy = false;
-function toast(text) {
+function celebrate(a) {
   if (mp.active) return;
-  toastQ.push(text);
+  toastQ.push(a);
   if (!toastBusy) nextToast();
 }
+function toast(text) { celebrate({ text }); }
 function nextToast() {
-  const t = $("toast"), text = toastQ.shift();
-  if (text == null) { toastBusy = false; return; }
-  toastBusy = true; t.textContent = text; t.classList.add("show");
-  setTimeout(() => { t.classList.remove("show"); setTimeout(nextToast, 300); }, 2600);
+  const t = $("toast"), a = toastQ.shift();
+  if (a == null) { toastBusy = false; return; }
+  toastBusy = true; t.textContent = "";
+  if (a.text) t.textContent = a.text;
+  else {
+    const tier = TIERS_ACH[a.tier || 0];
+    const i = document.createElement("span"); i.className = "ti"; i.textContent = a.icon;
+    const w = document.createElement("span"); w.className = "tw";
+    const h = document.createElement("small"); h.textContent = a.secret ? "Geheimer Erfolg!" : "Erfolg freigeschaltet";
+    const b = document.createElement("b"); b.textContent = a.t + (tier ? " · " + tier.n : "");
+    w.append(h, b); t.append(i, w);
+    t.style.setProperty("--tc", tier ? tier.c : "#ffcf3f");
+    try { Sound.ach(a.tier || 1); } catch (e) {}
+    if (game.state === "play" || game.state === "clear") view.burst(pond.fx, pond.fy);
+  }
+  t.classList.add("show");
+  setTimeout(() => { t.classList.remove("show"); setTimeout(nextToast, 300); }, 3000);
 }
 
 const fmtDate = t => new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "numeric", year: "2-digit" });
@@ -2080,20 +2244,75 @@ function pfView(v) {
   $("bPfClose").style.display = v === "main" ? "" : "none";
   if (v !== "send") { clearInterval(pf.timer); pf.timer = 0; }
 }
+// one tile per group: highest earned tier, progress towards the next one
+function achTile(list) {
+  const top = list.filter(a => ach.got[a.id]).pop(), next = list.find(a => !ach.got[a.id]);
+  const a = top || list[0], hidden = a.secret && !top, tier = top && TIERS_ACH[top.tier || 0];
+  const d = document.createElement("div"); d.className = top ? "on" : "off"; d.dataset.id = a.id;
+  if (list[0].group) d.dataset.group = list[0].group;
+  if (tier) d.style.setProperty("--tc", tier.c);
+  d.title = hidden ? "Geheimer Erfolg" : (next || a).hint;
+  const add = (c, t) => { const s = document.createElement("span"); s.className = c; s.textContent = t; d.appendChild(s); return s; };
+  add("i", hidden ? "❔" : a.icon);
+  add("t", hidden ? "???" : a.t);
+  if (list.length > 1) {
+    const pips = add("pips", "");
+    for (const x of list) { const p = document.createElement("i"); p.style.background = ach.got[x.id] ? TIERS_ACH[x.tier].c : ""; pips.appendChild(p); }
+  }
+  if (tier) add("tier", tier.n);
+  if (next && next.stat && next.stat !== "streak" && !hidden) {
+    const cur = Math.min(ach.val(next.stat), next.need);
+    const bar = add("bar", ""); const f = document.createElement("i"); f.style.width = Math.round(100 * cur / next.need) + "%"; bar.appendChild(f);
+    add("d", fmt(cur) + " / " + fmt(next.need));
+  } else if (next && !hidden && top) add("d", "Nächste Stufe: " + next.hint.replace(/^Schaffe /, ""));
+  else add("d", top ? "✓ " + fmtDate(ach.got[top.id]) : hidden ? "Geheimer Erfolg" : a.hint);
+  return d;
+}
 function renderAch() {
   const box = $("pfAch"); box.textContent = "";
-  let n = 0;
-  for (const a of ACH) {
-    const at = ach.got[a.id]; if (at) n++;
-    const d = document.createElement("div"); d.className = at ? "on" : "off"; d.dataset.id = a.id;
-    const hidden = a.secret && !at;
-    d.title = hidden ? "Geheimer Erfolg" : a.hint;
-    for (const [c, t] of [["i", hidden ? "❔" : a.icon], ["t", hidden ? "???" : a.t], ["d", at ? "✓ " + fmtDate(at) : a.hint]]) {
-      const s = document.createElement("span"); s.className = c; s.textContent = t; d.appendChild(s);
-    }
-    box.appendChild(d);
+  for (const [cat, title] of ACH_CATS) {
+    const groups = new Map();
+    for (const a of ACH) if (a.cat === cat) { const g = a.group || a.id; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(a); }
+    const h = document.createElement("div"); h.className = "ach-cat"; h.textContent = title;
+    const grid = document.createElement("div"); grid.className = "ach";
+    groups.forEach(list => grid.appendChild(achTile(list)));
+    box.append(h, grid);
   }
+  const n = ACH.filter(a => ach.got[a.id]).length;
   $("pfCount").textContent = "· " + n + " / " + ACH.length;
+}
+// "next goal" line for menu, game over and side panel
+function achGoalText(g) { return g.a.icon + " " + g.a.t + (g.a.tier ? " " + TIERS_ACH[g.a.tier].n : "") + ": " + g.a.hint; }
+// game over: achievements of this game, then the closest goal
+function renderOverAch() {
+  const box = $("overAch"); box.textContent = "";
+  if (ach.fresh.length) {
+    const h = document.createElement("div"); h.className = "oa-h"; h.textContent = "✨ Neu freigeschaltet";
+    const w = document.createElement("div"); w.className = "oa-list";
+    ach.fresh.forEach((id, i) => {
+      const a = ACH_BY[id], tier = TIERS_ACH[a.tier || 0], c = document.createElement("span");
+      c.textContent = a.icon + " " + a.t + (tier ? " · " + tier.n : "");
+      c.style.setProperty("--tc", tier ? tier.c : "#ffcf3f"); c.style.animationDelay = (0.15 + i * 0.18) + "s";
+      w.appendChild(c);
+    });
+    box.append(h, w);
+  }
+  const g = ach.next(1)[0];
+  if (g && g.p > 0) {
+    const n = document.createElement("p"); n.className = "oa-next";
+    const left = g.a.need - g.cur, b = document.createElement("b");
+    b.textContent = g.a.icon + " " + g.a.t + (g.a.tier ? " " + TIERS_ACH[g.a.tier].n : "");
+    n.append("Fast geschafft: ", g.a.stat === "streak" ? "" : "noch " + fmt(left) + " " + ACH_UNIT[g.a.stat] + " bis ", b);
+    if (g.a.stat === "streak") n.append(" – " + g.a.hint);
+    box.appendChild(n);
+  }
+}
+const ACH_UNIT = { bestLevel: "Level", bestFixed: "Level", bestBoth: "Level", blues: "abgeräumte Level", bestScore: "Punkte", bugs: "Käfer", jumps: "Sprünge", days: "Tage", dayStreak: "Tage", streak: "" };
+function renderMenuGoal() {
+  const el = $("menuGoal"); if (!el) return;
+  const g = ach.next(1)[0];
+  el.style.display = g ? "block" : "none";
+  if (g) el.textContent = "🎯 Nächstes Ziel: " + achGoalText(g).replace(/^\S+ /, "");
 }
 async function renderPfMp() {
   const body = $("pfMpBody"), req = ++pf.req;
@@ -2175,6 +2394,8 @@ $("bProfile").onclick = () => openProfile();
 $("bWho").onclick = () => openProfile(true);
 $("bWhoH").onclick = () => { if (game.state === "menu" || !document.body.classList.contains("ingame")) openProfile(true); };
 updateWho();
+$("menuGoal").onclick = () => openProfile();
+renderMenuGoal();
 $("bPfName").onclick = saveProfileName;
 $("pfName").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveProfileName(); $("pfName").blur(); } });
 $("pfName").addEventListener("input", () => { $("pfNameErr").textContent = $("pfNameOk").textContent = ""; });
@@ -2266,7 +2487,7 @@ function applyProfile(p) {
   store.set("nameSync", false);
   ach.merge(p.achievements);
   if (p.stats && typeof p.stats === "object") {
-    for (const k of ["jumps", "bugs"]) ach.stats[k] = Math.max(ach.stats[k] || 0, Number(p.stats[k]) || 0);
+    for (const k of STAT_KEYS) ach.stats[k] = Math.max(ach.stats[k] || 0, Number(p.stats[k]) || 0);
     store.set("stats", ach.stats);
   }
   // best lists: merge, keep the top 10 (level first, then points)

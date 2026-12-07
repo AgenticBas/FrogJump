@@ -81,7 +81,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
   Sperrwörter stehen nur in der Tabelle `fj_banned_words`, nicht im Repo. Schema-Änderungen als neue Datei in `supabase/migrations/`
   und per Supabase-MCP (`apply_migration`) einspielen.
 - **Mein Profil** (Menü „👤 Profil“, siehe `docs/profil.md`): ein Name pro Gerät (`frogjump.name`, Kopie in `frogjump.mpname`, `window.FJProfile`),
-  Name sichtbar im Menü-Chip (Desktop: Kopfzeile und Seitenleiste, `updateWho()`), Umbenennen zieht Online-Einträge und Elo mit (`profile.rename`, `fj_rename_player`, Datenschutz Punkt 6), 12 Erfolge nur im Einzelspiel (`ach`, `frogjump.achievements`, Hinweis `toast()`), Elo/Abzeichen mit Supabase; Gerätewechsel per 10-Minuten-Code
+  Name sichtbar im Menü-Chip (Desktop: Kopfzeile und Seitenleiste, `updateWho()`), Umbenennen zieht Online-Einträge und Elo mit (`profile.rename`, `fj_rename_player`, Datenschutz Punkt 6), 36 Erfolge in Stufen Bronze/Silber/Gold/Diamant nur im Einzelspiel (`ACH`, `ach`, `frogjump.achievements`, Statistik `frogjump.stats`; Feier `celebrate()`, „Neu freigeschaltet“ beim Game Over, „Nächstes Ziel“ im Menü und in der Seitenleiste), Elo/Abzeichen mit Supabase; Gerätewechsel per 10-Minuten-Code
   (`fj_profile_code_create`/`fj_profile_code_redeem`, übernimmt die Geräte-Kennung). Datenschutz Punkt 6b.
 - Feedback (Menü „💬 Feedback geben“, nur mit Supabase-Konfiguration): Art + Text + Version/Plattform/grobes Gerät → `fj_submit_feedback`. Siehe `docs/feedback.md`.
 - Desktop (ohne Touch, ab 1000×600): zentrierte Fläche, Tastenleiste in der Kopfzeile, Mausklick springt Richtung Klick, ab 1200 px Seitenleiste `#side` (Rekord, Heute online, nächstes Ziel; Objekt `side`). Siehe `docs/ux-desktop.md`.
@@ -123,7 +123,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v27). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v28). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`; Profil/Erfolge geändert → `tools/test/profile.py` und `tools/test/rename.py`.
 4. Neue APK nötig → siehe unten.

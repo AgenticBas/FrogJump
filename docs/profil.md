@@ -14,20 +14,42 @@ Test: `tools/test/profile.py` (nachgebautes Supabase, zwei Browser-Kontexte). Sc
 - Schwierigkeit/Balancing unverändert: nur kleine Aufrufe `ach.*` in `game` (newGame, startLevel, addScore, surprise, die, tick, checkClear, gameOver).
 - Mit Supabase zeigt das Profil zusätzlich die Elo-Karte (`FJBoard.mpBoard().mine`, `FJBoard.tier`) und die Mehrspieler-Abzeichen (`FJBoard.mpProfile`, `FJBoard.badge`).
 
-| ID | Erfolg | Bedingung |
-|---|---|---|
-| `lvl5` | 🐸 Level 5 | Level 5 geschafft (Stern erreicht), egal welcher Modus |
-| `lvl10` | 🌿 Level 10 | Level 10 geschafft |
-| `lvl15` | 🌸 Level 15 | Level 15 geschafft |
-| `win` | 🏆 Alle 25 Level | Level 25 geschafft |
-| `classic10` | 🐝 Klassiker | Level 10 im Modus Klassisch |
-| `clean1` | 💚 Ohne Kratzer | ein Level ohne Lebensverlust |
-| `clean3` | ✨ Dreimal sauber | 3 Level hintereinander ohne Lebensverlust (Serie endet bei jedem verlorenen Leben und bei neuem Spiel) |
-| `allblue` | 🔵 Alles abgeräumt | beim Erreichen des Sterns kein blauer Punkt mehr im Teich und mind. 3 selbst eingesammelt (seit dem letzten Start des Teichs) |
-| `bugs10` | 🐞 Käferjäger | insgesamt 10 Käfer gefangen |
-| `jumps1000` | 🦘 Sprungprofi | insgesamt 1000 Sprünge |
-| `score50k` | 💰 50.000 Punkte | 50.000 Punkte in einem Spiel |
-| `surprise` | 🎁 Überraschung! (geheim) | ❔ mit Punkte-Bonus erwischt |
+## Erfolge mit Stufen (Teichbuch, Dezember 2026)
+
+36 Erfolge in 18 Kacheln und 5 Kapiteln (`ACH_CATS`). Ähnliche Erfolge bilden eine Gruppe (`group`) mit Stufen
+🥉 Bronze → 🥈 Silber → 🥇 Gold → 💎 Diamant (`tier`, Farben in `TIERS_ACH`). Eine Kachel zeigt die höchste erreichte Stufe,
+Punkte für alle Stufen und einen Fortschrittsbalken zur nächsten (`stat` + `need`, Wert über `ach.val(stat)`).
+Zähler in `frogjump.stats`: `jumps`, `bugs`, `blues` (komplett abgeräumte Level), `days`, `dayStreak`, `lastDay`, `bestScore`,
+`bestGrow`, `bestFixed` (bestes geschafftes Level je Modus), `l1deaths`; `v: 2` = Migration erledigt.
+Alte IDs bleiben gültig (gespeicherte Daten). Beim ersten Laden der neuen Version werden Bestwerte aus Erfolgen und Bestenlisten
+abgeleitet und schon erreichte Stufen still (ohne Feier) freigeschaltet (`migrateStats`).
+
+| Gruppe | Kapitel | Stufen (IDs) | Bedingung |
+|---|---|---|---|
+| 🐸 Teichwanderer | Abenteuer | `lvl5` `lvl10` `lvl15` `win` | Level 5 / 10 / 15 / 25 geschafft, egal welcher Modus |
+| 🐝 Klassiker | Abenteuer | `classic5` `classic10` `classic20` | Level 5 / 10 / 20 im Modus Klassisch |
+| 🌈 Allrounder | Abenteuer | `allround` | Level 15 in beiden Modi |
+| 💚 Ohne Kratzer | Können | `clean1` `clean3` `clean5` `clean10` | 1 / 3 / 5 / 10 Level hintereinander ohne Lebensverlust (Serie endet bei verlorenem Leben und neuem Spiel) |
+| 🔵 Alles abgeräumt | Können | `allblue` `allblue3` `allblue10` | 1 / 3 / 10 Level komplett abgeräumt (kein blauer Punkt mehr, mind. 3 selbst eingesammelt) |
+| ⚡ Blitzfrosch | Können | `fast` | ein Level ab Level 5 in unter 20 s |
+| 💰 Punktejäger | Können | `score50k` `score100k` `score150k` | 50.000 / 100.000 / 150.000 Punkte in einem Spiel |
+| 🐞 Käferjäger | Sammler | `bugs10` `bugs50` `bugs250` | insgesamt 10 / 50 / 250 Käfer |
+| 🦘 Sprungprofi | Sammler | `jumps1000` `jumps10k` `jumps50k` | insgesamt 1.000 / 10.000 / 50.000 Sprünge |
+| 📅 Stammfrosch | Treue | `days3` `days10` `days30` | an 3 / 10 / 30 verschiedenen Tagen gespielt (Einzelspiel gestartet) |
+| 🔥 Treuer Frosch | Treue | `week` | 7 Tage hintereinander gespielt |
+| 🎁 Überraschung! | Geheim | `surprise` | ❔ mit Punkte-Bonus erwischt |
+| 🦉 Nachteule | Geheim | `night` | Level zwischen 0 und 4 Uhr geschafft |
+| ⏱️ Auf den letzten Drücker | Geheim | `lastsec` | Sprung auf den Stern von einem Blatt ab `SAFE` (fast versunken) |
+| 🐝 Bienenflüsterer | Geheim | `beeclose` | direkt neben eine Biene gesprungen und 1 s überlebt |
+| 🧘 Geduldsfrosch | Geheim | `patient` | 15 s ohne Sprung (`stillTicks` 900) |
+| 😅 Pechvogel | Geheim | `unlucky` | dreimal hintereinander in Level 1 ein Leben verloren |
+| 🏫 Wie damals | Geheim | `nostalgia` | Klassisch Level 1–7 in einem Spiel ohne Lebensverlust |
+
+**Feiermoment**: `celebrate(a)` zeigt oben eine Karte mit Symbol, Stufe und Stufenfarbe, kurzer Ton `Sound.ach(tier)`, Funken am Frosch
+(`view.burst`). Nie im Mehrspieler. **Game Over** (`renderOverAch`): „✨ Neu freigeschaltet“ (alle Erfolge dieses Spiels, `ach.fresh`) und
+„Fast geschafft“ (nächstes Ziel). **Menü**: `#menuGoal` „🎯 Nächstes Ziel“ (öffnet das Profil). **PC-Seitenleiste**: Box „Nächste Erfolge“
+(`#sideAch`, `side.updateAch`) mit 3 Zielen und Balken, live. Nächste Ziele = offene Stufen mit Zähler, sortiert nach Fortschritt (`ach.next`),
+ohne Serien und geheime.
 
 ## Name ändern und anzeigen (Dezember 2026)
 - **Sichtbar:** Chip „👤 Name · ändern“ im Menü (`#bWho`, öffnet das Profil mit dem Namensfeld), am Desktop zusätzlich „Spieler: Name“
@@ -50,7 +72,7 @@ Test: `tools/test/profile.py` (nachgebautes Supabase, zwei Browser-Kontexte). Sc
 2. Neues Gerät: „📥 Profil von anderem Gerät übernehmen“ → Code eingeben → erster Tipp zeigt die Warnung
    „Dein bisheriges Profil auf diesem Gerät wird ersetzt …“, erst der zweite Tipp schickt `fj_profile_code_redeem`.
 3. Erfolg: `frogjump.device` = Geräte-Kennung des alten Geräts (`FJBoard.setDevice`), damit Namensreservierung der Rangliste,
-   Elo und Abzeichen mitkommen; Name übernommen; Erfolge vereinigt (früheres Datum gewinnt); Zähler = Maximum; Bestenlisten zusammengelegt (Top 10).
+   Elo und Abzeichen mitkommen; Name übernommen; Erfolge vereinigt (früheres Datum gewinnt); Zähler = Maximum (`STAT_KEYS`); Bestenlisten zusammengelegt (Top 10).
    Beide Geräte haben danach dieselbe Kennung.
 
 Server (`SECURITY DEFINER`, `search_path = ''`, Tabellen ohne Rechte für `anon`/`authenticated`):
@@ -63,7 +85,7 @@ Server (`SECURITY DEFINER`, `search_path = ''`, Tabellen ohne Rechte für `anon`
 Datenschutz: Punkt 4 (lokal) und Punkt 6b (Übertragung) in `datenschutz.html`.
 
 ## Erweitern
-- Neuer Erfolg: Eintrag in `ACH` (id, icon, t, hint, optional `secret`) und an passender Stelle `ach.unlock("id")` (nur über eine `ach.*`-Methode, die `ach.on()` prüft).
+- Neuer Erfolg: Eintrag in `ACH` (id, cat, icon, t, hint, optional `group`/`tier`, `stat`/`need`, `secret`) und an passender Stelle `ach.unlock("id")` (nur über eine `ach.*`-Methode, die `ach.on()` prüft).
   Test in `tools/test/profile.py` ergänzen (Anzahl der Kacheln anpassen).
 - Neue Profil-Daten für die Übertragung: in `profilePayload()` aufnehmen, in `applyProfile()` zusammenführen, Datenschutz Punkt 6b ergänzen.
-- Ideen: Erfolge im Mehrspieler, Fortschrittsbalken für Zähler-Erfolge, „Profil auf diesem Gerät zurücksetzen“.
+- Ideen (Stufe 2/3 im Konzept): Frosch-Rang und Titel neben dem Namen, Erfolge im Mehrspieler mit Ankündigung am Rundenende, Tagesaufgaben, „Profil auf diesem Gerät zurücksetzen“.
