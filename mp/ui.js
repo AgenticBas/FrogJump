@@ -130,6 +130,29 @@
     background:rgba(5,18,32,0.72); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
     font-size:min(34vw,160px); font-weight:900; color:var(--gold); text-shadow:0 6px 0 rgba(0,0,0,.35); }
   #mpCountdown.show { display:grid; }
+  /* "you are a bee ghost now": short explanation over the pond */
+  #mpGhostIntro { position:absolute; inset:0; z-index:6; display:none; place-items:center; padding:16px;
+    background:rgba(5,18,32,0.55); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px); }
+  #mpGhostIntro.show { display:grid; animation:mpIn .25s ease-out; }
+  @keyframes mpIn { from { opacity:0; transform:scale(.96); } to { opacity:1; transform:none; } }
+  #mpGhostIntro .box { max-height:100%; overflow:auto; max-width:340px; background:var(--card, #12324a); border:2px solid rgba(215,184,255,.55);
+    border-radius:20px; padding:18px 18px 14px; text-align:left; box-shadow:0 12px 40px rgba(0,0,0,.45); }
+  #mpGhostIntro h3 { margin:0 0 6px; font-size:19px; text-align:center; }
+  #mpGhostIntro p { margin:6px 0; font-size:15px; line-height:1.4; color:var(--ink); }
+  #mpGhostIntro p.s { color:var(--muted); font-size:14px; }
+  #mpGhostIntro ul { margin:8px 0; padding:0; list-style:none; }
+  #mpGhostIntro li { display:flex; gap:10px; align-items:flex-start; padding:4px 0; font-size:14px; line-height:1.35; }
+  #mpGhostIntro li .i { font-size:22px; line-height:1; width:28px; text-align:center; flex:0 0 auto; }
+  #mpGhostIntro button { width:100%; margin-top:8px; padding:11px; border:0; border-radius:14px; font:inherit; font-weight:800;
+    font-size:16px; background:var(--green, #6cc24a); color:#10220b; cursor:pointer; }
+  @media (max-height:520px) {
+    #mpGhostIntro { padding:6px; }
+    #mpGhostIntro .box { max-width:460px; padding:10px 14px 10px; }
+    #mpGhostIntro h3 { font-size:17px; margin-bottom:2px; }
+    #mpGhostIntro li { padding:2px 0; font-size:13.5px; }
+    #mpGhostIntro li .i { font-size:18px; }
+    #mpGhostIntro button { margin-top:4px; padding:8px; }
+  }
   #mpCountdown span { animation: mpPop .9s ease-out both; }
   @keyframes mpPop { 0% { transform:scale(1.6); opacity:0 } 25% { transform:scale(1); opacity:1 } 100% { transform:scale(.85); opacity:.9 } }
   .card h2.mp-title { margin-bottom:4px; overflow-wrap:anywhere; }
@@ -338,6 +361,35 @@
   const inviteMsg = el("span", { class: "mp-invite-msg" });
   const countdownEl = el("div", { id: "mpCountdown", "aria-live": "assertive" });
   stage.appendChild(countdownEl);
+  const introEl = el("div", { id: "mpGhostIntro", role: "dialog", "aria-live": "polite" });
+  stage.appendChild(introEl);
+  let introTimer = 0;
+  function hideIntro() { introEl.classList.remove("show"); clearTimeout(introTimer); introTimer = 0; }
+  introEl.addEventListener("click", hideIntro);
+  // explains in a few lines where you are and what you can do now (closes itself after 9 s or on a tap)
+  function showGhostIntro() {
+    if (!G) return;
+    const lead = G.leaderId ? G.roster.get(G.leaderId) : null, leadName = lead ? lead.name : "dem Führenden";
+    const touch = document.body.classList.contains("touch"), b = BUZZ[G.settings.buzz];
+    const items = [];
+    const li = (i, kids) => el("li", {}, [el("span", { class: "i", text: i }), el("span", {}, kids)]);
+    let body;
+    if (!amActiveGhost()) {
+      body = [el("h3", { text: "👀 Du schaust zu" }),
+        el("p", {}, ["Du siehst jetzt den Teich von ", el("b", { text: leadName }), " (👑 führt)."]),
+        el("p", { class: "s", text: "Alle " + MAX_GHOSTS + " Geisterplätze sind belegt – die Runde endet, wenn alle raus sind." })];
+    } else {
+      items.push(li("👀", ["Du siehst jetzt den Teich von ", el("b", { text: leadName }), " (👑 führt)."]));
+      items.push(li("🟡", ["Dein Geist leuchtet gelb. Steuern: " + (touch ? "Steuerkreuz" : "Pfeiltasten") + "."]));
+      if (b) items.push(li("🐝", [el("b", { text: "Erschrecken" }), ": ganz nah ran (gestrichelter Kreis) → " + secs(b.ms) + " kein Sprung. Knopf " + (touch ? "unten links" : "oder Leertaste") + "."]));
+      items.push(li("🔵", [el("b", { text: "Fressen" }), ": auf einen blauen Punkt fliegen → weg ist er. Knopf " + (touch ? "unten rechts" : "oder E") + "."]));
+      body = [el("h3", { text: "👻 Du bist jetzt eine Geister-Biene!" }), el("ul", {}, items)];
+    }
+    introEl.replaceChildren(el("div", { class: "box" }, [...body, el("button", { type: "button", text: "Los geht's!" })]));
+    introEl.classList.add("show");
+    clearTimeout(introTimer);
+    introTimer = setTimeout(hideIntro, 9000);
+  }
   // two columns on big screens (players | settings), one column otherwise
   overlay("ovMpRoom", [
     el("div", { class: "mp-roomcols" }, [
@@ -983,6 +1035,8 @@
     try { FJ.setLeader(false); } catch (e) {}
     try { FJ.setGhosts([]); } catch (e) {}
     try { if (FJ.setPeers) FJ.setPeers([]); } catch (e) {}
+    try { if (FJ.setGhostAid) FJ.setGhostAid(null); } catch (e) {}
+    hideIntro();
     G = null;
     held.clear(); drag = null;
     document.body.classList.remove("mp-game", "mp-ghost");
@@ -1176,6 +1230,8 @@
     G.rankKey = "";
     renderBar();
     relayout();
+    try { if (FJ.setGhostAid) FJ.setGhostAid({ range: BUZZ[G.settings.buzz] ? BUZZ_RANGE : 0 }); } catch (e) {}
+    showGhostIntro();
   }
 
   // held directions from keys and d-pad (the game itself ignores input while spectating)
@@ -1232,7 +1288,7 @@
       const k = Math.min(1, (t - g.t) / 130);
       out.push({ id, name: info.name, x: g.px + (g.x - g.px) * k, y: g.py + (g.y - g.py) * k, me: false });
     });
-    if (includeMe && G.my.x >= 0 && act.includes(net.id)) out.push({ id: net.id, name: myName, x: G.my.x, y: G.my.y, me: true });
+    if (includeMe && G.my.x >= 0 && act.includes(net.id)) out.push({ id: net.id, name: "Du", x: G.my.x, y: G.my.y, me: true });
     return out;
   }
 
@@ -1275,8 +1331,34 @@
     }
   }
 
+  // Share the room's message budget (Supabase free plan: 100 events/s, every delivery counts):
+  // the one whose pond the ghosts watch gets most, active ghosts more than players who only report
+  // their score. Recomputed once a second.
+  function shareBudget(t) {
+    if (!room || !room.setRate || t - (G.rateAt || 0) < 1000) return;
+    G.rateAt = t;
+    const ids = [], ghosts = activeGhosts(), sh = shared();
+    G.roster.forEach((info, id) => { if (!info.gone) ids.push(id); });
+    const weight = id => {
+      const p = G.prog[id];
+      if (!p) return 1;
+      if (!active(p)) return ghosts.includes(id) ? 2 : 0.3;
+      if (sh) return p.own && (peerCount(id, p.level) || (p.level === leaderLevel() && ghosts.length)) ? 6 : 2;
+      return id === G.leaderId && ghosts.length ? 6 : 1;
+    };
+    const sum = ids.reduce((a, id) => a + weight(id), 0) || 1;
+    const rate = room.budget() * weight(net.id) / sum;
+    G.rate = rate;
+    room.setRate(rate);
+  }
+  function peerCount(id, level) {
+    let n = 0;
+    G.roster.forEach((info, j) => { const q = G.prog[j]; if (j !== id && !info.gone && q && active(q) && q.level === level) n++; });
+    return n;
+  }
   function tick() {
     const t = now();
+    shareBudget(t);
     if (shared()) {
       const me = G.prog[net.id];
       if (!G.ghost && me && active(me)) {
@@ -1315,8 +1397,9 @@
     ghostTo(x, y) { if (G) { G.my.x = +x; G.my.y = +y; } },   // tests: put the own ghost somewhere
     state: () => ({
       color: net ? net.color : -1,
+      sent: room && room.sentCount ? room.sentCount() : 0,
       inRoom: !!room, host: isHost(), code: room && room.code, settings: Object.assign({}, settings),
-      round: G ? { round: G.round, leader: G.leaderId, ghost: G.ghost, hasSnap: !!G.snap,
+      round: G ? { round: G.round, leader: G.leaderId, ghost: G.ghost, hasSnap: !!G.snap, rate: G.rate || 0,
         role: FJ.role ? FJ.role() : null, activeGhosts: activeGhosts(), peers: shared() ? peerList((G.prog[net.id] || {}).level).length : 0, prog: JSON.parse(JSON.stringify(G.prog)), my: Object.assign({}, G.my), buzzLeft: Math.max(0, G.buzzEnd - now()) } : null,
       ranking: lastRanking,
     }),

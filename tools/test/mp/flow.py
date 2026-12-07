@@ -113,6 +113,10 @@ try:
         C.wait_for_function("FJMP.state().round && FJMP.state().round.ghost", timeout=5000)
         C.wait_for_function("FJMP.state().round.hasSnap", timeout=5000)
         check(True, "C ghost with snapshot from leader")
+        check(C.is_visible("#mpGhostIntro") and "Geister-Biene" in C.inner_text("#mpGhostIntro"), "intro explains the ghost")
+        shot(C, pre + "09a_ghost_intro")
+        C.click("#mpGhostIntro button")
+        check(not C.is_visible("#mpGhostIntro"), "intro closes on tap")
         # move ghost by keys
         C.keyboard.down("ArrowLeft"); time.sleep(0.4); C.keyboard.up("ArrowLeft")
         my = st(C)["round"]["my"]

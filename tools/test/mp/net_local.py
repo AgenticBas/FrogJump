@@ -95,7 +95,8 @@ with sync_playwright() as p:
     snaps = [m["p"] for m in msgs if m.get("e") == "snap"]
     check("burst all delivered in order", burst == list(range(40)), burst)
     check("snaps coalesced, latest delivered", snaps and snaps[-1] == 39 and len(snaps) < 40, snaps)
-    check("rate limited (~15/s)", time.time() - t0 > 1.0, time.time() - t0)
+    # since the budget sharing, waiting messages leave as bundles (up to 12 per broadcast): fast, in order
+    check("bundled: 80 messages delivered within 3 s", time.time() - t0 < 3.0, time.time() - t0)
 
     # --- running ---
     check("non-host cannot setStatus", c1.evaluate("state.room.setStatus('running')") is False)

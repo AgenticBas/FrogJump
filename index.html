@@ -719,7 +719,7 @@ const mp = { active: false, seed: "", cb: {}, savedMode: "grow", finished: false
              leader: false, ghosts: [],
              // shared ponds: one player per level ("owner") simulates, the others ("followers")
              // play on the owner's snapshots and report what they change (docs/mp-contract.md)
-             shared: false, role: "owner", waitSnap: false, peers: [], taken: new Map(), color: 0 };
+             shared: false, role: "owner", waitSnap: false, peers: [], taken: new Map(), color: 0, ghostAid: null };
 const PAD_FROG = new Set(["banner", "play", "clear"]);   // states in which the own frog is on the pond
 const mpFollower = () => mp.active && mp.shared && mp.role === "follower";
 // change to the shared pond: followers send it to the owner, everyone else applies it directly
@@ -1236,7 +1236,7 @@ function drawFx() {
 function render() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawWater();
-  if (spec.on && spec.snap) { renderSpectator(); if (mp.peers.length) drawPeers(); if (mp.ghosts.length) drawGhosts(); return; }
+  if (spec.on && spec.snap) { renderSpectator(); if (mp.peers.length) drawPeers(); drawGhostAid(); if (mp.ghosts.length) drawGhosts(); return; }
   if (!pond.L) return;
   for (let i = 0; i < pond.cols; i++) for (let j = 0; j < pond.rows; j++) drawLily(i, j, pond.f[i][j]);
   for (let i = 0; i < pond.cols; i++) for (let j = 0; j < pond.rows; j++) {
@@ -1330,13 +1330,52 @@ function drawCrown(x, y) {
 
 // Ghosts: translucent grey/purple bees with a small name label; own ghost highlighted.
 const ghostPos = {};
+// Ghost's own screen: dashed circle = "close enough to scare" around the leader's frog (gold when the
+// own ghost is inside), and an arrow from the own ghost towards the leader while it is outside.
+function drawGhostAid() {
+  const aid = mp.ghostAid;
+  if (!aid) return;
+  let fx = null, fy = null;
+  const sn = spec.snap;
+  if (spec.frog && sn && !sn.noFrog) { const f = spec.frog, t = ease(f.t); fx = lerp(f.ox, f.x, t); fy = lerp(f.oy, f.y, t); }
+  else { const lead = mp.peers.find(p => p.crown); if (lead) { const q = peerPos[String(lead.id)] || lead; fx = q.x; fy = q.y; } }
+  if (fx == null) return;
+  const me = mp.ghosts.find(g => g && g.me);
+  const [cx, cy] = center(fx, fy);
+  const inside = !!me && Math.hypot(me.x - fx, me.y - fy) <= aid.range;
+  ctx.save();
+  if (aid.range > 0) {
+    ctx.lineWidth = Math.max(2, cell * 0.05);
+    ctx.setLineDash(inside ? [] : [cell * 0.16, cell * 0.12]);
+    ctx.strokeStyle = inside ? "rgba(255,213,74,0.95)" : "rgba(215,184,255,0.7)";
+    ctx.fillStyle = inside ? "rgba(255,213,74,0.12)" : "rgba(215,184,255,0.06)";
+    ctx.beginPath(); ctx.arc(cx, cy, aid.range * cell, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (me && !inside) {
+    const gx = (me.x + 0.5) * cell, gy = (me.y + 0.5) * cell - cell * 0.12;
+    const a = Math.atan2(cy - gy, cx - gx), r0 = cell * 0.5, len = cell * 0.45;
+    const pulse = 0.6 + 0.4 * Math.abs(Math.sin(view.time * 0.12));
+    ctx.translate(gx + Math.cos(a) * r0, gy + Math.sin(a) * r0); ctx.rotate(a);
+    ctx.globalAlpha = pulse; ctx.fillStyle = "#ffd54a"; ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(len, 0); ctx.lineTo(0, -len * 0.45); ctx.lineTo(len * 0.2, 0); ctx.lineTo(0, len * 0.45); ctx.closePath();
+    ctx.stroke(); ctx.fill();
+  }
+  ctx.restore();
+}
 function drawGhosts() {
   for (const g of mp.ghosts) {
     if (!g || typeof g.x !== "number" || typeof g.y !== "number") continue;
     const id = String(g.id);
     let p = ghostPos[id];
     if (!p) p = ghostPos[id] = { x: g.x, y: g.y, ph: Math.random() * 10 };
-    p.x = lerp(p.x, g.x, 0.25); p.y = lerp(p.y, g.y, 0.25);   // smooth the ~10 updates per second
+    if (g.me) { p.x = g.x; p.y = g.y; }
+    else {
+      // other ghosts report about once a second (message budget): glide there at ghost speed
+      const dx = g.x - p.x, dy = g.y - p.y, d = Math.hypot(dx, dy);
+      if (d > 5) { p.x = g.x; p.y = g.y; }
+      else if (d > 0.001) { const k = Math.min(1, 0.09 / d); p.x += dx * k; p.y += dy * k; }
+    }
     drawGhost((p.x + 0.5) * cell, (p.y + 0.5) * cell, g, p.ph);
   }
 }
@@ -1901,7 +1940,7 @@ window.FJ = {
 
   stopMultiplayer() {
     if (!mp.active) return;
-    mp.active = false; mp.cb = {}; mp.leader = false; mp.ghosts = []; mp.finished = false;
+    mp.active = false; mp.cb = {}; mp.leader = false; mp.ghosts = []; mp.finished = false; mp.ghostAid = null;
     mp.shared = false; mp.role = "owner"; mp.waitSnap = false; mp.peers = []; mp.taken.clear();
     spec.on = false; spec.snap = null;
     mode = mp.savedMode;
@@ -1978,6 +2017,8 @@ window.FJ = {
   },
 
   setLeader(isLeader) { mp.leader = !!isLeader; },
+  // ghost help on the own screen: { range } (circle around the leader + arrow), null = off
+  setGhostAid(aid) { mp.ghostAid = aid && isFinite(aid.range) ? { range: +aid.range } : null; },
   // frog colours: [{ name, body, dark, belly }]; own colour during a round
   frogColors() { return FROG_COLORS.map(c => Object.assign({}, c)); },
   setFrogColor(c) { if (FROG_COLORS[c]) mp.color = c; },

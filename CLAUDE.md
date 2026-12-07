@@ -32,6 +32,7 @@ Entscheidungen und geplante Erweiterungen.
 | `supabase/migrations/` | Datenbank-Schema der Online-Rangliste (Tabellen, Namensfilter, Funktionen) |
 | `docs/rangliste.md` | Online-Rangliste: Regeln, Namensfilter, Moderation im Dashboard, Ideen |
 | `docs/feedback.md` | Feedback-Formular (Tabelle `fj_feedback`, nur schreibbar) und wie Sebastian es liest |
+| `docs/mp-gesamtranking.md` | Notiz: Möglichkeiten für ein Mehrspieler-Gesamt-Ranking (Raum-Wertung, Supabase, Elo/OpenSkill, Saisons) |
 | `docs/ux-desktop.md` | UI/UX-Review der großen Desktop-Ansicht: Befunde, Umsetzung, offene Ideen |
 | `docs/unterstuetzen.md` | Bewertung „Spenden“-Knopf (Impressum, Steuer, GitHub Sponsors) – noch nicht umgesetzt |
 | `docs/multiplayer-konzept.md`, `docs/mp-contract.md` | Abgestimmtes Konzept und Schnittstellen zwischen Kern, Netz und Oberfläche |
@@ -46,7 +47,7 @@ Entscheidungen und geplante Erweiterungen.
 | `tools/test/ghost_buzz.py` | Simulation: wie stark summende Geister den Führenden stören, je Abklingzeit-Regel und Geisterzahl |
 | `tools/test/feedback.py` | Test des Feedback-Formulars mit nachgebautem Supabase |
 | `tools/test/board.py` | Test der Online-Rangliste mit nachgebautem Supabase (Eintragen, Namensfehler, Reiter, Melden, kein HTML in Namen) |
-| `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `shared.py` (gemeinsame Teiche), `ghost_pc.py` (Geister-Steuerung am PC), `invite.py` (Einladungslink), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
+| `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `shared.py` (gemeinsame Teiche), `load8.py` (Nachrichten-Budget mit 8 Spielern), `ghost_pc.py` (Geister-Steuerung am PC), `invite.py` (Einladungslink), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
 
 `index.html` (+ `mp/*.js`) ist die einzige Quelle für das Spiel. Dieselbe Datei läuft im Browser, als Web-App und in der APK:
 Service Worker, Install-Knopf und Impressum-Links schalten sich nur ein, wenn die Seite über http(s) kommt und
@@ -90,6 +91,10 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
   Spiel-Zustände `ghost` (tot, zuschauen) und `done` (L25 geschafft).
 - **Froschfarben**: 10 Farben (`FROG_COLORS` in `index.html`), Auswahl im Warteraum, jede Farbe nur einmal pro Raum
   (Lieblingsfarbe in `frogjump.mpColor`), Farbpunkte in Spielerliste und Mini-Rangliste.
+- **Nachrichten-Budget** (Supabase Free: 100 Events/s pro Projekt, jede Zustellung zählt → eine Nachricht kostet n Events):
+  `mp/net.js` bündelt wartende Nachrichten (`_b`), wichtige (`act`, `buzzed`, `end`, `start`, `pop`) gehen sofort; `mp/ui.js` (`shareBudget`)
+  teilt 70 Events/s auf: Führender/Teich-Besitzer ×6, Geister ×2, übrige ×1. Test: `tools/test/mp/load8.py [--shared]` (8 Spieler ≈ 72 Events/s).
+- Geister: Einführungskarte beim Ausscheiden (`#mpGhostIntro`), gestrichelter Erschreck-Kreis um den Führenden, gelber Pfeil zu ihm, eigener Geist „Du“.
 - Geister nur beim Führenden (gewollt, gegen Mobbing), max. 5 gleichzeitig, 4,5 Felder/s, Erschrecken (intern „buzz“) nur bis 1,5 Felder vom Frosch des Führenden, Abklingzeit −5 % je weiterem Geist (simuliert mit `tools/test/ghost_buzz.py`, Optionen `--smart`, `--range=`, `--speed=`).
 - Supabase-Projekt `FrogJump` (Ref `gypcyqancymdgqzbqjdg`, Region EU), Publishable key in `mp/config.js` (öffentlich gedacht).
   Ohne Werte zeigt „Mehrspieler“ einen Hinweis. `?mp=local` erzwingt immer den lokalen Test-Transport (mehrere Tabs).
@@ -110,7 +115,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v22). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v23). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`.
 4. Neue APK nötig → siehe unten.

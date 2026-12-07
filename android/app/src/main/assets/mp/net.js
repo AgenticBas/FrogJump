@@ -45,10 +45,19 @@
   var MAX = 10;
   var LOBBY = "frogjump-lobby";
   var ROOM_PREFIX = "frogjump-room-";
-  var RESERVED = { players: 1, host: 1, connection: 1 };
+  var RESERVED = { players: 1, host: 1, connection: 1, _b: 1 };
   // Events where only the newest message matters: excess messages are coalesced (the latest one is
   // always sent eventually). All other events are queued in order (bounded queue).
   var COALESCE_DEFAULT = ["snap", "ghost", "progress", "settings", "buzzed", "frog"];
+  // Events that never wait for the rate limit (rare, but a player notices any delay). They may borrow
+  // up to PRIO_DEBT tokens and take all pending messages along in the same bundle.
+  var PRIO = { act: 1, buzzed: 1, end: 1, start: 1, pop: 1 };
+  var PRIO_DEBT = 3;
+  // Supabase counts every message sent AND every delivery ("an event is a WebSocket message delivered
+  // to, or sent from a client"); the free plan allows 100 per second for the whole project. One
+  // broadcast in a room of n players therefore costs n events. Rooms aim at ROOM_EVENT_BUDGET.
+  var ROOM_EVENT_BUDGET = 70;
+  var BUNDLE = "_b";       // several messages of one sender in one broadcast: { f, d: [[event, payload], ...] }
 
   var DEFAULT_TIMING = {
     localHeartbeat: 1000, localTimeout: 4000, localReady: 300,
@@ -476,9 +485,23 @@
     this.tokens = Math.min(this.burst, this.tokens + (now - this.last) * this.rate / 1000);
     this.last = now;
   };
+  RateLimiter.prototype.setRate = function (rate) {
+    this.refill();
+    this.rate = Math.max(0.3, Math.min(30, rate));
+    this.burst = Math.max(1.5, Math.min(4, this.rate));
+    this.tokens = Math.min(this.tokens, this.burst);
+    if (this.queue.length) { if (this.timer) { clearTimeout(this.timer); this.timer = null; } this.schedule(); }
+  };
   RateLimiter.prototype.send = function (e, env) {
     this.refill();
-    if (!this.queue.length && this.tokens >= 1) { this.tokens--; this.sendFn(e, env); return; }
+    if (!this.queue.length && this.tokens >= 1) { this.tokens--; this.sent = (this.sent || 0) + 1; this.sendFn(e, env); return; }
+    if (PRIO[e] && this.tokens > -PRIO_DEBT) {
+      // important: send now, together with everything that is waiting
+      this.tokens--;
+      var all = this.queue.splice(0); all.push({ e: e, env: env });
+      this.out(all);
+      return;
+    }
     var i;
     if (this.co[e]) {
       for (i = 0; i < this.queue.length; i++) if (this.queue[i].e === e) { this.queue[i].env = env; break; }
@@ -494,16 +517,24 @@
   RateLimiter.prototype.schedule = function () {
     var self = this;
     if (this.timer) return;
-    this.timer = setTimeout(function () { self.timer = null; self.flush(); }, Math.ceil(1000 / this.rate));
+    var wait = this.tokens >= 1 ? 0 : (1 - this.tokens) * 1000 / this.rate;
+    this.timer = setTimeout(function () { self.timer = null; self.flush(); }, Math.max(16, Math.ceil(wait)));
   };
+  // one token sends everything that is waiting (up to 12 messages) as one bundle
   RateLimiter.prototype.flush = function () {
     this.refill();
     while (this.tokens >= 1 && this.queue.length) {
       this.tokens--;
-      var it = this.queue.shift();
-      this.sendFn(it.e, it.env);
+      this.out(this.queue.splice(0, 12));
     }
     if (this.queue.length) this.schedule();
+  };
+  RateLimiter.prototype.out = function (items) {
+    this.sent = (this.sent || 0) + 1;
+    if (items.length === 1) { this.sendFn(items[0].e, items[0].env); return; }
+    var f = items[0].env.f, d = [];
+    for (var i = 0; i < items.length; i++) d.push([items[i].e, items[i].env.d]);
+    this.sendFn(BUNDLE, { f: f, d: d });
   };
   RateLimiter.prototype.stop = function () {
     if (this.timer) clearTimeout(this.timer);
@@ -524,9 +555,19 @@
     var self = this, ch = this._ch;
     ch.onPresence = function () { self._update(); };
     ch.onBroadcast = function (e, env) {
-      if (self._closed || !env || typeof env !== "object" || RESERVED[e]) return;
+      if (self._closed || !env || typeof env !== "object") return;
       if (env.f === self.net.id) return; // never deliver own messages
-      self._emit(e, env.d, str(env.f, 40));
+      var from = str(env.f, 40);
+      if (e === BUNDLE) {
+        if (!Array.isArray(env.d)) return;
+        for (var i = 0; i < env.d.length && i < 20; i++) {
+          var it = env.d[i];
+          if (Array.isArray(it) && typeof it[0] === "string" && !RESERVED[it[0]]) self._emit(it[0], it[1], from);
+        }
+        return;
+      }
+      if (RESERVED[e]) return;
+      self._emit(e, env.d, from);
     };
     ch.onStatus = function (ok) { self._emit("connection", { connected: ok }); };
     this._track();
@@ -558,6 +599,8 @@
   Room.prototype._update = function () {
     if (this._closed) return;
     var list = this._list(), players = this.players();
+    // until the app shares the budget itself: equal share for everybody
+    if (!this._rateByApp) this._rate.setRate(Math.min(15, ROOM_EVENT_BUDGET / Math.pow(Math.max(1, list.length), 2)));
     var j = JSON.stringify(players);
     if (j !== this._lastPlayers) { this._lastPlayers = j; this._emit("players", players); }
     var host = list[0], amHost = !!host && host.id === this.net.id;
@@ -611,6 +654,10 @@
     this._rate.send(String(event), { f: this.net.id, d: payload === undefined ? null : payload });
     return true;
   };
+  // messages per second this client may send (the app shares ROOM_EVENT_BUDGET / players among the players)
+  Room.prototype.setRate = function (rate) { if (!this._closed && isFinite(rate)) { this._rateByApp = true; this._rate.setRate(rate); } };
+  Room.prototype.sentCount = function () { return this._rate.sent || 0; };   // broadcasts so far (tests)
+  Room.prototype.budget = function () { return ROOM_EVENT_BUDGET / Math.max(1, this._list().length); };
   Room.prototype.setStatus = function (status) {
     if (status !== "waiting" && status !== "running") return false;
     if (!this.isHost()) return false;
