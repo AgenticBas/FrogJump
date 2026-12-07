@@ -122,6 +122,12 @@
   .mp-colors button { height:34px; border-radius:12px; border:0; cursor:pointer; box-shadow:inset 0 -4px 0 rgba(0,0,0,.25); }
   .mp-colors button.on { outline:3px solid var(--gold); outline-offset:2px; }
   .mp-colors button:disabled { opacity:.25; cursor:default; }
+  .mp-rated { display:flex; gap:10px; align-items:flex-start; margin:10px 0 2px; font-size:14px; text-align:left; cursor:pointer; }
+  .mp-rated input { width:20px; height:20px; accent-color:var(--green); flex:0 0 auto; margin-top:1px; }
+  .mp-rated small { display:block; color:var(--muted); font-size:12.5px; }
+  #ovMpEnd td.elo { white-space:nowrap; font-size:13px; color:var(--muted); text-align:right; }
+  #ovMpEnd td.elo b.up { color:#8fe07a; } #ovMpEnd td.elo b.down { color:#ff9b9b; }
+  .mp-badges { margin:8px 0 0; padding:8px 10px; border-radius:12px; background:rgba(255,207,63,.12); font-size:14px; line-height:1.5; }
   .card .mp-wait { font-size:14px; margin:10px 0 0; }
   .mp-invite { display:inline-flex; align-items:center; gap:6px; margin:2px 0 4px; padding:8px 14px; border:0; border-radius:12px;
     font:inherit; font-weight:700; font-size:15px; color:var(--ink); background:rgba(255,255,255,0.12); cursor:pointer; }
@@ -349,6 +355,14 @@
   const roomCode = el("div", { class: "mp-code" });
   const playersUl = el("ul", { class: "mp-players" });
   const colorBox = el("div", { class: "mp-colors" });
+  // multiplayer rating (Elo): opt-in per device, only with a Supabase project
+  const ratedChk = el("input", { type: "checkbox" });
+  ratedChk.checked = lsGet("frogjump.mpRated") === "1";
+  ratedChk.addEventListener("change", () => lsSet("frogjump.mpRated", ratedChk.checked ? "1" : "0"));
+  const ratedBox = el("label", { class: "mp-rated" }, [ratedChk,
+    el("span", {}, ["🏅 In die Mehrspieler-Wertung (Elo) eintragen",
+      el("small", { text: "Spitzname und Wertung sind dann öffentlich. Monatliche Saison mit Abzeichen." })])]);
+  const ratingOn = () => !!(window.FJBoard && FJBoard.available && FJBoard.available() && FJBoard.mpSubmit) && ratedChk.checked;
   const playersLbl = el("div", { class: "mp-label" });
   const segLives = seg([["1", "1 Leben"], ["3", "3 Leben"]], v => hostSet("lives", +v));
   const segMode = seg([["grow", "Wachsend"], ["fixed", "Klassisch"]], v => hostSet("mode", v));
@@ -401,6 +415,7 @@
         playersLbl,
         playersUl,
         el("div", { class: "mp-label", text: "Deine Froschfarbe" }), colorBox,
+        ratedBox,
       ]),
       el("div", { class: "mp-col" }, [
         el("div", { class: "mp-label", text: "Leben" }), segLives,
@@ -418,9 +433,11 @@
   const endTable = el("table", { class: "hs" });
   const endWait = el("p", { class: "mp-wait" });
   const bAgain = el("button", { class: "btn", type: "button", text: "Neue Runde" });
+  const endBadges = el("div", { class: "mp-badges" });
   overlay("ovMpEnd", [
     el("h2", { text: "Rangliste" }),
     endTable,
+    endBadges,
     endWait,
     bAgain,
     el("button", { class: "btn alt", type: "button", text: "Verlassen", onclick: () => leaveRoom() }),
@@ -687,6 +704,7 @@
       el("span", { class: "mp-dot", style: "background:" + colorOf(p.color).body }),
       (p.isHost ? "👑 " : "") + (p.name || "?") + (net && p.id === net.id ? " (du)" : "")])));
     renderColors(ps);
+    ratedBox.style.display = window.FJBoard && FJBoard.available && FJBoard.available() ? "" : "none";
     segLives.set(settings.lives, !host);
     segMode.set(settings.mode, !host);
     segBuzz.set(settings.buzz, !host);
@@ -772,9 +790,10 @@
     roundNo++;
     const seed = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
     try { room.setStatus("running"); } catch (e) {}
-    const msg = { seed, settings, round: roundNo };
+    const rid = uuid4();
+    const msg = { seed, settings, round: roundNo, rid };
     send("start", msg);
-    beginRound(seed, roundNo);
+    beginRound(seed, roundNo, rid);
     // once more for anyone whose subscription came late (duplicates of the same round are ignored)
     const g = G;
     setTimeout(() => { if (G === g && !g.ended) send("start", msg); }, 1500);
@@ -825,7 +844,7 @@
       if (G && G.round === r && !G.ended) return;
       settings = sanitizeSettings(p.settings);
       roundNo = r;
-      beginRound(p.seed, r);
+      beginRound(p.seed, r, typeof p.rid === "string" && /^[0-9a-f-]{36}$/.test(p.rid) ? p.rid : null);
     },
     progress(p, from) {
       if (!G || !G.roster.has(from)) return;
@@ -972,7 +991,12 @@
     }
   }
 
-  function beginRound(seed, round) {
+  function uuid4() {
+    const b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    const h = [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  }
+  function beginRound(seed, round, rid) {
     endRound();
     try { if (FJ.isMultiplayer && FJ.isMultiplayer()) FJ.stopMultiplayer(); } catch (e) {}
     const me = net.id;
@@ -984,7 +1008,7 @@
     const prog = {};
     roster.forEach((_, id) => { prog[id] = { level: 1, score: 0, lives: settings.lives, alive: true, finished: false }; });
     const g = G = {
-      round, seed, settings: Object.assign({}, settings), roster, prog,
+      round, seed, settings: Object.assign({}, settings), roster, prog, rid: rid || null, t0: now(),
       leaderId: null, wasLeader: false, ghost: false, ended: false,
       snap: null, ghosts: new Map(), frogs: new Map(), frogSent: "", frogAt: 0,
       stats: { scares: 0, eats: 0 }, eatTry: new Map(),
@@ -1134,23 +1158,87 @@
     return list.sort((a, b) => b.level - a.level || b.score - a.score || (a.id < b.id ? -1 : 1));
   }
 
+  let lastRated = null;   // { state: "wait"|"done"|"off", results: { sid: {...} }, badges: [...] }
   function showEnd(ranking) {
     lastRanking = ranking;
+    lastRated = null;
+    const g = G;
+    if (g && g.rid && ratingOn()) {
+      // my own view of the order; if the host's list differs, I report mine (a host cannot fake the order alone)
+      const mine = rankingOf(g).map(e => e.id), host = ranking.map(e => e.id);
+      const order = mine.join() === host.join() ? host : mine;
+      const p = g.prog[net.id] || {};
+      lastRated = { state: "wait", results: {}, badges: [] };
+      submitRating(g.rid, {
+        rid: g.rid, sid: net.id, name: myName, order,
+        stats: { level: p.level || 1, score: p.score || 0, scares: g.stats.scares, eats: g.stats.eats },
+        duration: (now() - g.t0) / 1000,
+      });
+    }
     endRound();
     renderEnd();
     show("ovMpEnd");
+  }
+  async function submitRating(rid, o) {
+    const mark = lastRated;
+    let res = null;
+    try { res = await FJBoard.mpSubmit(o); } catch (e) {}
+    if (lastRated !== mark) return;
+    if (!res || !res.ok) { lastRated.state = "off"; lastRated.reason = res && res.error; renderEnd(); return; }
+    for (const wait of [3500, 3500, 5000, 8000]) {
+      await new Promise(r => setTimeout(r, wait));
+      if (lastRated !== mark) return;
+      let f = null;
+      try { f = await FJBoard.mpFinalize(rid); } catch (e) {}
+      if (f && f.done) {
+        (f.results || []).forEach(r => { lastRated.results[r.sid] = r; });
+        lastRated.badges = (f.badges || []).filter(b => b.sid === net.id).map(b => b.badge);
+        lastRated.state = lastRated.results[net.id] ? "done" : "off";
+        renderEnd();
+        return;
+      }
+    }
+    lastRated.state = "off"; lastRated.reason = "few"; renderEnd();
   }
   function renderEnd() {
     const ranking = lastRanking || [];
     endTable.textContent = "";
     const medals = ["🥇", "🥈", "🥉"];
+    const rated = lastRated && lastRated.state === "done" ? lastRated.results : null;
     ranking.forEach((e, i) => {
       const tr = el("tr", { class: (net && e.id === net.id ? "me " : "") + (i < 3 ? "mp-top" : "") });
       [medals[i] || (i + 1) + ".", e.name + (net && e.id === net.id ? " (du)" : ""), "Lv " + e.level, fmt(e.score)].forEach((v, k) => {
         tr.appendChild(el("td", { class: k === 3 ? "s" : k === 1 ? "mp-n" : "", text: v }));
       });
+      if (rated) {
+        const r = rated[e.id], td = el("td", { class: "elo" });
+        if (r) {
+          const d = r.delta | 0;
+          td.append(String(r.after) + " ", el("b", { class: d >= 0 ? "up" : "down", text: (d >= 0 ? "+" : "") + d }));
+        }
+        tr.appendChild(td);
+      }
       endTable.appendChild(tr);
     });
+    endBadges.textContent = "";
+    endBadges.style.display = "none";
+    if (lastRated) {
+      const r = lastRated.results[net && net.id];
+      let txt = "";
+      if (lastRated.state === "wait") txt = "🏅 Wertung wird berechnet …";
+      else if (lastRated.state === "done" && r) {
+        const t = FJBoard.tier(r.after, r.rounds);
+        txt = "🏅 Deine Wertung: " + r.after + " (" + (r.delta >= 0 ? "+" : "") + r.delta + ") · " + t.icon + " " + t.name
+          + (t.placed ? "" : " (" + r.rounds + "/" + FJBoard.PLACED + " Runden bis zur Saisonliste)");
+      } else if (lastRated.state === "off") {
+        txt = lastRated.reason === "short" ? "🏅 Runde zu kurz für die Wertung (mind. 30 s)."
+          : lastRated.reason === "few" ? "🏅 Nicht gewertet: Es braucht mindestens 2 Spieler mit Wertung."
+          : "🏅 Diese Runde wurde nicht gewertet.";
+      }
+      endBadges.append(txt);
+      for (const b of lastRated.badges || []) { const m = FJBoard.badge(b); endBadges.append(el("br"), "Neues Abzeichen: " + m[0] + " " + m[1]); }
+      endBadges.style.display = txt ? "" : "none";
+    }
     const host = isHost();
     bAgain.style.display = host ? "" : "none";
     endWait.textContent = host ? "" : "Warte auf den Host für die nächste Runde …";

@@ -32,6 +32,7 @@ Entscheidungen und geplante Erweiterungen.
 | `supabase/migrations/` | Datenbank-Schema der Online-Rangliste (Tabellen, Namensfilter, Funktionen) |
 | `docs/rangliste.md` | Online-Rangliste: Regeln, Namensfilter, Moderation im Dashboard, Ideen |
 | `docs/feedback.md` | Feedback-Formular (Tabelle `fj_feedback`, nur schreibbar) und wie Sebastian es liest |
+| `docs/mp-wertung.md` | Mehrspieler-Wertung: Elo, Monats-Saisons, Stufen, Abzeichen, Ablauf und Schutz |
 | `docs/mp-gesamtranking.md` | Notiz: Möglichkeiten für ein Mehrspieler-Gesamt-Ranking (Raum-Wertung, Supabase, Elo/OpenSkill, Saisons) |
 | `docs/ux-desktop.md` | UI/UX-Review der großen Desktop-Ansicht: Befunde, Umsetzung, offene Ideen |
 | `docs/unterstuetzen.md` | Bewertung „Spenden“-Knopf (Impressum, Steuer, GitHub Sponsors) – noch nicht umgesetzt |
@@ -47,7 +48,7 @@ Entscheidungen und geplante Erweiterungen.
 | `tools/test/ghost_buzz.py` | Simulation: wie stark summende Geister den Führenden stören, je Abklingzeit-Regel und Geisterzahl |
 | `tools/test/feedback.py` | Test des Feedback-Formulars mit nachgebautem Supabase |
 | `tools/test/board.py` | Test der Online-Rangliste mit nachgebautem Supabase (Eintragen, Namensfehler, Reiter, Melden, kein HTML in Namen) |
-| `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `shared.py` (gemeinsame Teiche), `load8.py` (Nachrichten-Budget mit 8 Spielern), `ghost_pc.py` (Geister-Steuerung am PC), `invite.py` (Einladungslink), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
+| `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `shared.py` (gemeinsame Teiche), `load8.py` (Nachrichten-Budget mit 8 Spielern), `rating.py` (Elo-Wertung), `ghost_pc.py` (Geister-Steuerung am PC), `invite.py` (Einladungslink), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
 
 `index.html` (+ `mp/*.js`) ist die einzige Quelle für das Spiel. Dieselbe Datei läuft im Browser, als Web-App und in der APK:
 Service Worker, Install-Knopf und Impressum-Links schalten sich nur ein, wenn die Seite über http(s) kommt und
@@ -95,6 +96,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
   `mp/net.js` bündelt wartende Nachrichten (`_b`), wichtige (`act`, `buzzed`, `end`, `start`, `pop`) gehen sofort; `mp/ui.js` (`shareBudget`)
   teilt 70 Events/s auf: Führender/Teich-Besitzer ×6, Geister ×2, übrige ×1. Test: `tools/test/mp/load8.py [--shared]` (8 Spieler ≈ 72 Events/s).
 - Geister: Einführungskarte beim Ausscheiden (`#mpGhostIntro`), gestrichelter Erschreck-Kreis um den Führenden, gelber Pfeil zu ihm, eigener Geist „Du“. Fressen automatisch beim Überfliegen blauer Punkte (kein Knopf); Rückmeldung für Geister bei Treffern (`buzzed`/`ate` mit `by`, `FJ.ghostFeedback`).
+- **Mehrspieler-Wertung (Elo)**: freiwillig per Häkchen im Warteraum; jedes Gerät meldet am Rundenende die Reihenfolge, gewertet ab 2 übereinstimmenden Meldungen; Monats-Saisons, Stufen, Abzeichen; Reiter „🏅 Elo“ in der Bestenliste. Siehe `docs/mp-wertung.md`.
 - Geister nur beim Führenden (gewollt, gegen Mobbing), max. 5 gleichzeitig, 4,5 Felder/s, Erschrecken (intern „buzz“) nur bis 1,5 Felder vom Frosch des Führenden, Abklingzeit −5 % je weiterem Geist (simuliert mit `tools/test/ghost_buzz.py`, Optionen `--smart`, `--range=`, `--speed=`).
 - Supabase-Projekt `FrogJump` (Ref `gypcyqancymdgqzbqjdg`, Region EU), Publishable key in `mp/config.js` (öffentlich gedacht).
   Ohne Werte zeigt „Mehrspieler“ einen Hinweis. `?mp=local` erzwingt immer den lokalen Test-Transport (mehrere Tabs).
@@ -115,7 +117,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v24). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v25). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`.
 4. Neue APK nötig → siehe unten.
@@ -145,7 +147,7 @@ jarsigner -keystore frog.keystore -digestalg SHA-256 -sigalg SHA256withRSA FrogJ
   Hobbyprojekt für Familie und Freunde“; dazu passen `noindex`/`robots.txt` und kein öffentliches Bewerben.
   Nicht stillschweigend „korrigieren“; bei Bedarf den Nutzer auf das Restrisiko hinweisen (c/o-Adresse als Ausweg).
 - **Datenschutzerklärung** beschreibt den jetzigen Stand: Einzelspiel sammelt nichts, GitHub protokolliert IP-Adressen;
-  localStorage bleibt auf dem Gerät; Mehrspieler ohne Speicherung; Feedback (Punkt 7, Art. 6 Abs. 1 lit. f, Löschung nach spätestens 12 Monaten); Online-Rangliste (Punkt 6) speichert Spitzname, Ergebnis und
+  localStorage bleibt auf dem Gerät; Mehrspieler ohne Speicherung; Feedback (Punkt 7, Art. 6 Abs. 1 lit. f, Löschung nach spätestens 12 Monaten); Mehrspieler-Wertung (Punkt 6a, Häkchen, lit. b, Rundenmeldungen ≤ 30 Tage); Online-Rangliste (Punkt 6) speichert Spitzname, Ergebnis und
   zufällige Geräte-Kennung, wenn der Spieler das Häkchen setzt (Rechtsgrundlage Art. 6 Abs. 1 lit. b, keine Einwilligung), Löschung per E-Mail; APK mit Internet-Berechtigung (Mehrspieler und Rangliste). **Jede neue Funktion, die Daten verarbeitet
   oder übers Netz geht, muss im selben Commit in `datenschutz.html` beschrieben werden.**
 - Keine externen Ressourcen (Schriften, CDNs, Analytics) einbinden, sonst stimmt die Datenschutzerklärung nicht mehr.

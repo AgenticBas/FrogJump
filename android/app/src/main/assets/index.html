@@ -177,7 +177,7 @@
   table.hs td.f button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; padding: 6px 2px; cursor: pointer; opacity: .55; }
   table.hs td.f button.ask { opacity: 1; color: #ff9b9b; white-space: nowrap; }
   table.hs tr.gap td { border: 0; color: var(--muted); text-align: center; padding: 2px; }
-  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; margin: 0 0 8px;
+  .tabs { display: grid; grid-template-columns: repeat(var(--tabs, 4), 1fr); gap: 4px; padding: 4px; margin: 0 0 8px;
     background: rgba(255,255,255,0.07); border-radius: 14px; }
   .tabs button { border: 0; border-radius: 10px; padding: 8px 2px; font: inherit; font-weight: 700; font-size: 14px;
     color: var(--muted); background: transparent; cursor: pointer; }
@@ -185,6 +185,12 @@
   #hsChamps { display: none; margin: 0 0 6px; padding: 8px 10px; border-radius: 12px; background: rgba(255,207,63,0.1);
     color: var(--ink); font-size: 13.5px; line-height: 1.5; text-align: left; }
   #hsChamps b { color: var(--gold); }
+  #hsTabs { --tabs: 5; }
+  #hsTabs button { font-size: 13px; padding: 8px 1px; }
+  #hsMe { display: none; margin: 0 0 8px; padding: 10px 12px; border-radius: 14px; background: rgba(108,194,74,0.14);
+    text-align: left; font-size: 14px; line-height: 1.45; }
+  #hsMe .big { font-size: 22px; font-weight: 800; }
+  #hsMe .bd { font-size: 20px; letter-spacing: 2px; }
   .card p.note { font-size: 13px; margin: 6px 0 0; }
   .chk { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 12px 0 2px; font-size: 15px; cursor: pointer; }
   .chk input { width: 20px; height: 20px; accent-color: var(--green); }
@@ -287,10 +293,11 @@
       <div class="overlay" id="ovScores"><div class="card">
         <h2>Bestenliste</h2>
         <div class="tabs" id="hsTabs" style="display:none">
-          <button data-p="local">Gerät</button><button data-p="day">Heute</button><button data-p="week">Woche</button><button data-p="all">Gesamt</button>
+          <button data-p="local">Gerät</button><button data-p="day">Heute</button><button data-p="week">Woche</button><button data-p="all">Gesamt</button><button data-p="elo">🏅 Elo</button>
         </div>
         <p id="hsMode" style="margin-top:-6px"></p>
         <div id="hsChamps"></div>
+        <div id="hsMe"></div>
         <table class="hs" id="hsTable"></table>
         <p class="note" id="hsNote"></p>
         <button class="btn" data-close>Zurück</button>
@@ -1623,8 +1630,9 @@ function renderBoard(highlight) {
   $("hsTabs").style.display = online ? "" : "none";
   if (!online) board.tab = "local";
   $("hsTabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.p === board.tab));
-  $("hsChamps").style.display = "none"; $("hsNote").textContent = "";
+  $("hsChamps").style.display = "none"; $("hsMe").style.display = "none"; $("hsNote").textContent = "";
   if (board.tab === "local") renderScores(highlight);
+  else if (board.tab === "elo") renderElo();
   else renderOnline(board.tab, highlight);
 }
 $("hsTabs").querySelectorAll("button").forEach(b => b.onclick = () => { board.tab = b.dataset.p; store.set("boardTab", board.tab); renderBoard(); });
@@ -1670,6 +1678,57 @@ async function renderOnline(period, highlightId) {
   rows.forEach(addRow);
   if (data.mine && !rows.some(r => r.me)) { hsRow(tb, [["…"]], "gap").firstChild.colSpan = 5; addRow(data.mine); }
   $("hsNote").textContent = "Erst Level, dann Punkte. Pro Gerät zählt das beste Ergebnis." + (canReport ? " ⚑ meldet einen unpassenden Namen." : "");
+}
+
+// Multiplayer rating (Elo) of the current season, own tier and badges.
+const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+async function renderElo() {
+  const req = ++board.req;
+  $("hsMode").textContent = "Mehrspieler · Elo-Wertung";
+  hsMessage("Lade …");
+  let data, prof;
+  try { [data, prof] = await Promise.all([FJBoard.mpBoard(), FJBoard.mpProfile()]); }
+  catch (e) { if (req === board.req) hsMessage("Keine Verbindung zur Mehrspieler-Wertung."); return; }
+  if (req !== board.req || !data) return;
+  const [y, m] = String(data.season || "").split("-");
+  $("hsMode").textContent = "Mehrspieler · Saison " + (MONTHS[(m | 0) - 1] || "") + " " + (y || "");
+  if (data.champion) {
+    const box = $("hsChamps"); box.textContent = "👑 Champion letzte Saison: ";
+    const b = document.createElement("b"); b.textContent = data.champion.name; box.append(b, " · " + data.champion.rating);
+    box.style.display = "block";
+  }
+  // own card
+  const me = $("hsMe"); me.textContent = "";
+  const mine = data.mine, badges = (prof && prof.badges) || [];
+  if (mine) {
+    const t = FJBoard.tier(mine.rating, mine.rounds);
+    const big = document.createElement("div"); big.className = "big"; big.textContent = t.icon + " " + mine.rating + " · " + t.name;
+    const sub = document.createElement("div");
+    sub.textContent = t.placed ? "Platz " + mine.rank + " · " + mine.rounds + " Runden · " + mine.wins + " Siege"
+      : "Noch " + (FJBoard.PLACED - mine.rounds) + " Runden bis zur Saisonliste (" + mine.rounds + "/" + FJBoard.PLACED + ")";
+    me.append(big, sub);
+  } else {
+    me.textContent = "Du bist noch nicht dabei: Setz im Mehrspieler-Warteraum das Häkchen „Mehrspieler-Wertung“.";
+  }
+  if (badges.length) {
+    const bd = document.createElement("div"); bd.className = "bd";
+    bd.textContent = badges.map(b => FJBoard.badge(b.badge)[0]).join("");
+    bd.title = badges.map(b => FJBoard.badge(b.badge)[1]).join(", ");
+    const lbl = document.createElement("div"); lbl.textContent = badges.length + " Abzeichen: " + badges.map(b => FJBoard.badge(b.badge)[1]).join(", ");
+    lbl.style.cssText = "font-size:12.5px;color:var(--muted)";
+    me.append(bd, lbl);
+  }
+  me.style.display = "block";
+  const rows = data.rows || [];
+  if (!rows.length) { hsMessage("In dieser Saison hat noch niemand " + FJBoard.PLACED + " gewertete Runden."); }
+  else {
+    const tb = $("hsTable"); tb.innerHTML = "";
+    rows.forEach(r => {
+      const t = FJBoard.tier(r.rating, r.rounds);
+      hsRow(tb, [[r.rank + "."], [t.icon + " " + r.name], [r.rounds + " R.", "lv"], [String(r.rating), "s"]], r.me ? "me" : "");
+    });
+  }
+  $("hsNote").textContent = "Elo: Wer stärkere Gegner schlägt, steigt mehr. Start 1000, jeden Monat neue Saison. 🥉 <1000 · 🥈 1000 · 🥇 1100 · 💎 1200 · 👑 1300";
 }
 
 // Report a name: first tap asks, second tap sends. Three reports hide the entry until it is checked.

@@ -50,7 +50,20 @@
     } finally { clearTimeout(t); }
   }
 
+  // shared by the Bestenliste and the end-of-round screen
+  const TIERS = [[1300, "👑", "Meister"], [1200, "💎", "Diamant"], [1100, "🥇", "Gold"], [1000, "🥈", "Silber"], [-1e9, "🥉", "Bronze"]];
+  const BADGES = {
+    first_win: ["🏆", "Erster Sieg"], streak3: ["🔥", "3 Siege in Folge"], giant: ["🗡️", "Riesentöter"],
+    regular10: ["📅", "Stammgast (10 Runden)"], bigwin: ["🎉", "Sieg gegen 5+ Gegner"],
+    ghostmaster: ["👻", "Geister-Meister (3 Treffer)"], glutton: ["🔵", "Vielfraß (5 Punkte gefressen)"], champion: ["👑", "Saison-Champion"],
+  };
+  const PLACED = 5;   // rounds until a player appears in the season list
+
   window.FJBoard = {
+    tier: (rating, rounds) => rounds != null && rounds < PLACED ? { icon: "🐣", name: "Neuling", placed: false }
+      : (t => ({ icon: t[1], name: t[2], placed: true }))(TIERS.find(t => rating >= t[0])),
+    badge: id => BADGES[id] || ["🏅", id],
+    PLACED,
     available: () => !!(cfg.supabaseUrl && cfg.supabaseAnonKey),
     device,
     submit: e => rpc("fj_submit_score", {
@@ -62,6 +75,12 @@
       p_device: opts && opts.anon ? null : device(), p_limit: 20 }),
     champions: mode => rpc("fj_champions", { p_mode: mode }),
     report: id => rpc("fj_report_score", { p_id: id, p_device: device() }),
+    // multiplayer rating (Elo), seasons, badges (supabase/migrations/*_mp_rating.sql)
+    mpSubmit: o => rpc("fj_mp_submit", { p_rid: o.rid, p_device: device(), p_sid: o.sid, p_name: o.name,
+      p_order: o.order, p_stats: o.stats || {}, p_duration: Math.round(o.duration || 0) }),
+    mpFinalize: rid => rpc("fj_mp_finalize", { p_rid: rid }),
+    mpBoard: () => rpc("fj_mp_leaderboard", { p_device: device() }),
+    mpProfile: () => rpc("fj_mp_profile", { p_device: device() }),
     feedback: f => rpc("fj_submit_feedback", {
       p_kind: f.kind, p_message: f.message, p_version: f.version || "",
       p_platform: f.platform || "", p_client: f.client || "", p_device: device(),
