@@ -180,6 +180,13 @@
   #mpBar .chip.me { box-shadow:inset 0 0 0 1.5px var(--gold); }
   #mpBar .chip.lead { background:rgba(255,207,63,.18); }
   #mpBar .chip.out { opacity:.6; }
+  #mpBar .mp-look { flex:0 0 auto; display:none; border:0; border-radius:10px; background:rgba(255,255,255,.1);
+    color:var(--ink); font:inherit; font-size:13px; font-weight:700; padding:0 9px; cursor:pointer; white-space:nowrap; }
+  body.mp-shared:not(.mp-ghost) #mpBar .mp-look { display:block; }
+  .mp-lookbox { margin-top:4px; }
+  body.touch #mpBar .mp-look .lbl { display:none; }
+  .mp-look-toast { position:absolute; left:50%; top:10px; transform:translateX(-50%); z-index:7; pointer-events:none;
+    padding:6px 12px; border-radius:12px; background:rgba(20,40,30,.85); color:#fff; font-size:13px; font-weight:700; white-space:nowrap; }
   #mpBar .mp-exit { flex:0 0 auto; width:34px; border:0; border-radius:10px; background:rgba(255,255,255,.1);
     color:var(--ink); font-size:15px; cursor:pointer; }
   #mpBar .mp-ghost { display:none; gap:6px; align-items:center; min-width:0; }
@@ -381,6 +388,16 @@
   const buzzHint = el("div", { class: "mp-hint" });
   const segPonds = seg([["own", "Jeder eigener"], ["shared", "Gemeinsam"], ["sync", "Zusammen"]], v => hostSet("ponds", v));
   const pondsHint = el("div", { class: "mp-hint" });
+  // how visible the other frogs are on a shared pond (own choice, not a host setting)
+  const LOOKS = [["full", "Normal"], ["light", "Durchsichtig"], ["faint", "Kaum sichtbar"]];
+  const getLook = () => (FJ.peerLook ? FJ.peerLook() : "light");
+  const segLook = seg(LOOKS, v => { setLook(v); });
+  const lookBox = el("div", { class: "mp-lookbox" }, [el("div", { class: "mp-label", text: "Andere Frösche (nur für dich)" }), segLook]);
+  function setLook(v) {
+    try { if (FJ.peerLook) FJ.peerLook(v); } catch (e) {}
+    segLook.set(getLook(), false);
+    renderLookBtn();
+  }
   const roomWait = el("p", { class: "mp-wait" });
   const bStart = el("button", { class: "btn", type: "button", text: "Start" });
   const bInvite = el("button", { class: "mp-invite", type: "button", text: "📤 Freunde einladen" });
@@ -431,7 +448,7 @@
       el("div", { class: "mp-col" }, [
         el("div", { class: "mp-label", text: "Leben" }), segLives,
         el("div", { class: "mp-label", text: "Modus" }), segMode,
-        el("div", { class: "mp-label", text: "Teiche" }), segPonds, pondsHint,
+        el("div", { class: "mp-label", text: "Teiche" }), segPonds, pondsHint, lookBox,
         el("div", { class: "mp-label", text: "Geister dürfen erschrecken" }), segBuzz, buzzHint,
         roomWait,
         bStart,
@@ -485,17 +502,37 @@
   const gHint = el("div", { class: "mp-ghint" });   // big screens: the ghost hint sits with the buttons
   { const pad = document.getElementById("pad"); if (pad) pad.appendChild(el("div", { class: "mp-gkeys" }, [gHint, kBuzz, kEat])); }
   const secs = ms => (ms / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " s";
+  // 👁 in the round bar (shared ponds): cycles how visible the other frogs are
+  const lookBtn = el("button", { class: "mp-look", type: "button", title: "Andere Frösche durchsichtiger", "aria-label": "Andere Frösche durchsichtiger" },
+    ["👁", el("span", { class: "lbl" })]);
+  function renderLookBtn() {
+    const v = getLook(), name = (LOOKS.find(l => l[0] === v) || LOOKS[1])[1];
+    lookBtn.querySelector(".lbl").textContent = " " + name;
+    lookBtn.setAttribute("aria-label", "Andere Frösche: " + name + " (tippen zum Wechseln)");
+    lookBtn.title = "Andere Frösche: " + name;
+  }
+  const lookToast = el("div", { class: "mp-look-toast", style: "display:none", "aria-live": "polite" });
+  let lookToastT = 0;
+  lookBtn.addEventListener("click", () => {
+    const i = LOOKS.findIndex(l => l[0] === getLook()), next = LOOKS[(i + 1) % LOOKS.length];
+    setLook(next[0]);
+    lookToast.textContent = "👁 Andere Frösche: " + next[1];
+    lookToast.style.display = "";
+    clearTimeout(lookToastT); lookToastT = setTimeout(() => { lookToast.style.display = "none"; }, 1500);
+  });
   const bar = el("div", { id: "mpBar" }, [
     el("div", { class: "mp-top" }, [
       el("button", { class: "mp-exit", type: "button", "aria-label": "Runde verlassen", onclick: () => show("ovMpLeave") },
         ["🚪", el("span", { class: "lbl", text: " Verlassen" })]),
       rankBox,
+      lookBtn,
     ]),
     el("div", { class: "mp-ghost" }, [ghostLbl, el("div", { class: "mp-gb" }, [bEat, bBuzz])]),
   ]);
   mainEl.insertBefore(bar, mainEl.firstChild);
   const offlineNote = el("div", { class: "mp-offline-note", style: "display:none", text: "⚠️ Verbindung unterbrochen – verbinde neu …" });
   stage.appendChild(offlineNote);
+  stage.appendChild(lookToast);
   // together mode: "you made it, waiting for ..." while the others still play the level
   const waitNote = el("div", { class: "mp-wait-note", style: "display:none", "aria-live": "polite" });
   stage.appendChild(waitNote);
@@ -776,6 +813,8 @@
     segMode.set(settings.mode, !host);
     segBuzz.set(settings.buzz, !host);
     segPonds.set(settings.ponds, !host);
+    segLook.set(getLook(), false);
+    lookBox.style.display = settings.ponds === "own" ? "none" : "";
     buzzHint.textContent = BUZZ[settings.buzz]
       ? "Ein Geist ganz nah am Führenden kann ihn erschrecken: " + secs(BUZZ[settings.buzz].ms) + " lang kein Sprung."
       : "Geister können nur blaue Punkte wegfressen.";
@@ -1114,6 +1153,8 @@
     };
     hideAll();
     document.body.classList.add("mp-game");
+    document.body.classList.toggle("mp-shared", g.settings.ponds !== "own");
+    renderLookBtn();
     if (document.body.classList.contains("mp-ghost")) { document.body.classList.remove("mp-ghost"); relayout(); }
     bBuzz.style.display = BUZZ[g.settings.buzz] ? "" : "none";
     renderBar();
@@ -1175,7 +1216,7 @@
     try { if (g.watching && FJ.hideSpectator) FJ.hideSpectator(); } catch (e) {}
     G = null;
     held.clear(); drag = null;
-    document.body.classList.remove("mp-game", "mp-ghost");
+    document.body.classList.remove("mp-game", "mp-ghost", "mp-shared");
     relayout();
   }
 

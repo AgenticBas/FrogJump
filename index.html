@@ -1495,7 +1495,10 @@ function render() {
   if (game.state !== "dying" && game.state !== "ghost") {
     const f = view.frog, t = ease(f.t);
     const [ax, ay] = center(f.ox, f.oy), [bx, by] = center(f.x, f.y);
-    drawFrogMP(lerp(ax, bx, t), lerp(ay, by, t), pond.dir, f.t < 1 ? f.t : 0, game.buzzed() ? game.buzzUntil : 0, mp.active && mp.leader, mp.active ? mp.color : 0, wardrobe.current());
+    const fx = lerp(ax, bx, t), fy = lerp(ay, by, t), mark = mp.active && mp.peers.length > 0;
+    if (mark) drawOwnMark(fx, fy, false);
+    drawFrogMP(fx, fy, pond.dir, f.t < 1 ? f.t : 0, game.buzzed() ? game.buzzUntil : 0, mp.active && mp.leader, mp.active ? mp.color : 0, wardrobe.current());
+    if (mark) drawOwnMark(fx, fy, true);
   }
   for (const b of pond.bees) if (b.alive) drawBee(b);
   drawFx();
@@ -1505,6 +1508,9 @@ function render() {
 // Other players' frogs on a shared pond: slightly transparent, name above, crown for the leader.
 // Several frogs on one lily (e.g. at the start) are fanned out so that all of them and their names stay readable.
 const peerPos = {};
+// How visible the other frogs are (per device, "Andere Frösche" in the waiting room / 👁 in the round bar)
+const PEER_LOOKS = { full: 0.7, light: 0.4, faint: 0.18 };
+const peerLook = () => { const v = store.get("peerLook", "light"); return PEER_LOOKS[v] ? v : "light"; };
 const PEER_FAN = [0, -0.3, 0.3, -0.15, 0.15, -0.38, 0.38, -0.08, 0.08, 0.24];
 function drawPeers() {
   const slots = {};
@@ -1522,7 +1528,7 @@ function drawPeers() {
   }
   for (const { p, q, off } of items) {
     const [cx, cy] = center(q.x + off, q.y);
-    ctx.save(); ctx.globalAlpha = 0.7;
+    ctx.save(); ctx.globalAlpha = PEER_LOOKS[peerLook()];
     if (off) { ctx.translate(cx, cy); ctx.scale(0.8, 0.8); ctx.translate(-cx, -cy); }
     drawFrogMP(cx, cy, p.dir || "up", 0, 0, !!p.crown, p.color | 0, p.hat || "");
     ctx.restore();
@@ -1531,6 +1537,7 @@ function drawPeers() {
   ctx.font = `700 ${Math.max(9, Math.round(cell * 0.22))}px system-ui, sans-serif`;
   ctx.textAlign = "center"; ctx.textBaseline = "bottom";
   ctx.lineWidth = Math.max(2, cell * 0.06); ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.fillStyle = "#e8ffe0";
+  ctx.globalAlpha = peerLook() === "faint" ? 0.55 : peerLook() === "light" ? 0.8 : 1;
   for (const { p, q, off, row } of items) {
     if (!p.name) continue;
     const [cx, cy] = center(q.x + off, q.y);
@@ -1700,6 +1707,27 @@ function drawEyewear(id, s) {
   }
 }
 // leader marker in multiplayer: a pulsing golden ring around the frog (the crown is a hat now)
+// Shared pond with other frogs: bright ring under the own frog (in its colour) and a "Du" tag below it
+function drawOwnMark(x, y, label) {
+  const col = (FROG_COLORS[mp.color] || FROG_COLORS[0]).body;
+  ctx.save();
+  if (!label) {
+    const r = cell * 0.5;
+    ctx.fillStyle = "rgba(255,255,255,0.22)"; ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(2, cell * 0.06);
+    ctx.shadowColor = col; ctx.shadowBlur = cell * 0.25;
+    ctx.beginPath(); ctx.ellipse(x, y + cell * 0.1, r, r * 0.78, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else {
+    const fs = Math.max(9, Math.round(cell * 0.2)), ty = y + cell * 0.36;
+    ctx.font = `800 ${fs}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const w = ctx.measureText("Du").width + fs * 0.9, h = fs * 1.35;
+    ctx.fillStyle = col; ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, cell * 0.03);
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, ty - h / 2, w, h, h / 2) : ctx.rect(x - w / 2, ty - h / 2, w, h);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.45)";
+    ctx.strokeText("Du", x, ty + 0.5); ctx.fillText("Du", x, ty + 0.5);
+  }
+  ctx.restore();
+}
 function drawLeaderRing(x, y) {
   const r = cell * 0.44, a = 0.55 + 0.35 * Math.sin(view.time * 0.12);
   ctx.save();
@@ -3394,6 +3422,8 @@ window.FJ = {
   // ghost help on the own screen: { range } (circle around the leader + arrow), null = off
   setGhostAid(aid) { mp.ghostAid = aid && isFinite(aid.range) ? { range: +aid.range } : null; },
   // frog colours: [{ name, body, dark, belly }]; own colour during a round
+  // other frogs on a shared pond: "full" | "light" | "faint" (stored per device); without argument: current value
+  peerLook(v) { if (v !== undefined && PEER_LOOKS[v]) store.set("peerLook", v); return peerLook(); },
   frogColors() { return FROG_COLORS.map(c => Object.assign({}, c)); },
   setFrogColor(c) { if (FROG_COLORS[c]) mp.color = c; },
 

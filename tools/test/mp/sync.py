@@ -76,6 +76,7 @@ try:
         A.click("#ovMpRoom .mp-seg [data-v='sync']")
         check(wait(lambda: B.evaluate("FJMP.state().settings.ponds") == "sync"), "setting 'Zusammen' reaches the others")
         check("bis alle das Level geschafft" in B.inner_text("#ovMpRoom"), "hint explains the together mode")
+        check(B.is_visible("#ovMpRoom .mp-lookbox") and "andere frösche" in B.inner_text("#ovMpRoom").lower(), "own setting 'Andere Frösche' in the waiting room")
         A.screenshot(path="/tmp/frogjump-sync-room.png")
         A.click("#ovMpRoom .btn:not(.alt)")
         for pg in pages:
@@ -87,6 +88,21 @@ try:
             return [pg.evaluate("FJ.role()") for pg in pages]
         check(wait(lambda: roles().count("owner") == 1 and roles().count("follower") == 2, 6), f"one shared pond: one owner, two followers {roles()}")
         check(wait(lambda: all(rnd(pg)["peers"] == 2 for pg in pages)), "everybody sees the two other frogs")
+
+        # other frogs' visibility: own choice, 👁 in the bar cycles it, stored per device
+        for pg in pages:
+            pg.wait_for_function("game.state === 'play' || (game.state === 'banner' && !document.querySelector('#mpCountdown.show'))", timeout=8000)
+        time.sleep(0.8)
+        check(A.evaluate("FJ.peerLook()") == "light", "other frogs are see-through by default")
+        check(A.is_visible("#mpBar .mp-look"), "👁 button in the round bar")
+        A.click("#mpBar .mp-look")
+        check(A.evaluate("FJ.peerLook()") == "faint" and A.evaluate("localStorage.getItem('frogjump.peerLook')") is not None, "👁 switches to 'Kaum sichtbar' and is stored")
+        check(A.is_visible(".mp-look-toast"), "short note says the new setting")
+        A.screenshot(path="/tmp/frogjump-sync-faint.png")
+        A.click("#mpBar .mp-look")
+        check(A.evaluate("FJ.peerLook()") == "full", "👁 cycles on to 'Normal'")
+        A.screenshot(path="/tmp/frogjump-sync-normal.png")
+        A.click("#mpBar .mp-look")
 
         # Anna reaches the star -> waits at the start of level 2
         to_star(A)

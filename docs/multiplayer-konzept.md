@@ -66,6 +66,9 @@ und ärgert den Führenden; die Runde endet, wenn alle tot sind.
 - Verlässt der Besitzer das Level (Stern, Tod, Verbindung weg), übernimmt der Folgende mit der kleinsten ID mit
   seiner Kopie des Teichs (Blattgrößen leicht gerundet, kaum sichtbar).
 - Ein verlorenes Leben bringt einen zurück aufs Startblatt **desselben** Teichs (frisches Startblatt), solange noch andere dort sind.
+- Damit man sich nicht verliert: Die anderen Frösche sind standardmäßig durchsichtig (40 %). Jeder stellt für sich ein,
+  wie stark („Normal“ 70 %, „Durchsichtig“ 40 %, „Kaum sichtbar“ 18 %): im Warteraum oder in der Runde mit 👁 (wechselt reihum).
+  Der eigene Frosch hat einen weißen Ring und ein „Du“-Schild in seiner Farbe, sobald andere Frösche auf dem Teich sind.
 - „Zusammen“ (Wunsch von Sebastian, 7. Dezember 2026): wie „Gemeinsam“, aber alle bleiben im selben Level. Wer den Stern
   erreicht, steht am Start des nächsten Levels und **wartet** (Teich eingefroren, kein Sprung). Solange schaut er den anderen
   im alten Level zu; unten steht „⏳ Level x geschafft! Warte auf: …“, in der Mini-Rangliste eine Sanduhr. Erst wenn alle,
