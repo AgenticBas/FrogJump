@@ -249,6 +249,9 @@
     body:not(.touch) .mp-roomcols .mp-col:first-child { text-align:center; }
     body:not(.touch) .mp-ghint .h { font-size:18px; font-weight:800; color:var(--ink); margin-bottom:4px; }
   }
+  .mp-wait-note { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); z-index:6; pointer-events:none;
+    max-width:92%; padding:7px 14px; border-radius:14px; background:rgba(20,40,30,.82); color:#fff; font-size:14px;
+    font-weight:700; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,.25); }
   .mp-offline-note { position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:6; pointer-events:none;
     padding:6px 12px; border-radius:12px; background:rgba(233,83,60,.9); color:#fff; font-size:13px; font-weight:700;
     white-space:nowrap; }
@@ -376,7 +379,7 @@
   const segMode = seg([["grow", "Wachsend"], ["fixed", "Klassisch"]], v => hostSet("mode", v));
   const segBuzz = seg([["off", "Aus"], ["soft", "Sanft"], ["normal", "Normal"]], v => hostSet("buzz", v));
   const buzzHint = el("div", { class: "mp-hint" });
-  const segPonds = seg([["own", "Jeder eigener"], ["shared", "Gemeinsam"]], v => hostSet("ponds", v));
+  const segPonds = seg([["own", "Jeder eigener"], ["shared", "Gemeinsam"], ["sync", "Zusammen"]], v => hostSet("ponds", v));
   const pondsHint = el("div", { class: "mp-hint" });
   const roomWait = el("p", { class: "mp-wait" });
   const bStart = el("button", { class: "btn", type: "button", text: "Start" });
@@ -493,6 +496,17 @@
   mainEl.insertBefore(bar, mainEl.firstChild);
   const offlineNote = el("div", { class: "mp-offline-note", style: "display:none", text: "⚠️ Verbindung unterbrochen – verbinde neu …" });
   stage.appendChild(offlineNote);
+  // together mode: "you made it, waiting for ..." while the others still play the level
+  const waitNote = el("div", { class: "mp-wait-note", style: "display:none", "aria-live": "polite" });
+  stage.appendChild(waitNote);
+  function renderWait() {
+    const me = G && net ? G.prog[net.id] : null;
+    if (!G || G.ended || !sync() || G.ghost || !waiting(me)) { if (waitNote.style.display !== "none") waitNote.style.display = "none"; return; }
+    const names = stillPlaying(me.level);
+    const txt = names.length ? "⏳ Level " + (me.level - 1) + " geschafft! Warte auf: " + names.join(", ") : "⏳ Gleich geht's weiter …";
+    if (waitNote.textContent !== txt) waitNote.textContent = txt;
+    waitNote.style.display = "";
+  }
 
   /* -------------------------------- state -------------------------------- */
   let net = null, room = null, unwatch = null, myName = "";
@@ -538,7 +552,7 @@
       lives: s.lives === 1 ? 1 : 3,
       mode: s.mode === "fixed" ? "fixed" : "grow",
       buzz: BUZZ.hasOwnProperty(s.buzz) ? s.buzz : "soft",
-      ponds: s.ponds === "shared" ? "shared" : "own",
+      ponds: s.ponds === "shared" || s.ponds === "sync" ? s.ponds : "own",
     };
   }
   function sanitizeProg(p) {
@@ -546,7 +560,7 @@
     return {
       level: clamp(Math.floor(num(p.level, 1)), 1, 99), score: Math.floor(num(p.score, 0)),
       lives: Math.floor(num(p.lives, 0)), alive: p.alive !== false, finished: !!p.finished,
-      own: !!p.own, outAt: num(p.outAt, 0),
+      own: !!p.own, outAt: num(p.outAt, 0), wait: !!p.wait,
     };
   }
   const players = () => (room ? room.players() : []);
@@ -766,7 +780,9 @@
       : "Geister können nur blaue Punkte wegfressen.";
     pondsHint.textContent = settings.ponds === "shared"
       ? "Alle im selben Level hüpfen auf demselben Teich und sehen sich."
-      : "Jeder hat seinen eigenen Teich (gleiche Blätter für alle).";
+      : settings.ponds === "sync"
+        ? "Alle auf einem Teich. Wer den Stern hat, wartet, bis alle das Level geschafft haben – dann geht es gemeinsam weiter."
+        : "Jeder hat seinen eigenen Teich (gleiche Blätter für alle).";
     bStart.style.display = host ? "" : "none";
     bStart.disabled = ps.length < 1;
     const hn = (ps.find(p => p.isHost) || {}).name;
@@ -912,6 +928,7 @@
       const me = G.prog[net.id];
       if (!G.ghost && me && lv === me.level && FJ.role && FJ.role() === "follower") { try { FJ.applyPondSnap(p); } catch (e) {} }
       if (G.ghost && lv === leaderLevel()) G.snap = Object.assign({}, p, { noFrog: true });   // frogs come as peers
+      if (!G.ghost && me && me.wait && lv === me.level - 1) G.wsnap = Object.assign({}, p, { noFrog: true });
     },
     frog(p, from) {
       if (!G || !G.roster.has(from)) return;
@@ -997,7 +1014,25 @@
   /* -------------------------------- round -------------------------------- */
   const active = pr => pr.alive && !pr.finished;
   const amLeader = () => !!G && !!net && G.leaderId === net.id && !G.ghost;
-  const shared = () => !!G && G.settings.ponds === "shared";
+  const shared = () => !!G && (G.settings.ponds === "shared" || G.settings.ponds === "sync");
+  // "together": one pond, the next level starts only when every active player has cleared the current one
+  const sync = () => !!G && G.settings.ponds === "sync";
+  const waiting = pr => !!pr && active(pr) && !!pr.wait;
+  // together mode: who is still playing the level I am waiting behind (names for the waiting note)
+  function stillPlaying(level) {
+    const out = [];
+    G.roster.forEach((info, id) => { const p = G.prog[id]; if (!info.gone && p && active(p) && p.level < level) out.push(info.name); });
+    return out;
+  }
+  // together mode: everybody still in the round has reached my level -> start it
+  function checkRelease() {
+    if (!sync() || G.ghost || !FJ.waiting) return;
+    const lv = FJ.waiting();
+    if (!lv || stillPlaying(lv).length) return;
+    try { if (FJ.hideSpectator) FJ.hideSpectator(); } catch (e) {}
+    G.wsnap = null; G.watching = false;
+    try { FJ.releaseLevel(lv); } catch (e) {}
+  }
   const leaderLevel = () => { const p = G && G.leaderId ? G.prog[G.leaderId] : null; return p ? p.level : 0; };
   // shared ponds: the player who simulates a level (claims "own"; on a tie the smaller id wins)
   function ownerOf(level, excludeMe) {
@@ -1072,7 +1107,7 @@
       round, seed, settings: Object.assign({}, settings), roster, prog, rid: rid || null, t0: now(),
       leaderId: null, wasLeader: false, ghost: false, ended: false,
       snap: null, ghosts: new Map(), frogs: new Map(), frogSent: "", frogAt: 0,
-      stats: { scares: 0, eats: 0 }, eatTry: new Map(),
+      stats: { scares: 0, eats: 0 }, eatTry: new Map(), wsnap: null, watching: false,
       my: { x: -1, y: -1, sentX: NaN, sentY: NaN, sentAt: 0 },
       buzzEnd: 0, lastProg: 0, progTimer: 0, tick: 0, raf: 0, endTimer: 0, rankKey: "", lastFrame: now(),
     };
@@ -1085,7 +1120,7 @@
     // 3-2-1 so that everybody really starts together
     countdown(g, () => {
       FJ.startMultiplayer({
-        seed, mode: g.settings.mode, lives: g.settings.lives, shared: g.settings.ponds === "shared",
+        seed, mode: g.settings.mode, lives: g.settings.lives, shared: g.settings.ponds !== "own", sync: g.settings.ponds === "sync",
         color: roster.get(me).color,
         pondRole: lv => (G === g ? pondRole(lv) : "owner"),
         onPondOp: safe(op => { if (G === g) send("pop", op); }),
@@ -1135,6 +1170,8 @@
     try { if (FJ.setPeers) FJ.setPeers([]); } catch (e) {}
     try { if (FJ.setGhostAid) FJ.setGhostAid(null); } catch (e) {}
     hideIntro();
+    waitNote.style.display = "none";
+    try { if (g.watching && FJ.hideSpectator) FJ.hideSpectator(); } catch (e) {}
     G = null;
     held.clear(); drag = null;
     document.body.classList.remove("mp-game", "mp-ghost");
@@ -1168,9 +1205,12 @@
 
   function computeLeader() {
     let best = null, bp = null;
+    // together mode: players waiting for the others don't lead, as long as somebody still plays
+    let skipWait = false;
+    if (sync()) G.roster.forEach((info, id) => { const p = G.prog[id]; if (!info.gone && p && active(p) && !p.wait) skipWait = true; });
     G.roster.forEach((info, id) => {
       const p = G.prog[id];
-      if (info.gone || !p || !active(p)) return;
+      if (info.gone || !p || !active(p) || (skipWait && p.wait)) return;
       if (!bp || p.level > bp.level || (p.level === bp.level && (p.score > bp.score || (p.score === bp.score && id < best)))) { best = id; bp = p; }
     });
     return best;
@@ -1191,7 +1231,9 @@
       if (!leaderNow) { try { FJ.setGhosts([]); } catch (e) {} }
     }
     settleRole();
+    checkRelease();
     renderBar();
+    renderWait();
     if (isHost()) checkEnd();
   }
 
@@ -1346,13 +1388,13 @@
     const rows = [];
     G.roster.forEach((info, id) => rows.push({ id, info, p: G.prog[id] || { level: 1, score: 0, alive: true } }));
     rows.sort((a, b) => b.p.level - a.p.level || b.p.score - a.p.score || (a.id < b.id ? -1 : 1));
-    const key = rows.map(r => [r.id, r.info.gone, r.p.level, r.p.score, r.p.alive, r.p.finished].join(",")).join("|") + "#" + G.leaderId + G.ghost + amActiveGhost() + G.settings.buzz;
+    const key = rows.map(r => [r.id, r.info.gone, r.p.level, r.p.score, r.p.alive, r.p.finished, waiting(r.p)].join(",")).join("|") + "#" + G.leaderId + G.ghost + amActiveGhost() + G.settings.buzz;
     if (key !== G.rankKey) {
       G.rankKey = key;
       rankBox.textContent = "";
       rows.forEach(r => {
         const lead = r.id === G.leaderId;
-        const icon = lead ? "👑" : r.info.gone ? "📴" : r.p.finished ? "🏁" : !r.p.alive ? "👻" : "";
+        const icon = lead ? "👑" : r.info.gone ? "📴" : r.p.finished ? "🏁" : !r.p.alive ? "👻" : waiting(r.p) ? "⏳" : "";
         rankBox.appendChild(el("div", { class: "chip" + (r.id === me ? " me" : "") + (lead ? " lead" : "") + (active(r.p) ? "" : " out") }, [
           icon ? el("span", { text: icon }) : null, el("span", { class: "mp-dot", style: "background:" + colorOf(r.info.color).body }),
           ...nameParts(r.info.name, r.info.badge),
@@ -1500,11 +1542,24 @@
   function frame() {
     const t = now(), dt = Math.min(0.1, (t - G.lastFrame) / 1000);
     G.lastFrame = t;
+    const meW = G.prog[net.id], iWait = sync() && !G.ghost && waiting(meW);
     if (shared() && FJ.setPeers) {
       const me = G.prog[net.id];
-      try { FJ.setPeers(G.ghost ? peerList(leaderLevel()) : peerList(me ? me.level : 0)); } catch (e) {}
+      try { FJ.setPeers(G.ghost ? peerList(leaderLevel()) : iWait ? (G.wsnap ? peerList(me.level - 1) : []) : peerList(me ? me.level : 0)); } catch (e) {}
     }
-    if (G.ghost) {
+    if (iWait) {
+      // together mode, waiting: watch the pond the others are still on (with its ghosts, if the leader is there)
+      if (G.wsnap && G.wsnap.level === meW.level - 1) {
+        G.watching = true;
+        try { FJ.showSpectator(G.wsnap, leaderLevel() === meW.level - 1 ? ghostList(false) : []); } catch (e) {}
+      }
+    } else if (G.watching) {
+      G.watching = false; G.wsnap = null;
+      try { FJ.hideSpectator(); } catch (e) {}
+    }
+    if (iWait) {
+      // nothing else to drive while waiting
+    } else if (G.ghost) {
       if (G.snap) {
         clampGhost();
         let vx = 0, vy = 0;
@@ -1538,13 +1593,21 @@
       const p = G.prog[id];
       if (!p) return 1;
       if (!active(p)) return ghosts.includes(id) ? 2 : 0.3;
-      if (sh) return p.own && (peerCount(id, p.level) || (p.level === leaderLevel() && ghosts.length)) ? 6 : 2;
+      if (waiting(p)) return 0.3;
+      if (sh) return p.own && (peerCount(id, p.level) || (p.level === leaderLevel() && ghosts.length) || waitersBehind(p.level)) ? 6 : 2;
       return id === G.leaderId && ghosts.length ? 6 : 1;
     };
     const sum = ids.reduce((a, id) => a + weight(id), 0) || 1;
     const rate = room.budget() * weight(net.id) / sum;
     G.rate = rate;
     room.setRate(rate);
+  }
+  // together mode: players waiting at the start of the next level (they watch this one)
+  function waitersBehind(level) {
+    if (!sync()) return 0;
+    let n = 0;
+    G.roster.forEach((info, id) => { const q = G.prog[id]; if (!info.gone && waiting(q) && q.level === level + 1) n++; });
+    return n;
   }
   function peerCount(id, level) {
     let n = 0;
@@ -1566,7 +1629,7 @@
         // I simulate my level: snapshots for the other frogs here, and for the ghosts if the leader is here
         if (FJ.role && FJ.role() === "owner") {
           const others = peerList(me.level).length > 0;
-          const watched = me.level === leaderLevel() && activeGhosts().length > 0;
+          const watched = (me.level === leaderLevel() && activeGhosts().length > 0) || waitersBehind(me.level) > 0;
           if (others || watched) { let s = null; try { s = FJ.snapshot(); } catch (e) {} if (s) send("snap", s); }
         }
       }
@@ -1603,7 +1666,7 @@
       sent: room && room.sentCount ? room.sentCount() : 0,
       inRoom: !!room, host: isHost(), code: room && room.code, settings: Object.assign({}, settings),
       round: G ? { round: G.round, leader: G.leaderId, ghost: G.ghost, hasSnap: !!G.snap, rate: G.rate || 0,
-        role: FJ.role ? FJ.role() : null, activeGhosts: activeGhosts(), peers: shared() ? peerList((G.prog[net.id] || {}).level).length : 0, prog: JSON.parse(JSON.stringify(G.prog)), my: Object.assign({}, G.my), buzzLeft: Math.max(0, G.buzzEnd - now()) } : null,
+        role: FJ.role ? FJ.role() : null, waiting: FJ.waiting ? FJ.waiting() : 0, watching: !!G.watching, activeGhosts: activeGhosts(), peers: shared() ? peerList((G.prog[net.id] || {}).level).length : 0, prog: JSON.parse(JSON.stringify(G.prog)), my: Object.assign({}, G.my), buzzLeft: Math.max(0, G.buzzEnd - now()) } : null,
       ranking: lastRanking,
     }),
   };

@@ -66,6 +66,12 @@ und ärgert den Führenden; die Runde endet, wenn alle tot sind.
 - Verlässt der Besitzer das Level (Stern, Tod, Verbindung weg), übernimmt der Folgende mit der kleinsten ID mit
   seiner Kopie des Teichs (Blattgrößen leicht gerundet, kaum sichtbar).
 - Ein verlorenes Leben bringt einen zurück aufs Startblatt **desselben** Teichs (frisches Startblatt), solange noch andere dort sind.
+- „Zusammen“ (Wunsch von Sebastian, 7. Dezember 2026): wie „Gemeinsam“, aber alle bleiben im selben Level. Wer den Stern
+  erreicht, steht am Start des nächsten Levels und **wartet** (Teich eingefroren, kein Sprung). Solange schaut er den anderen
+  im alten Level zu; unten steht „⏳ Level x geschafft! Warte auf: …“, in der Mini-Rangliste eine Sanduhr. Erst wenn alle,
+  die noch im Spiel sind, das Level geschafft haben, startet das nächste für alle gleichzeitig (kurzes Banner „Alle da“).
+  Ausgeschiedene (Geister) und Spieler ohne Verbindung werden nicht abgewartet. Wartende führen nicht, solange noch jemand
+  spielt (Krone und Geister bleiben bei denen, die noch hüpfen). Test: `tools/test/mp/sync.py`.
 
 ## Geister (Anpassung Dezember 2026, Wunsch von Sebastian)
 - Im Spiel heißt „Summen“ jetzt **„Erschrecken“** (selbsterklärender); der Hinweistext erklärt kurz: ganz nah dran → x s kein Sprung;

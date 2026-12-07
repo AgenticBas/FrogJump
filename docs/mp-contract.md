@@ -87,6 +87,9 @@ FJ.setPeers([{ id, name, x, y, dir, crown }])   // andere Frösche auf meinem Te
 FJ.applyPondSnap(snapshot)         // Folgender: Teich des Besitzers übernehmen (gleiches Level)
 FJ.applyPondOp(op)                 // Besitzer: { level, t: "bonus"|"sink"|"bug"|"addBee"|"addBug"|"killBee"|"spawn", x, y }
 ```
+- Modus „Zusammen“ (`ponds: "sync"`): `startMultiplayer({ shared: true, sync: true, … })`. Nach dem Stern hält der Kern
+  das neue Level im Banner fest (`FJ.waiting()` → Levelnummer, sonst 0; Fortschritt mit `wait: true`, `frog().on = false`).
+  `FJ.releaseLevel(n)` startet es, sobald alle Aktiven mindestens Level n erreicht haben (jedes Gerät prüft selbst).
 - Fortschritt enthält zusätzlich `own` (ich rechne mein Level) und `outAt` (Zeitpunkt des Ausscheidens, für die 5 aktiven Geister).
 - Snapshot-Tiere zusätzlich mit Index und Tempo: `bees: [[x, y, face, index, speed]]`, `bugs: [[x, y, index, speed]]`.
 - `snapshot.noFrog`: Zuschauer zeichnen den Frosch des Snapshots nicht (bei gemeinsamen Teichen kommen alle Frösche als Peers).
@@ -127,7 +130,7 @@ room.leave()
 
 | Event | Von | Payload |
 |---|---|---|
-| `settings` | Host | `{ lives, mode, buzz: "off"|"soft"|"normal", ponds: "own"|"shared" }` (bei jeder Änderung und für Neue) |
+| `settings` | Host | `{ lives, mode, buzz: "off"|"soft"|"normal", ponds: "own"|"shared"|"sync" }` (bei jeder Änderung und für Neue) |
 | `start` | Host | `{ seed, settings, round }` |
 | `progress` | jeder | `{ level, score, lives, alive, finished }` (bei Änderung, höchstens 2×/s) |
 | `snap` | Führender bzw. Besitzer | `FJ.snapshot()` (ca. 8×/s): eigene Teiche: Führender, wenn es Geister gibt; gemeinsame Teiche: Besitzer eines Levels, wenn dort andere Frösche sind oder der Führende dort ist und es Geister gibt |

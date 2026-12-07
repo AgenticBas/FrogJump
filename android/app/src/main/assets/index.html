@@ -900,7 +900,9 @@ const mp = { active: false, seed: "", cb: {}, savedMode: "grow", finished: false
              leader: false, ghosts: [],
              // shared ponds: one player per level ("owner") simulates, the others ("followers")
              // play on the owner's snapshots and report what they change (docs/mp-contract.md)
-             shared: false, role: "owner", waitSnap: false, peers: [], taken: new Map(), color: 0, ghostAid: null };
+             shared: false, role: "owner", waitSnap: false, peers: [], taken: new Map(), color: 0, ghostAid: null,
+             // "together" (settings.ponds = "sync"): after the star the next level waits until everyone is there
+             sync: false, hold: false };
 const PAD_FROG = new Set(["banner", "play", "clear"]);   // states in which the own frog is on the pond
 const mpFollower = () => mp.active && mp.shared && mp.role === "follower";
 // change to the shared pond: followers send it to the owner, everyone else applies it directly
@@ -959,12 +961,15 @@ const game = {
       if (mp.role === "follower" && !keep) pondOp({ t: "spawn" });
       mp.taken.clear();
     } else pond.reset(this.level, mp.active ? mp.seed + ":" + (this.level + 1) : null);
+    // together mode: the new level stays frozen in the banner until mp/ui.js calls FJ.releaseLevel
+    mp.hold = mp.active && mp.sync && !respawn && this.level > 0;
     layout();
     ach.levelStart(respawn);
     if (!mp.active) store.set(saveKey(), { level: this.level, score: this.score, reserve: this.reserve, earned: this.earned, ticks: this.playTicks });
     this.queue = [];
     this.state = "banner"; this.timer = 100; this.waitTicks = 0;
-    showBanner(`Level ${this.level + 1}`, this.level === 0 ? "Hüpf zum Stern!" : (this.level === END_SWAP_FROM ? "Achtung: Der Stern kann jetzt wandern!" : ""));
+    showBanner(`Level ${this.level + 1}`, mp.hold ? "Geschafft! Warte auf die anderen …"
+      : this.level === 0 ? "Hüpf zum Stern!" : (this.level === END_SWAP_FROM ? "Achtung: Der Stern kann jetzt wandern!" : ""));
     hud();
   },
 
@@ -1007,6 +1012,7 @@ const game = {
     view.update();
     this.playTicks++;                               // running game time (for the online plausibility check)
     // shared pond with other frogs on it: the owner keeps it running while dying / in the banner
+    if (mp.hold) { if (this.state === "banner") this.timer = Math.max(this.timer, 1); return; }   // waiting for the others: pond frozen
     if (mp.active && mp.shared && mp.role === "owner" && mp.peers.length && this.state !== "play") pond.advance(this.level);
     else if (mpFollower() && this.state !== "play") pond.followAdvance();
     if (this.state === "banner") {
@@ -2729,6 +2735,7 @@ async function finishOver() {
 function press(dir) {
   Sound.init();
   if (game.buzzed()) return;                      // buzzed by a ghost: input blocked
+  if (mp.hold) return;                            // together mode: waiting for the others
   if (game.state === "play" || game.state === "banner") {
     if (game.state === "banner") { game.state = "play"; hideBanner(); }
     if (game.queue.length < 3) game.queue.push(dir);
@@ -2861,12 +2868,12 @@ requestAnimationFrame(frame);
 // Contract: docs/mp-contract.md, section 1. Network and UI live in mp/net.js and mp/ui.js.
 function mpProgressData() {
   return { level: game.level + 1, score: game.score, lives: game.state === "ghost" ? 0 : game.reserve + 1,
-           alive: game.state !== "ghost", finished: mp.finished,
+           alive: game.state !== "ghost", finished: mp.finished, wait: mp.hold,
            own: mp.shared && mp.role === "owner" && game.state !== "ghost" && game.state !== "done" };
 }
 function mpProgress() {
   if (!mp.active) return;
-  const p = mpProgressData(), key = `${p.level}|${p.score}|${p.lives}|${p.alive}|${p.finished}|${p.own}`;
+  const p = mpProgressData(), key = `${p.level}|${p.score}|${p.lives}|${p.alive}|${p.finished}|${p.own}|${p.wait}`;
   if (key === mp.lastKey) return;
   mp.lastKey = key; mpCall("onProgress", p);
 }
@@ -2883,7 +2890,8 @@ window.FJ = {
     if (!mp.active) mp.savedMode = mode;          // menu selection, restored in stopMultiplayer
     mp.active = true; mp.seed = String(o.seed == null ? randomSeed() : o.seed);
     mp.cb = o; mp.finished = false; mp.lastKey = ""; mp.leader = false; mp.ghosts = [];
-    mp.shared = !!o.shared; mp.role = "owner"; mp.waitSnap = false; mp.peers = []; mp.taken.clear();
+    mp.shared = !!o.shared || !!o.sync; mp.sync = !!o.sync; mp.hold = false;
+    mp.role = "owner"; mp.waitSnap = false; mp.peers = []; mp.taken.clear();
     mp.color = FROG_COLORS[o.color] ? o.color : 0;
     mode = o.mode === "fixed" ? "fixed" : "grow";   // only for this run, not stored
     spec.on = false; spec.snap = null;
@@ -2900,7 +2908,7 @@ window.FJ = {
   stopMultiplayer() {
     if (!mp.active) return;
     mp.active = false; mp.cb = {}; mp.leader = false; mp.ghosts = []; mp.finished = false; mp.ghostAid = null;
-    mp.shared = false; mp.role = "owner"; mp.waitSnap = false; mp.peers = []; mp.taken.clear();
+    mp.shared = false; mp.sync = false; mp.hold = false; mp.role = "owner"; mp.waitSnap = false; mp.peers = []; mp.taken.clear();
     spec.on = false; spec.snap = null;
     mode = mp.savedMode;
     game.state = "menu"; game.queue = []; game.buzzUntil = 0; game.acc = 0;
@@ -3003,7 +3011,19 @@ window.FJ = {
   // own frog for the others: { level, x, y, dir, on } (on: frog is visible on the pond)
   frog() {
     if (!mp.active) return null;
-    return { level: game.level + 1, x: pond.fx, y: pond.fy, dir: pond.dir, on: PAD_FROG.has(game.state) };
+    return { level: game.level + 1, x: pond.fx, y: pond.fy, dir: pond.dir, on: PAD_FROG.has(game.state) && !mp.hold };
+  },
+  // together mode: is the own frog waiting at the start of level n (1-based) for the others?
+  waiting() { return mp.active && mp.hold ? game.level + 1 : 0; },
+  // together mode: everybody has cleared the previous level -> level n starts now (short banner, then play)
+  releaseLevel(n) {
+    if (!mp.active || !mp.hold || n !== game.level + 1 || game.state !== "banner") return false;
+    mp.hold = false;
+    game.queue = []; game.timer = 100; game.waitTicks = 0;
+    if (!spec.on) showBanner(`Level ${game.level + 1}`, "Alle da – weiter geht's!");
+    Sound.level();
+    mpProgress();
+    return true;
   },
   // other frogs on my pond: [{ id, name, x, y, dir, crown }]
   setPeers(list) {

@@ -51,7 +51,7 @@ Entscheidungen und geplante Erweiterungen.
 | `tools/test/rename.py` | Test Namensänderung: Anzeige (Menü-Chip, Kopfzeile, Seitenleiste), Umbenennen lokal und online (`fj_rename_player`), Offline-Nachholen, Game Over |
 | `tools/test/profile.py` | Test „Mein Profil“: Name überall, Erfolge, Hinweis, Übertragungs-Code zwischen zwei Browser-Kontexten (nachgebautes Supabase) |
 | `tools/test/board.py` | Test der Online-Rangliste mit nachgebautem Supabase (Eintragen, Namensfehler, Reiter, Melden, kein HTML in Namen) |
-| `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `shared.py` (gemeinsame Teiche), `load8.py` (Nachrichten-Budget mit 8 Spielern), `rating.py` (Elo-Wertung), `ghost_pc.py` (Geister-Steuerung am PC), `invite.py` (Einladungslink), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
+| `tools/test/mp/` | Mehrspieler-Tests: `flow.py` (3 Spieler, kompletter Ablauf, `--land` für Querformat), `shared.py` (gemeinsame Teiche), `sync.py` (Modus „Zusammen“), `load8.py` (Nachrichten-Budget mit 8 Spielern), `rating.py` (Elo-Wertung), `ghost_pc.py` (Geister-Steuerung am PC), `invite.py` (Einladungslink), `net_local.py`, `net_supabase.py` (gegen nachgebauten Server) |
 
 `index.html` (+ `mp/*.js`) ist die einzige Quelle für das Spiel. Dieselbe Datei läuft im Browser, als Web-App und in der APK:
 Service Worker, Install-Knopf und Impressum-Links schalten sich nur ein, wenn die Seite über http(s) kommt und
@@ -94,7 +94,9 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 - Ablauf und Regeln: `docs/multiplayer-konzept.md`; Schnittstellen und Nachrichten: `docs/mp-contract.md`.
 - Host-Einstellung **Teiche**: „Jeder eigener“ (jeder spielt seinen Teich mit Seed `seed:level`) oder „Gemeinsam“
-  (alle im selben Level auf einem Teich; ein Gerät pro Level rechnet und schickt Snapshots, die anderen folgen, Übergabe beim Verlassen).
+  (alle im selben Level auf einem Teich; ein Gerät pro Level rechnet und schickt Snapshots, die anderen folgen, Übergabe beim Verlassen)
+  oder „Zusammen“ (`sync`: ein Teich, wer den Stern hat, wartet eingefroren am Start des nächsten Levels und schaut den anderen zu;
+  weiter geht es erst, wenn alle Aktiven das Level geschafft haben, `FJ.waiting()`/`FJ.releaseLevel()`, Test `tools/test/mp/sync.py`).
   Spiel-Zustände `ghost` (tot, zuschauen) und `done` (L25 geschafft).
 - **Froschfarben**: 10 Farben (`FROG_COLORS` in `index.html`), Auswahl im Warteraum, jede Farbe nur einmal pro Raum
   (Lieblingsfarbe in `frogjump.mpColor`), Farbpunkte in Spielerliste und Mini-Rangliste.
@@ -123,8 +125,8 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v30). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
-   Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v31). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+   Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `sync.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`; Profil/Erfolge geändert → `tools/test/profile.py` und `tools/test/rename.py`.
 4. Neue APK nötig → siehe unten.
 5. Commit (Englisch) und direkt auf `main` pushen; GitHub Pages ist 1–2 Minuten später aktuell.
