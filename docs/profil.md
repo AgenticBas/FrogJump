@@ -45,6 +45,8 @@ abgeleitet und schon erreichte Stufen still (ohne Feier) freigeschaltet (`migrat
 | 😅 Pechvogel | Geheim | `unlucky` | dreimal hintereinander in Level 1 ein Leben verloren |
 | 🏫 Wie damals | Geheim | `nostalgia` | Klassisch Level 1–7 in einem Spiel ohne Lebensverlust |
 
+**Detailansicht**: Antippen (oder Enter) einer Kachel öffnet `#achDetail` (`showAchDetail(gruppe)`): alle Stufen mit Bedingung, Teichpunkten, Datum oder Fortschritt; geheime, noch nicht erreichte Erfolge zeigen nur eine Andeutung (`tease`). Am Handy als Blatt von unten, am PC mittig.
+
 **Feiermoment**: `celebrate(a)` zeigt oben eine Karte mit Symbol, Stufe und Stufenfarbe, kurzer Ton `Sound.ach(tier)`, Funken am Frosch
 (`view.burst`). Nie im Mehrspieler. **Game Over** (`renderOverAch`): „✨ Neu freigeschaltet“ (alle Erfolge dieses Spiels, `ach.fresh`) und
 „Fast geschafft“ (nächstes Ziel). **Menü**: `#menuGoal` „🎯 Nächstes Ziel“ (öffnet das Profil). **PC-Seitenleiste**: Box „Nächste Erfolge“

@@ -243,6 +243,27 @@
   .ach > div.off { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.06); }
   .ach > div.off .i { filter: grayscale(1); opacity: .35; }
   .ach > div.off .t { color: var(--muted); }
+  .ach > div { cursor: pointer; }
+  .ach > div:active { transform: scale(.97); }
+  #achDetail { display: none; position: fixed; inset: 0; z-index: 30; background: rgba(4,12,20,.6); align-items: flex-end; justify-content: center; }
+  #achDetail.show { display: flex; }
+  #achDetail .ad-card { width: min(100%, 480px); max-height: 85vh; overflow-y: auto; box-sizing: border-box; padding: 18px 18px calc(14px + env(safe-area-inset-bottom));
+    background: #15293a; border: 1px solid rgba(255,255,255,.1); border-radius: 22px 22px 0 0; text-align: center; animation: adup .22s ease-out; }
+  @media (min-width: 700px) { #achDetail { align-items: center; } #achDetail .ad-card { border-radius: 22px; } }
+  @keyframes adup { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  #achDetail .ad-i { font-size: 46px; line-height: 1; }
+  #achDetail h3 { margin: 6px 0 2px; font-size: 22px; }
+  #achDetail .ad-sub { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; }
+  #achDetail .ad-row { text-align: left; padding: 10px 12px; margin-bottom: 8px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.06); }
+  #achDetail .ad-row.on { border-color: var(--tc, var(--gold)); }
+  #achDetail .ad-h { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  #achDetail .ad-h b { color: var(--tc, var(--ink)); font-size: 15px; }
+  #achDetail .ad-h span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  #achDetail .ad-d { font-size: 14.5px; margin-top: 3px; }
+  #achDetail .ad-t { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  #achDetail .bar { margin: 6px 0 0; }
+  #achDetail .ad-tease { font-size: 16px; margin: 6px 0 10px; }
+  #achDetail .btn { margin-top: 6px; }
   .pf-rank { display: flex; align-items: center; gap: 12px; }
   .pf-rank .ri { font-size: 40px; line-height: 1; }
   .pf-rank b { display: block; font-size: 22px; color: var(--gold); }
@@ -459,6 +480,11 @@
           <button class="btn alt" type="button" data-pf-back>Zurück</button>
         </div>
         <button class="btn alt" id="bPfClose" type="button" data-close>Zurück</button>
+        <div id="achDetail" role="dialog" aria-modal="true" aria-labelledby="adTitle"><div class="ad-card">
+          <div class="ad-i" id="adIcon"></div><h3 id="adTitle"></h3><p class="ad-sub" id="adSub"></p>
+          <div id="adBody"></div>
+          <button class="btn alt" type="button" id="bAdClose">Schließen</button>
+        </div></div>
       </div></div>
 
       <div id="toast" role="status" aria-live="polite"></div>
@@ -2096,13 +2122,13 @@ const ACH = [
   { id: "eat100", group: "eat", tier: 3, cat: "mp", icon: "🍽️", t: "Vielfraß", hint: "Friss als Geist 100 blaue Punkte", stat: "ate", need: 100 },
   { id: "mpbig", cat: "mp", icon: "🎉", t: "Große Runde", hint: "Spiel eine Runde mit 5 oder mehr Spielern" },
   { id: "mphost", cat: "mp", icon: "📨", t: "Gastgeber", hint: "Leite als Host eine Runde mit mindestens 3 Spielern" },
-  { id: "surprise", cat: "secret", icon: "🎁", t: "Überraschung!", hint: "❔ mit Punkte-Bonus erwischt", secret: true },
-  { id: "night", cat: "secret", icon: "🦉", t: "Nachteule", hint: "Ein Level zwischen Mitternacht und 4 Uhr geschafft", secret: true },
-  { id: "lastsec", cat: "secret", icon: "⏱️", t: "Auf den letzten Drücker", hint: "Von einem fast versunkenen Blatt auf den Stern gesprungen", secret: true },
-  { id: "beeclose", cat: "secret", icon: "🐝", t: "Bienenflüsterer", hint: "Direkt neben eine Biene gesprungen und davongekommen", secret: true },
-  { id: "patient", cat: "secret", icon: "🧘", t: "Geduldsfrosch", hint: "15 Sekunden auf einem Blatt gesessen", secret: true },
-  { id: "unlucky", cat: "secret", icon: "😅", t: "Pechvogel", hint: "Dreimal hintereinander in Level 1 ein Leben verloren", secret: true },
-  { id: "nostalgia", cat: "secret", icon: "🏫", t: "Wie damals", hint: "Level 1–7 im Modus Klassisch ohne Lebensverlust", secret: true },
+  { id: "surprise", cat: "secret", icon: "🎁", t: "Überraschung!", hint: "❔ mit Punkte-Bonus erwischt", secret: true, tease: "Manche Fragezeichen meinen es gut mit dir …" },
+  { id: "night", cat: "secret", icon: "🦉", t: "Nachteule", hint: "Ein Level zwischen Mitternacht und 4 Uhr geschafft", secret: true, tease: "Wer spät noch wach ist, sieht mehr." },
+  { id: "lastsec", cat: "secret", icon: "⏱️", t: "Auf den letzten Drücker", hint: "Von einem fast versunkenen Blatt auf den Stern gesprungen", secret: true, tease: "Knapp ist auch geschafft – sehr knapp." },
+  { id: "beeclose", cat: "secret", icon: "🐝", t: "Bienenflüsterer", hint: "Direkt neben eine Biene gesprungen und davongekommen", secret: true, tease: "Mut zahlt sich aus, wenn es summt." },
+  { id: "patient", cat: "secret", icon: "🧘", t: "Geduldsfrosch", hint: "15 Sekunden auf einem Blatt gesessen", secret: true, tease: "Manchmal ist Nichtstun die beste Bewegung." },
+  { id: "unlucky", cat: "secret", icon: "😅", t: "Pechvogel", hint: "Dreimal hintereinander in Level 1 ein Leben verloren", secret: true, tease: "Aller Anfang ist schwer. Wirklich schwer." },
+  { id: "nostalgia", cat: "secret", icon: "🏫", t: "Wie damals", hint: "Level 1–7 im Modus Klassisch ohne Lebensverlust", secret: true, tease: "Wie früher auf den Schul-PCs: sauber und klassisch." },
 ];
 const ACH_BY = Object.fromEntries(ACH.map(a => [a.id, a]));
 const STAT_KEYS = ["jumps", "bugs", "blues", "days", "dayStreak", "bestScore", "bestGrow", "bestFixed", "l1deaths", "mpRounds", "mpWins", "ghostHits", "ate"];
@@ -2326,6 +2352,7 @@ function achTile(list) {
   if (list[0].group) d.dataset.group = list[0].group;
   if (tier) d.style.setProperty("--tc", tier.c);
   d.title = hidden ? "Geheimer Erfolg" : (next || a).hint;
+  d.tabIndex = 0; d.setAttribute("role", "button");
   const add = (c, t) => { const s = document.createElement("span"); s.className = c; s.textContent = t; d.appendChild(s); return s; };
   add("i", hidden ? "❔" : a.icon);
   add("t", hidden ? "???" : a.t);
@@ -2360,6 +2387,42 @@ function renderRank() {
     seen.add(g); add(g, a.icon + " " + a.t);
   }
   sel.value = seen.has(cur) ? cur : "";
+}
+// detail sheet for one tile: condition, every tier with progress or date, points
+function showAchDetail(key) {
+  const list = ACH.filter(a => (a.group || a.id) === key); if (!list.length) return;
+  const top = list.filter(a => ach.got[a.id]).pop(), first = list[0], hidden = first.secret && !top;
+  $("adIcon").textContent = hidden ? "❔" : first.icon;
+  $("adTitle").textContent = hidden ? "Geheimer Erfolg" : first.t;
+  const cat = (ACH_CATS.find(c => c[0] === first.cat) || [, ""])[1];
+  $("adSub").textContent = cat + (list.length > 1 ? " · " + list.length + " Stufen" : "");
+  const body = $("adBody"); body.textContent = "";
+  if (hidden) {
+    const p = document.createElement("p"); p.className = "ad-tease"; p.textContent = "💡 " + (first.tease || "Probier einfach Verschiedenes aus.");
+    const q = document.createElement("p"); q.className = "note"; q.textContent = "Was genau dahintersteckt, erfährst du, wenn du ihn freischaltest. Gibt " + ACH_PTS(first) + " Teichpunkte.";
+    body.append(p, q);
+  } else for (const a of list) {
+    const at = ach.got[a.id], tier = TIERS_ACH[a.tier || 0];
+    const row = document.createElement("div"); row.className = "ad-row" + (at ? " on" : "");
+    if (tier) row.style.setProperty("--tc", tier.c);
+    const h = document.createElement("div"); h.className = "ad-h";
+    const name = document.createElement("b"); name.textContent = (at ? "✓ " : "") + (tier ? tier.n : a.secret ? "Geheimer Erfolg" : "Erfolg");
+    const pts = document.createElement("span"); pts.textContent = "+" + ACH_PTS(a) + " Teichpunkte";
+    h.append(name, pts);
+    const d = document.createElement("div"); d.className = "ad-d"; d.textContent = a.hint;
+    row.append(h, d);
+    if (at) { const t = document.createElement("div"); t.className = "ad-t"; t.textContent = "Geschafft am " + fmtDate(at); row.appendChild(t); }
+    else if (a.stat && a.stat !== "streak") {
+      const cur = Math.min(ach.val(a.stat), a.need);
+      const bar = document.createElement("div"); bar.className = "bar"; const f = document.createElement("i"); f.style.width = Math.round(100 * cur / a.need) + "%"; bar.appendChild(f);
+      const t = document.createElement("div"); t.className = "ad-t"; t.textContent = fmt(cur) + " / " + fmt(a.need) + (ACH_UNIT[a.stat] ? " " + ACH_UNIT[a.stat] : "");
+      row.append(bar, t);
+    } else if (a.stat === "streak") { const t = document.createElement("div"); t.className = "ad-t"; t.textContent = "Zählt innerhalb eines Spiels; ein verlorenes Leben startet die Serie neu."; row.appendChild(t); }
+    body.appendChild(row);
+  }
+  if (!hidden && first.cat !== "mp") { const n = document.createElement("p"); n.className = "note"; n.textContent = "Zählt nur im Einzelspiel."; body.appendChild(n); }
+  if (!hidden && first.cat === "mp") { const n = document.createElement("p"); n.className = "note"; n.textContent = "Zählt nur im Mehrspieler, am Ende jeder Runde."; body.appendChild(n); }
+  $("achDetail").classList.add("show");
 }
 function renderAch() {
   renderRank();
@@ -2464,6 +2527,7 @@ function updateWho() {
   $("sideWhoSub").textContent = sub.join(" · ");
 }
 function openProfile(focusName) {
+  $("achDetail").classList.remove("show");
   $("pfName").value = profile.name();
   $("pfNameErr").textContent = $("pfNameOk").textContent = "";
   renderAch();
@@ -2496,6 +2560,9 @@ $("bWho").onclick = () => openProfile(true);
 $("bWhoH").onclick = () => { if (game.state === "menu" || !document.body.classList.contains("ingame")) openProfile(true); };
 updateWho();
 $("menuGoal").onclick = () => openProfile();
+$("pfAch").addEventListener("click", e => { const d = e.target.closest(".ach > div"); if (d) showAchDetail(d.dataset.group || d.dataset.id); });
+$("pfAch").addEventListener("keydown", e => { const d = e.target.closest(".ach > div"); if (d && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); showAchDetail(d.dataset.group || d.dataset.id); } });
+$("achDetail").addEventListener("click", e => { if (e.target.id === "achDetail" || e.target.id === "bAdClose") $("achDetail").classList.remove("show"); });
 $("pfTitle").onchange = () => { store.set("title", $("pfTitle").value); updateWho(); };
 renderMenuGoal();
 $("bPfName").onclick = saveProfileName;

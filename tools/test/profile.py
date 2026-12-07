@@ -281,6 +281,25 @@ with sync_playwright() as p:
     check(renderp == A.evaluate("ach.rank().name"), "profile shows the new rank " + renderp)
     A.screenshot(path="/tmp/profile-rank.png")
 
+    # ---------- tap a tile: detail sheet ----------
+    A.click("#pfAch [data-group=bugs]")
+    A.wait_for_selector("#achDetail.show")
+    det = A.text_content("#achDetail")
+    check("Käferjäger" in det and "Bronze" in det and "Silber" in det and "Gold" in det and "250" in det and "Teichpunkte" in det,
+          "detail: all tiers with condition and points: " + det[:100])
+    check("Geschafft am" in det and "/ 250" in det, "detail: dates for earned tiers, progress for the next")
+    A.wait_for_timeout(300)
+    A.screenshot(path="/tmp/profile-detail.png")
+    A.click("#bAdClose")
+    check(not A.is_visible("#achDetail"), "detail closes")
+    A.evaluate("() => { delete ach.got.lastsec; renderAch(); }")
+    A.click("#pfAch [data-id=lastsec]")
+    det = A.text_content("#achDetail")
+    check("Geheimer Erfolg" in det and "💡" in det and "versunken" not in det, "secret: only a hint: " + det[:80])
+    A.wait_for_timeout(400); A.screenshot(path="/tmp/profile-detail-secret.png")
+    A.click("#achDetail", position={"x": 5, "y": 5})
+    check(not A.is_visible("#achDetail"), "tap outside closes")
+
     # ---------- transfer: create on A ----------
     a_dev = A.evaluate("FJBoard.device()")
     A.click("#bPfSend")
