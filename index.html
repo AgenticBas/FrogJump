@@ -2033,16 +2033,17 @@ function drawHat(id, x, y) {
 }
 // eyewear inside drawFrog (frog coordinates: eyes at ±0.32 s, -0.54 s)
 function drawEyewear(id, s) {
-  if (id === "pixel") {
-    const p = s * 0.09;
+  if (id === "pixel") {                                  // pixel sunglasses right over both eyes
+    const p = s * 0.07;
     ctx.fillStyle = "#111";
-    ctx.fillRect(-s * 0.58, -s * 0.72, s * 1.16, p * 1.4);
+    ctx.fillRect(-s * 0.64, -s * 0.7, s * 1.28, p * 1.3);                       // top bar + temples
     for (const d of [-1, 1]) {
-      ctx.fillRect(d * s * 0.32 - p * 2.5, -s * 0.72, p * 5, p * 3.2);
-      ctx.fillRect(d * s * 0.32 - p * 1.5, -s * 0.72 + p * 3.2, p * 3, p);
+      const cx = d * s * 0.32;
+      ctx.fillRect(cx - s * 0.24, -s * 0.7, s * 0.48, s * 0.26);                 // lens
+      ctx.fillRect(cx - s * 0.17, -s * 0.44, s * 0.34, s * 0.08);                // stepped bottom
     }
-    ctx.fillStyle = "rgba(255,255,255,0.8)";
-    for (const d of [-1, 1]) { ctx.fillRect(d * s * 0.32 - p * 1.8, -s * 0.72 + p * 0.6, p, p); ctx.fillRect(d * s * 0.32 - p * 0.8, -s * 0.72 + p * 1.6, p, p); }
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    for (const d of [-1, 1]) { const cx = d * s * 0.32; ctx.fillRect(cx - s * 0.17, -s * 0.62, p, p); ctx.fillRect(cx - s * 0.17 + p, -s * 0.62 + p, p, p); }
   } else if (id === "goggles") {
     ctx.strokeStyle = "#1f3a5a"; ctx.lineWidth = Math.max(1.2, s * 0.12);
     ctx.beginPath(); ctx.moveTo(-s * 0.66, -s * 0.5); ctx.lineTo(s * 0.66, -s * 0.5); ctx.stroke();
@@ -3401,7 +3402,12 @@ function drawFrogInto(c, px, size, hat, pat, locked) {
   try {
     g.fillStyle = locked ? "#4a5a50" : "#3f9a3a"; g.beginPath(); g.ellipse(px / 2, px * 0.68, px * 0.36, px * 0.2, 0, 0, Math.PI * 2); g.fill();
     if (locked) { g.save(); g.globalAlpha = 0.45; }
-    drawFrog(px / 2, px * 0.66, "up", 0, 1, 0, hat, pat);
+    drawFrog(px / 2, px * 0.66, "up", 0, hat === "?" ? 0.8 : 1, 0, hat === "?" ? "" : hat, pat);
+    if (hat === "?") {                                  // secret hat, not earned yet: question mark instead of the hat
+      g.font = `800 ${Math.round(px * 0.34)}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+      g.lineWidth = Math.max(2, px * 0.05); g.strokeStyle = "#1d2b3a"; g.fillStyle = "#ffcf3f";
+      g.strokeText("?", px / 2, px * 0.3); g.fillText("?", px / 2, px * 0.3);
+    }
     if (locked) g.restore();
   } finally { ctx = oldCtx; cell = oldCell; }
 }
@@ -3419,10 +3425,10 @@ function renderWardrobe() {
     const b = document.createElement("button"); b.type = "button"; b.dataset.id = id;
     b.className = lock ? (wdPeek && wdPeek.id === id && wdPeek.kind === wdTab ? "lock peek" : "lock") : id === cur ? "on" : "";
     const c = document.createElement("canvas"); c.setAttribute("aria-hidden", "true");
-    const t = document.createElement("span"); t.textContent = name;
-    b.append(c, t); b.setAttribute("aria-label", name + (lock ? " (gesperrt)" : id === cur ? " (gewählt)" : ""));
+    const t = document.createElement("span"); t.textContent = lock && item.tease ? "Geheim" : name;
+    b.append(c, t); b.setAttribute("aria-label", (lock && item.tease ? "Geheimer Hut" : name) + (lock ? " (gesperrt)" : id === cur ? " (gewählt)" : ""));
     box.appendChild(b);
-    const show = lock && item.tease ? "" : id;   // secret hats stay hidden until earned
+    const show = lock && item.tease ? "?" : id;   // secret hats stay hidden until earned
     if (hatTab) drawFrogInto(c, 58, 50, show, wearPat, lock); else drawFrogInto(c, 58, 50, wearHat, id, lock);
   };
   if (hatTab) tile(null, "", "Ohne");
@@ -3430,10 +3436,10 @@ function renderWardrobe() {
   // preview + text
   const peek = wdPeek && wdPeek.kind === wdTab ? (hatTab ? HATS_BY : PATS_BY)[wdPeek.id] : null;
   const item = peek || (hatTab ? HATS_BY[cur] : PATS_BY[cur]), lock = !!peek;
-  $("wdName").textContent = item ? item.name : "Ohne Hut";
+  $("wdName").textContent = item ? (lock && item.tease ? "Geheimer Hut" : item.name) : "Ohne Hut";
   $("wdHint").textContent = !item ? "Tipp auf einen Hut, um ihn aufzusetzen." : lock ? "🔒 " + (item.tease || item.hint)
     : item.id === "santa" && !isDecember() ? "Gehört dir. Tragbar nur im Dezember." : "Trägst du gerade. " + item.hint + " ✓";
-  const pHat = hatTab ? (peek ? (peek.tease ? "" : peek.id) : wearHat) : wearHat;
+  const pHat = hatTab ? (peek ? (peek.tease ? "?" : peek.id) : wearHat) : wearHat;
   const pPat = hatTab ? wearPat : (peek ? peek.id : wearPat);
   drawFrogInto($("wdPrev"), 112, 88, pHat, pPat, lock);
 }
