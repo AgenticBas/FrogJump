@@ -112,7 +112,7 @@ try:
         A.wait_for_function("document.querySelector('#hsMe').textContent.includes('1016')", timeout=6000)
         t = A.inner_text("#ovScores")
         check("Saison Dezember 2026" in t and "Profi" in t and "Oma" in t, "Elo tab: season, list, last champion")
-        check("Erster Sieg" in t and "4 Runden" in t, "own card: badges and rounds until placed")
+        check("Erster Sieg" in t and "2 Runden" in t, "own card: badges and rounds until placed")
         A.screenshot(path="/tmp/frogjump-rating-board.png")
         br.close()
 finally:
