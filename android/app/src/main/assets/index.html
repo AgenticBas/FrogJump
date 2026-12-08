@@ -2601,7 +2601,7 @@ async function renderElo() {
     const big = document.createElement("div"); big.className = "big"; big.textContent = t.icon + " " + mine.rating + " · " + t.name;
     const sub = document.createElement("div");
     sub.textContent = t.placed ? "Platz " + mine.rank + " · " + mine.rounds + " Runden · " + mine.wins + " Siege"
-      : "Noch " + (FJBoard.PLACED - mine.rounds) + " Runden bis zur Saisonliste (" + mine.rounds + "/" + FJBoard.PLACED + ")";
+      : "Noch " + (FJBoard.PLACED - mine.rounds) + (FJBoard.PLACED - mine.rounds === 1 ? " Runde" : " Runden") + " bis zur Saisonliste (" + mine.rounds + "/" + FJBoard.PLACED + ")";
     me.append(big, sub);
   } else {
     me.textContent = "Du bist noch nicht dabei: Setz im Mehrspieler-Warteraum das Häkchen „Mehrspieler-Wertung“.";
@@ -3358,7 +3358,7 @@ async function renderPfMp() {
     const t = FJBoard.tier(mine.rating, mine.rounds);
     big.textContent = t.icon + " " + mine.rating + " · " + t.name;
     sub.textContent = t.placed ? "Elo-Wertung · Platz " + mine.rank + " · " + mine.rounds + " Runden · " + mine.wins + " Siege"
-      : "Elo-Wertung · noch " + (FJBoard.PLACED - mine.rounds) + " Runden bis zur Saisonliste";
+      : "Elo-Wertung · noch " + (FJBoard.PLACED - mine.rounds) + (FJBoard.PLACED - mine.rounds === 1 ? " Runde" : " Runden") + " bis zur Saisonliste";
   } else {
     big.textContent = "🐣 Noch keine Elo-Wertung";
     sub.textContent = "Setz im Mehrspieler-Warteraum das Häkchen „Mehrspieler-Wertung“.";

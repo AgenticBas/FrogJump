@@ -61,7 +61,7 @@
     regular10: ["📅", "Stammgast (10 Runden)"], bigwin: ["🎉", "Sieg gegen 5+ Gegner"],
     ghostmaster: ["👻", "Geister-Meister (3 Treffer)"], glutton: ["🔵", "Vielfraß (5 Punkte gefressen)"], champion: ["👑", "Saison-Champion"],
   };
-  const PLACED = 5;   // rounds until a player appears in the season list
+  const PLACED = 3;   // rounds until a player appears in the season list
 
   window.FJBoard = {
     tier: (rating, rounds) => rounds != null && rounds < PLACED ? { icon: "🐣", name: "Neuling", placed: false }

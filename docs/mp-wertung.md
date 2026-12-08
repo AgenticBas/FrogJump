@@ -17,7 +17,7 @@ Test: `tools/test/mp/rating.py` (3 Spieler, nachgebauter Server).
 - Elo paarweise: jeder gegen jeden der Runde, Ergebnis 1/0 (gleicher Platz 0,5), `Δ = K · Σ(Ergebnis − Erwartung) / (m − 1)`.
 - K = 48 in den ersten 10 Runden einer Saison, danach 32. Start 1000.
 - Saison = Kalendermonat (deutsche Zeit). Neue Saison startet bei `1000 + (alte Wertung − 1000) / 2`.
-- In der Saisonliste erst ab 5 Runden („🐣 Neuling“ davor).
+- In der Saisonliste erst ab 3 Runden („🐣 Neuling“ davor).
 - Stufen: 🥉 Bronze < 1000 · 🥈 Silber 1000 · 🥇 Gold 1100 · 💎 Diamant 1200 · 👑 Meister 1300.
 
 ## Abzeichen
