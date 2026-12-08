@@ -825,7 +825,13 @@
     if (isHost()) send("settings", settings);
   }
   function send(ev, payload) { if (room) { try { room.send(ev, payload); } catch (e) { console.warn("[mp] send", ev, e); } } }
-  function openRoom() { renderRoom(); show("ovMpRoom"); }
+  function openRoom() {
+    renderRoom(); show("ovMpRoom");
+    // first visit (usually via an invitation): the short animated intro on top of the waiting room
+    if (!document.getElementById("hpStrip") && window.FJ && FJ.introStrip) {
+      try { const s = FJ.introStrip(); if (s) document.querySelector("#ovMpRoom .card").prepend(s); } catch (e) { console.warn("[mp] intro", e); }
+    }
+  }
   function renderRoom() {
     if (!room) return;
     const host = isHost();

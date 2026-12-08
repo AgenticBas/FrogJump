@@ -489,12 +489,17 @@
   .hp-track::-webkit-scrollbar { display: none; }
   .hp-page { flex: 0 0 100%; scroll-snap-align: start; padding: 0 4px; box-sizing: border-box; }
   .hp-page h3 { margin: 10px 0 4px; font-size: 20px; }
-  .hp-art { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 14px 0; border-radius: 18px;
-    background: radial-gradient(circle at 30% 30%, #3a86c8, #1d5b93); }
-  .hp-art .leaf { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 30px;
-    background: radial-gradient(circle at 40% 35%, #8fd16a, #4f9a35); box-shadow: inset 0 -4px 0 rgba(0,0,0,.18); }
-  .hp-art canvas { width: 58px; height: 58px; }
-  .hp-art .hp-dots-row { color: rgba(255,255,255,.7); font-size: 22px; font-weight: 800; letter-spacing: 4px; }
+  .hp-film { display: block; width: 100%; aspect-ratio: 2 / 1; border-radius: 18px; background: #1d5b93; }
+  .hp-say { margin: 4px 0; color: var(--ink); font-size: 16px; line-height: 1.4; text-align: center; }
+  .hp-say .ic, .hp-strip .ic { display: inline-block; width: 1.3em; text-align: center; }
+  .hp-more { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.4; text-align: center; }
+  /* intro strip in the multiplayer waiting room (first visit via an invitation) */
+  .hp-strip { position: relative; margin: 0 0 12px; padding: 10px; border-radius: 18px; background: var(--surface-2); text-align: center; }
+  .hp-strip .hp-film { max-height: 30vh; width: auto; max-width: 100%; margin: 0 auto; }
+  .hp-strip .hp-cap { margin: 8px 0 2px; font-size: 15px; line-height: 1.35; color: var(--ink); }
+  .hp-strip .hp-cap b:first-child { display: block; font-size: 16px; }
+  .hp-strip .hp-dots { margin-top: 6px; }
+  .hp-strip .card-x { top: 6px; right: 6px; width: 32px; height: 32px; font-size: 14px; }
   .hp-dots { display: flex; justify-content: center; gap: 8px; margin: 10px 0 0; }
   .hp-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-3); transition: background .2s, width .2s; }
   .hp-dots i.on { background: var(--green); width: 22px; border-radius: 4px; }
@@ -586,40 +591,35 @@
 
       <div class="overlay" id="ovHelp"><div class="card help-card">
         <button class="card-x" type="button" data-close aria-label="Schließen">✕</button>
-        <h2>So geht's</h2>
+        <h2 id="hpTitle">So geht's</h2>
         <div class="hp-track" id="hpTrack">
-          <section class="hp-page" aria-label="Seite 1 von 3: Ziel">
-            <div class="hp-art"><span class="leaf"><canvas id="hpFrog" width="88" height="88"></canvas></span><span class="hp-dots-row">· · ·</span><span class="leaf">⭐</span></div>
+          <section class="hp-page" aria-label="Seite 1 von 4: Ziel">
+            <canvas class="hp-film" data-scene="0" aria-label="Animation: Der Frosch hüpft von unten links zum Stern oben rechts"></canvas>
             <h3>Hüpf zum Stern</h3>
-            <ul class="help">
-              <li>Du startest <b>unten links</b>. Erreiche den <span class="ic">⭐</span> Stern <b>oben rechts</b>.</li>
-              <li>Die Blätter werden kleiner, gelber und <b>versinken</b>. Später tauchen sie woanders wieder auf.</li>
-              <li>Wer im Wasser landet, verliert ein <span class="ic">♥</span> Leben.</li>
-              <li class="hp-ctl-touch">Steuern: <b>wischen</b> oder das Steuerkreuz.</li>
-              <li class="hp-ctl-desk">Steuern: <b>Pfeiltasten</b>, WASD oder <b>Mausklick</b> neben den Frosch.</li>
-            </ul>
+            <p class="hp-say">Von <b>unten links</b> zum <span class="ic">⭐</span> <b>oben rechts</b>.</p>
+            <p class="hp-say hp-ctl-touch">Steuern: <b>wischen</b> oder Steuerkreuz.</p>
+            <p class="hp-say hp-ctl-desk">Steuern: <b>Pfeiltasten</b>, WASD oder Klick neben den Frosch.</p>
           </section>
-          <section class="hp-page" aria-label="Seite 2 von 3: Tiere">
-            <div class="hp-art"><span class="leaf">🐝</span><span class="leaf">🐞</span><span class="leaf">❔</span></div>
-            <h3>Bienen und Käfer</h3>
-            <ul class="help">
-              <li><span class="ic">🐝</span> <b>Bienen</b> jagen dich von Blatt zu Blatt. Ab Level 3 kommen sie, später mehr und schneller.</li>
-              <li>Versinkt ihr Blatt, ist die Biene weg und lässt ein <span class="ic">❔</span> zurück.</li>
-              <li><span class="ic">🐞</span> <b>Käfer</b> laufen vor dir weg. Fang sie für 7000 Punkte!</li>
-            </ul>
+          <section class="hp-page" aria-label="Seite 2 von 4: Blätter">
+            <canvas class="hp-film" data-scene="1" aria-label="Animation: Ein Blatt wird gelb und versinkt, der Frosch springt rechtzeitig weiter"></canvas>
+            <h3>Nicht zu lange warten</h3>
+            <p class="hp-say">Blätter werden <b>gelb</b> und <b>versinken</b>. Spring rechtzeitig weiter!</p>
+            <p class="hp-say">Im Wasser verlierst du ein <span class="ic">♥</span> Leben.</p>
           </section>
-          <section class="hp-page" aria-label="Seite 3 von 3: Punkte und Modi">
-            <div class="hp-art"><span class="leaf">🔵</span><span class="leaf">🟠</span><span class="leaf">🟫</span></div>
-            <h3>Punkte und Modi</h3>
-            <ul class="help">
-              <li><span class="ic">🔵</span> +300 &nbsp; <span class="ic">🟠</span> +2500 &nbsp; <span class="ic">🟫</span> −1000. Blätter mit 🟫 oder ❔ versinken nicht.</li>
-              <li><span class="ic">❔</span> Überraschung: Punkte, Extraleben, eine neue Biene … oder Pech.</li>
-              <li>Alle 40.000 Punkte gibt es ein Extraleben. Ab Level 10 kann der Stern die Ecke wechseln!</li>
-              <li><b>Wachsend:</b> Das Feld wächst von Level zu Level. <b>Klassisch:</b> immer 11 × 7 Felder, viele Bienen.</li>
-            </ul>
+          <section class="hp-page" aria-label="Seite 3 von 4: Bienen">
+            <canvas class="hp-film" data-scene="2" aria-label="Animation: Eine Biene jagt den Frosch, ihr Blatt versinkt und lässt ein Fragezeichen zurück"></canvas>
+            <h3>Achtung, Bienen!</h3>
+            <p class="hp-say"><span class="ic">🐝</span> Bienen jagen dich, ab Level 3. Weich aus!</p>
+            <p class="hp-say">Versinkt ihr Blatt, ist die Biene weg und lässt ein <span class="ic">❔</span> da.</p>
+          </section>
+          <section class="hp-page" aria-label="Seite 4 von 4: Punkte">
+            <canvas class="hp-film" data-scene="3" aria-label="Animation: Der Frosch sammelt Punkte und fängt einen Käfer"></canvas>
+            <h3>Punkte sammeln</h3>
+            <p class="hp-say"><span class="ic">🔵</span> +300 &nbsp; <span class="ic">🟠</span> +2500 &nbsp; <span class="ic">🐞</span> fangen +7000 &nbsp; <span class="ic">🟫</span> −1000</p>
+            <p class="hp-more">Alle 40.000 Punkte ein Extraleben. <b>Wachsend:</b> der Teich wächst. <b>Klassisch:</b> immer 11 × 7, viele Bienen.</p>
           </section>
         </div>
-        <div class="hp-dots" id="hpDots" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="hp-dots" id="hpDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="card-foot"><div class="row2"><button class="btn alt" id="hpPrev" type="button">‹</button><button class="btn" id="hpNext" type="button">Weiter ›</button></div></div>
       </div></div>
 
@@ -3742,23 +3742,330 @@ stage.addEventListener("pointercancel", endSwipe);
 $("bPlay").onclick = () => game.newGame();
 $("bContinue").onclick = () => { const sv = store.get(saveKey(), null); game.newGame(sv || undefined); };
 // help: three pages, swipe or Weiter; last page closes
+/* ---------------------- intro films ("So geht's") ---------------------- */
+// Short looping scenes drawn with the real game graphics (drawLily, drawFrog, drawBee, ...), so they
+// always match the game and need no video files. The globals ctx/cell/W/H/view.time are swapped while
+// a scene draws, like drawFrogInto. A scene is { len: seconds, draw(t) } on a 6 x 3 grid.
+const FILM_COLS = 6, FILM_ROWS = 3, FILM_HOP = 0.26;
+// hop path on the grid: start [i, j, dir], hops [[time, i, j], ...] -> where it is at time t
+function filmPath(start, hops, t, dur = FILM_HOP) {
+  let ci = start[0], cj = start[1], dir = start[2] || "up";
+  for (const [at, i, j] of hops) {
+    if (t < at) break;
+    dir = i > ci ? "right" : i < ci ? "left" : j < cj ? "up" : "down";
+    const k = (t - at) / dur;
+    if (k < 1) return { oi: ci, oj: cj, i, j, k, dir };
+    ci = i; cj = j;
+  }
+  return { oi: ci, oj: cj, i: ci, j: cj, k: 1, dir };
+}
+function filmXY(p) {
+  const [ax, ay] = center(p.oi, p.oj), [bx, by] = center(p.i, p.j), e = ease(Math.min(1, p.k));
+  return [lerp(ax, bx, e), lerp(ay, by, e)];
+}
+// lily by age: 0 fresh .. 1 about to sink, 1..2 sinking (ripples)
+function filmLily(i, j, age, alpha = 1, bonus = 0) {
+  if (age >= 2 || alpha <= 0) return;
+  const s = age < 1 ? Math.max(0, age) * 20 * DENS * 0.999 : DEAD + (age - 1) * (MAXS - DEAD - 25);
+  ctx.save(); ctx.globalAlpha = alpha;
+  drawLily(i, j, { s, rot: ((i * 7 + j * 13) % 10) * 0.6, bonus });
+  if (bonus && age < 1) drawBonus(i, j, bonus);
+  ctx.restore();
+}
+const filmAge = (a0, rate, t) => a0 + rate * t;
+// countdown ring around a lily that is about to sink (q = 0 fresh .. 1 sinks now)
+function filmClock(i, j, q) {
+  if (q <= 0 || q >= 1) return;
+  const [x, y] = center(i, j);
+  ctx.save(); ctx.lineWidth = Math.max(2, cell * 0.06); ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(255,255,255,0.18)"; ctx.beginPath(); ctx.arc(x, y, cell * 0.47, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = q > 0.7 ? "#ff6b6b" : "#ffcf3f";
+  ctx.beginPath(); ctx.arc(x, y, cell * 0.47, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - q)); ctx.stroke();
+  ctx.restore();
+}
+function filmFrog(x, y, dir, hop, alpha = 1, scale = 0.8) {   // a bit smaller than in the game, so the lily below stays visible
+  let hat = "", pat = "";
+  try { hat = wardrobe.current(); pat = wardrobe.pattern(); } catch (e) {}
+  ctx.save();
+  if (scale !== 1) { ctx.translate(x, y); ctx.scale(scale, scale); ctx.translate(-x, -y); }
+  drawFrog(x, y, dir, hop, alpha, 0, hat, pat);
+  ctx.restore();
+}
+// floating text, k = 0..1
+function filmPop(x, y, txt, col, k) {
+  if (k < 0 || k > 1) return;
+  ctx.save(); ctx.globalAlpha = Math.min(1, (1 - k) * 2.5);
+  ctx.font = `800 ${Math.round(cell * 0.38)}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const yy = y - cell * 0.35 - ease(Math.min(1, k * 1.6)) * cell * 0.35;
+  const half = ctx.measureText(txt).width / 2 + cell * 0.1;
+  x = Math.max(half, Math.min(W - half, x));                  // keep the text inside the picture
+  ctx.lineWidth = Math.max(2, cell * 0.09); ctx.strokeStyle = "rgba(8,28,48,0.85)"; ctx.lineJoin = "round";
+  ctx.strokeText(txt, x, yy); ctx.fillStyle = col; ctx.fillText(txt, x, yy);
+  ctx.restore();
+}
+function filmRings(x, y, k, col = "220,240,255") {
+  if (k < 0 || k > 1) return;
+  ctx.save(); ctx.lineWidth = Math.max(1.5, cell * 0.05);
+  for (const d of [0, 0.25]) {
+    const q = k - d; if (q < 0) continue;
+    ctx.strokeStyle = `rgba(${col},${0.8 * (1 - q)})`;
+    ctx.beginPath(); ctx.arc(x, y, cell * (0.15 + 0.5 * q), 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+// round badge with a check mark or a cross
+function filmMark(x, y, ok, k) {
+  if (k < 0 || k > 1) return;
+  const r = cell * 0.2 * (k < 0.15 ? k / 0.15 : 1);
+  ctx.save(); ctx.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1; ctx.translate(x, y - cell * 0.5);
+  ctx.fillStyle = ok ? "#43b02a" : "#e0453a"; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(2, r * 0.28); ctx.lineCap = "round"; ctx.beginPath();
+  if (ok) { ctx.moveTo(-r * 0.45, 0); ctx.lineTo(-r * 0.1, r * 0.38); ctx.lineTo(r * 0.5, -r * 0.35); }
+  else { ctx.moveTo(-r * 0.4, -r * 0.4); ctx.lineTo(r * 0.4, r * 0.4); ctx.moveTo(r * 0.4, -r * 0.4); ctx.lineTo(-r * 0.4, r * 0.4); }
+  ctx.stroke(); ctx.restore();
+}
+// how to steer: a finger swipe (touch) or an arrow key (keyboard) in the top left corner
+function filmInput(dir, k) {
+  const touch = document.body.classList.contains("touch");
+  const x = cell * 0.5, y = cell * 0.5, r = cell * 0.36, on = k >= 0 && k <= 1;
+  const v = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir] || [0, -1];
+  ctx.save();
+  ctx.fillStyle = on ? "rgba(255,255,255,0.32)" : "rgba(255,255,255,0.16)";
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - r, y - r, 2 * r, 2 * r, r * 0.3) : ctx.rect(x - r, y - r, 2 * r, 2 * r); ctx.fill();
+  if (touch) {                                  // fingertip sliding in the swipe direction, with a trail
+    const q = on ? ease(Math.min(1, k * 1.3)) : 0, d = r * 0.55;
+    const fx = x - v[0] * d + v[0] * 2 * d * q, fy = y - v[1] * d + v[1] * 2 * d * q;
+    if (on) {
+      ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = r * 0.22; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x - v[0] * d, y - v[1] * d); ctx.lineTo(fx, fy); ctx.stroke();
+    }
+    ctx.fillStyle = on ? "#fff" : "rgba(255,255,255,0.6)";
+    ctx.beginPath(); ctx.arc(fx, fy, r * 0.22, 0, Math.PI * 2); ctx.fill();
+  } else {                                      // key cap with an arrow, pressed while k runs
+    const ang = Math.atan2(v[1], v[0]);
+    ctx.translate(x, y + (on ? r * 0.08 : 0)); ctx.rotate(ang);
+    ctx.fillStyle = on ? "#ffcf3f" : "rgba(255,255,255,0.75)";
+    ctx.beginPath(); ctx.moveTo(r * 0.5, 0); ctx.lineTo(-r * 0.3, -r * 0.42); ctx.lineTo(-r * 0.3, r * 0.42); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+function filmWater(t) {
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, "#2f78b5"); g.addColorStop(1, "#1d4f86");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (let k = 0; k < 7; k++) {                // soft drifting light spots
+    const x = ((k * 97 + t * 9 * (1 + k % 3)) % (W + 80)) - 40, y = (k * 53) % H + Math.sin(t * 0.7 + k) * 6, rr = cell * (0.5 + (k % 3) * 0.3);
+    const gr = ctx.createRadialGradient(x, y, 0, x, y, rr);
+    gr.addColorStop(0, "rgba(255,255,255,0.09)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+  }
+}
+const FILM_SCENES = [
+  // 0: hop from the bottom left to the star in the top right
+  { len: 6.2, draw(t) {
+    const path = [[0, 2], [1, 2], [2, 2], [2, 1], [3, 1], [4, 1], [4, 0], [5, 0]];
+    const others = [[1, 0, 0.62], [3, 2, 0.5], [5, 2, 0.3], [5, 1, 0.72], [3, 0, 0.8], [0, 1, 0.42], [1, 1, 0.25]];
+    for (const [i, j, a] of others) filmLily(i, j, filmAge(a, 0.03, t));
+    path.forEach(([i, j], n) => filmLily(i, j, 0.12 + (n % 3) * 0.1 + 0.02 * t));
+    const hops = path.slice(1).map(([i, j], n) => [0.8 + n * 0.55, i, j]);
+    const won = t >= 0.8 + 6 * 0.55 + FILM_HOP;
+    const [sx, sy] = center(5, 0);
+    if (!won) drawStar(5, 0);
+    const p = filmPath([0, 2, "up"], hops, t), [x, y] = filmXY(p);
+    filmFrog(x, y, p.dir, p.k < 1 ? p.k : 0);
+    const next = hops.find(h => t < h[0] + 0.1);
+    if (next) {
+      const prev = hops[hops.indexOf(next) - 1] || [0, 0, 2];
+      const d = next[1] > prev[1] ? "right" : next[1] < prev[1] ? "left" : next[2] < prev[2] ? "up" : "down";
+      filmInput(d, (t - (next[0] - 0.3)) / 0.4);
+    }
+    if (won) {
+      const k = (t - (0.8 + 6 * 0.55 + FILM_HOP)) / 1.4;
+      filmRings(sx, sy, k, "255,225,90");
+      ctx.save(); ctx.fillStyle = "#ffcf3f";
+      for (let n = 0; n < 6; n++) {             // little stars flying out
+        const a = n * Math.PI / 3 + 0.3, d = cell * (0.3 + 0.9 * ease(Math.min(1, k)));
+        ctx.globalAlpha = Math.max(0, 1 - k);
+        ctx.save(); ctx.translate(sx + Math.cos(a) * d, sy + Math.sin(a) * d); starPath(cell * 0.09, cell * 0.04); ctx.fill(); ctx.restore();
+      }
+      ctx.restore();
+      filmMark(sx - cell * 0.9, sy + cell * 0.55, true, k);
+    }
+  } },
+  // 1: lilies turn yellow and sink: hop on in time, or fall into the water
+  { len: 7.6, draw(t) {
+    const amb = [[0, 0, 0.15], [2, 0, 0.25], [0, 2, 0.5], [3, 2, 0.62], [5, 1, 0.4], [5, 2, 0.2], [3, 1, 0.3]];
+    for (const [i, j, a] of amb) filmLily(i, j, filmAge(a, 0.02, t));
+    // A: ageing from the start, sinks after the frog has left
+    const ageA = t < 2.6 ? 0.2 + t * 0.31 : 1 + (t - 2.6) / 0.9;
+    filmLily(1, 1, ageA);
+    // A comes back somewhere else
+    if (t > 4) filmLily(4, 0, 0.05, Math.min(1, (t - 4) / 0.6));
+    // B: fresh, starts ageing once the frog stands on it, sinks at 6.0
+    const ageB = t < 3.4 ? 0.12 : t < 6 ? 0.12 + (t - 3.4) * 0.34 : 1 + (t - 6) / 0.9;
+    filmLily(2, 1, ageB);
+    const p = filmPath([1, 1, "right"], [[2.0, 2, 1]], t), [x, y] = filmXY(p);
+    if (t < 2.0) filmClock(1, 1, ageA);
+    if (t > 3.4 && t < 6) filmClock(2, 1, ageB);
+    if (t < 6) filmFrog(x, y, p.dir, p.k < 1 ? p.k : 0, 1, 0.66);
+    else {
+      const k = Math.min(1, (t - 6) / 0.7);
+      filmFrog(x, y + k * cell * 0.1, p.dir, 0, 1 - k, 0.66 - 0.3 * k);
+      filmRings(x, y, (t - 6) / 1.1);
+    }
+    filmMark(x, y, true, (t - 2.35) / 1.1);
+    filmMark(x, y, false, (t - 6.2) / 1.2);
+    filmPop(x + cell * 0.6, y, "−♥", "#ff6b6b", (t - 6.3) / 1.2);
+  } },
+  // 2: a bee chases the frog; its lily sinks, the bee is gone and leaves a question mark
+  { len: 8, draw(t) {
+    const amb = [[0, 0, 0.2], [1, 0, 0.4], [3, 0, 0.5], [4, 2, 0.3], [5, 0, 0.6], [0, 2, 0.3], [5, 2, 0.45], [3, 2, 0.35], [0, 1, 0.25]];
+    for (const [i, j, a] of amb) filmLily(i, j, filmAge(a, 0.02, t));
+    for (const [i, j, a] of [[4, 1, 0.3], [3, 1, 0.3], [1, 1, 0.1], [1, 2, 0.2], [2, 2, 0.25]]) filmLily(i, j, filmAge(a, 0.02, t));
+    // the bee's lily (2,1) is old, sinks at 3.2, comes back fresh with a "?" at 4.3
+    const ageC = t < 3.2 ? 0.55 + t * 0.14 : 1 + (t - 3.2) / 0.8;
+    const got = t >= 5.6 + FILM_HOP;
+    if (t < 4) filmLily(2, 1, ageC);
+    else filmLily(2, 1, 0.05, Math.min(1, (t - 4.3) / 0.5), got ? 0 : BONUS.ADV);
+    const bp = filmPath([4, 1], [[0.8, 3, 1], [2.0, 2, 1]], t, 0.5);
+    if (t < 3.7) {
+      ctx.save();
+      if (t > 3.2) { const k = (t - 3.2) / 0.5; ctx.globalAlpha = 1 - k; ctx.translate(0, -k * cell * 0.3); }
+      drawBee({ ox: bp.oi, oy: bp.oj, x: bp.i, y: bp.j, t: Math.min(1, bp.k), face: -1, phase: 0 });
+      ctx.restore();
+    }
+    const [cx, cy] = center(2, 1);
+    filmRings(cx, cy, (t - 3.2) / 1);
+    const p = filmPath([1, 1, "right"], [[1.5, 1, 2], [5.0, 2, 2], [5.6, 2, 1]], t), [x, y] = filmXY(p);
+    filmFrog(x, y, p.dir, p.k < 1 ? p.k : 0);
+    filmMark(x, y, true, (t - 1.85) / 1.1);
+    filmPop(cx, cy, "❔ Überraschung!", "#ffe08a", (t - 5.6 - FILM_HOP) / 1.6);
+  } },
+  // 3: points: blue +300, orange +2500, catch the beetle +7000
+  { len: 7, draw(t) {
+    const amb = [[0, 0, 0.3], [1, 2, 0.4], [2, 0, 0.5], [4, 2, 0.6], [2, 2, 0.3], [0, 2, 0.2], [4, 0, 0.45]];
+    for (const [i, j, a] of amb) filmLily(i, j, filmAge(a, 0.02, t));
+    filmLily(3, 0, 0.1, 1, BONUS.NEG);
+    const hops = [[0.6, 1, 1], [1.6, 2, 1], [2.6, 3, 1], [3.6, 4, 1], [4.4, 5, 1]];
+    const at = (n) => hops[n][0] + FILM_HOP;
+    for (let i = 0; i < 6; i++) {
+      const b = i === 1 && t < at(0) ? BONUS.SMALL : i === 2 && t < at(1) ? BONUS.BIG : 0;
+      filmLily(i, 1, 0.1 + (i % 2) * 0.08, 1, b);
+    }
+    const bug = filmPath([4, 1], [[2.75, 5, 1]], t, 0.35);
+    if (t < at(4)) drawBug({ ox: bug.oi, oy: bug.oj, x: bug.i, y: bug.j, t: Math.min(1, bug.k), phase: 0 });
+    const p = filmPath([0, 1, "right"], hops, t), [x, y] = filmXY(p);
+    filmFrog(x, y, p.dir, p.k < 1 ? p.k : 0);
+    const c = n => center(hops[n][1], hops[n][2]);
+    filmPop(c(0)[0], c(0)[1], "+300", "#7cc4ff", (t - at(0)) / 1.1);
+    filmPop(c(1)[0], c(1)[1], "+2500", "#ffb54a", (t - at(1)) / 1.1);
+    filmPop(c(4)[0] - cell * 0.3, c(4)[1], "+7000", "#ffe08a", (t - at(4)) / 1.4);
+  } },
+];
+// Draw scene n at time t (seconds) into canvas c, sized to its CSS box.
+function filmDraw(c, n, t) {
+  const sc = FILM_SCENES[n]; if (!sc) return;
+  const r = window.devicePixelRatio || 1, cw = c.clientWidth || 300, ch = cw / 2;
+  if (c.width !== Math.round(cw * r)) { c.width = Math.round(cw * r); c.height = Math.round(ch * r); }
+  const g = c.getContext("2d"), old = [ctx, cell, W, H, view.time];
+  ctx = g; cell = cw / FILM_COLS; W = cw; H = cell * FILM_ROWS; view.time = t * 60;
+  try {
+    g.setTransform(r, 0, 0, r, 0, 0);
+    filmWater(t);
+    sc.draw(t);
+    const f = Math.min(1, t / 0.3, (sc.len - t) / 0.4);   // soft fade between loops
+    if (f < 1) { g.fillStyle = `rgba(12,30,52,${1 - Math.max(0, f)})`; g.fillRect(0, 0, W, H); }
+  } catch (e) { console.warn("[film]", e); }
+  finally { [ctx, cell, W, H, view.time] = old; }
+}
+// One animation loop for all visible films. A player is { c: canvas, scene(), onLoop() }.
+const film = {
+  players: new Set(), raf: 0,
+  add(p) { p.t0 = performance.now(); p.n = p.scene(); this.players.add(p); this.kick(); return p; },
+  remove(p) { this.players.delete(p); },
+  kick() { if (!this.raf) this.raf = requestAnimationFrame(now => this.tick(now)); },
+  tick(now) {
+    this.raf = 0;
+    let any = false;
+    for (const p of this.players) {
+      if (!p.c.isConnected) { this.players.delete(p); continue; }
+      if (!p.c.closest(".overlay.show") || !p.c.getClientRects().length) continue;
+      any = true;
+      const n = p.scene();
+      if (n !== p.n) { p.n = n; p.t0 = now; }
+      let t = (now - p.t0) / 1000;
+      const len = FILM_SCENES[n] ? FILM_SCENES[n].len : 1;
+      if (t >= len) { p.t0 = now; t = 0; if (p.onLoop) p.onLoop(); if (p.scene() !== n) continue; }
+      filmDraw(p.c, n, t);
+    }
+    if (any) this.kick();
+  },
+};
+// Intro for brand-new players: unset "intro" = not seen yet. Players from before this version are marked
+// as seen at start-up; automated browsers (tests) skip the automatic intro unless ?intro=1.
+const intro = {
+  fresh: !ach.stats.days && !ach.stats.jumps,    // read before daily.check() counts the first day
+  auto: false,
+  need() { return !store.get("intro", 0); },
+  done() { store.set("intro", 1); },
+  forced: /[?&]intro=1\b/.test(location.search),
+};
+if (!intro.fresh && !intro.forced) intro.done();
+const HP_CAPS = [
+  ["Hüpf zum Stern", "Von unten links zum ⭐ oben rechts. Wischen oder Steuerkreuz."],
+  ["Nicht zu lange warten", "Blätter werden gelb und versinken. Im Wasser: ein ♥ weniger."],
+  ["Achtung, Bienen!", "Bienen jagen dich. Versinkt ihr Blatt, ist sie weg und lässt ein ❔ da."],
+  ["Punkte sammeln", "🔵 +300 · 🟠 +2500 · 🐞 fangen +7000 · 🟫 −1000"],
+];
+// Waiting-room strip for players who arrive with an invitation and have not seen the intro:
+// the four films one after another, with a short caption. Marked as seen after one full round.
+function introStrip() {
+  if (!intro.need() || (navigator.webdriver && !intro.forced)) return null;
+  const wrap = document.createElement("div"); wrap.className = "hp-strip"; wrap.id = "hpStrip";
+  const x = document.createElement("button"); x.className = "card-x"; x.type = "button"; x.textContent = "✕"; x.setAttribute("aria-label", "Ausblenden");
+  const c = document.createElement("canvas"); c.className = "hp-film";
+  const cap = document.createElement("p"); cap.className = "hp-cap";
+  const dots = document.createElement("div"); dots.className = "hp-dots"; dots.setAttribute("aria-hidden", "true");
+  HP_CAPS.forEach(() => dots.appendChild(document.createElement("i")));
+  wrap.append(x, c, cap, dots);
+  let n = 0;
+  const caps = HP_CAPS.slice(); if (!document.body.classList.contains("touch")) caps[0] = [caps[0][0], "Von unten links zum ⭐ oben rechts. Pfeiltasten oder Klick."];
+  const show = () => {
+    cap.replaceChildren(Object.assign(document.createElement("b"), { textContent: "So geht's: " + caps[n][0] }), document.createTextNode(caps[n][1]));
+    dots.querySelectorAll("i").forEach((d, k) => d.classList.toggle("on", k === n));
+  };
+  show();
+  const p = film.add({ c, scene: () => n, onLoop() { n = (n + 1) % FILM_SCENES.length; if (n === 0) intro.done(); show(); } });
+  x.onclick = () => { intro.done(); film.remove(p); wrap.remove(); };
+  return wrap;
+}
 const hp = {
   idx() { const t = $("hpTrack"); return Math.round(t.scrollLeft / Math.max(1, t.clientWidth)); },
   go(i) { const t = $("hpTrack"); t.scrollTo({ left: i * t.clientWidth, behavior: "smooth" }); this.sync(i); },
   sync(i = this.idx()) {
     const n = $("hpTrack").children.length;
     $("hpDots").querySelectorAll("i").forEach((d, k) => d.classList.toggle("on", k === i));
-    $("hpPrev").textContent = i === 0 ? "Schließen" : "‹ Zurück";
-    $("hpNext").textContent = i >= n - 1 ? "Alles klar" : "Weiter ›";
+    $("hpPrev").textContent = i === 0 ? (intro.auto ? "Überspringen" : "Schließen") : "‹ Zurück";
+    $("hpNext").textContent = i >= n - 1 ? (intro.auto ? "Los geht's!" : "Alles klar") : "Weiter ›";
+  },
+  open(first) {
+    intro.auto = !!first; intro.done();
+    $("hpTitle").textContent = first ? "Willkommen! 🐸" : "So geht's";
+    showOverlay("ovHelp"); $("hpTrack").scrollLeft = 0; this.sync(0);
+    if (!this.films) this.films = [...document.querySelectorAll("#hpTrack .hp-film")].map((c, k) =>
+      film.add({ c, scene: () => k }));
+    // restart every film at the beginning
+    const now = performance.now(); this.films.forEach(p => { p.t0 = now; }); film.kick();
   },
 };
-$("hpTrack").addEventListener("scroll", () => hp.sync(), { passive: true });
+$("hpTrack").addEventListener("scroll", () => {
+  const i = hp.idx();
+  if (i !== hp.last) { hp.last = i; const p = hp.films && hp.films[i]; if (p) p.t0 = performance.now(); }   // the page you land on starts from the top
+  hp.sync(i);
+}, { passive: true });
 $("hpPrev").onclick = () => { const i = hp.idx(); if (i === 0) showOverlay("ovMenu"); else hp.go(i - 1); };
 $("hpNext").onclick = () => { const i = hp.idx(), n = $("hpTrack").children.length; if (i >= n - 1) showOverlay("ovMenu"); else hp.go(i + 1); };
-$("bHelp").onclick = () => {
-  showOverlay("ovHelp"); $("hpTrack").scrollLeft = 0; hp.sync(0);
-  try { drawFrogInto($("hpFrog"), 58, 50, wardrobe.current(), wardrobe.pattern()); } catch (e) {}
-};
+$("bHelp").onclick = () => hp.open(false);
 $("bSolo").onclick = () => showOverlay("ovSolo");
 $("bSettings").onclick = () => showOverlay("ovSettings");
 $("bSoundSet").onclick = () => soundBtn.click();
@@ -3845,7 +4152,9 @@ if (daily.hold) setTimeout(() => { daily.hold = false; }, 3000);
 if (!daily.pending && wardrobe.data.seen == null) {     // first start of this version on an already counted day
   wardrobe.markSeen(); celebrate({ icon: "🎩", t: "Hüte in deinem Profil", head: "Neu: die Garderobe!" });
 }
-showOverlay("ovMenu");
+// brand-new player: the intro first (not for invitations, they get a short version in the waiting room)
+if (intro.need() && !/[?&]raum=/.test(location.search) && (!navigator.webdriver || intro.forced)) hp.open(true);
+else showOverlay("ovMenu");
 // mp/leaderboard.js loads after this script: refresh the menu (feedback button) once it is there
 addEventListener("load", () => { if ($("ovMenu").classList.contains("show")) showOverlay("ovMenu"); });
 requestAnimationFrame(frame);
@@ -3869,6 +4178,7 @@ const cleanGhosts = list => (Array.isArray(list) ? list : [])
 
 window.FJ = {
   version: 1,
+  introStrip: () => introStrip(),
   achRound: r => ach.round(r),
 
   startMultiplayer(opts) {
