@@ -77,7 +77,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
     schneller), Obergrenze 80 % in allen Leveln, eigener Bienenplan `classicBees` (1. Biene L3, 2. L8, 3. L15, 4. L22)
     und Tempo `classicBeeSpeed` (+3,5 % je Level).
 - Bestenliste und „Weiter“-Spielstand je Modus getrennt: `scores` / `scores.fixed`, `save` / `save.fixed`.
-- Online-Rangliste (Dezember 2026, siehe `docs/rangliste.md`): freiwilliges Häkchen beim Game Over, Reiter Gerät/Heute/Woche/Gesamt,
+- Online-Rangliste (Dezember 2026, siehe `docs/rangliste.md`): Häkchen beim Game Over (vorausgewählt; Lauf schlechter als der heutige Bestwert → kein Häkchen, Hinweis `#onlineBest`), Reiter Gerät/Heute/Woche/Gesamt,
   Sieger gestern/letzte Woche, ⚑ Melden. **Reihenfolge überall: erst Level, dann Punkte** (`byRank` im Spiel, `fj_board` in der Datenbank). `game.playTicks` zählt die Spielzeit (auch im Spielstand) für die Plausibilitätsprüfung.
   Supabase-Funktionen `fj_submit_score`, `fj_leaderboard`, `fj_champions`, `fj_report_score`; Tabellen nur über diese erreichbar.
   Sperrwörter stehen nur in der Tabelle `fj_banned_words`, nicht im Repo. Schema-Änderungen als neue Datei in `supabase/migrations/`
@@ -138,7 +138,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v40). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v42). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `sync.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`; Profil/Erfolge geändert → `tools/test/profile.py`, `tools/test/rename.py` und `tools/test/daily.py`; „So geht's“/Einführung geändert → `tools/test/intro.py`.
 4. Neue APK nötig → siehe unten.

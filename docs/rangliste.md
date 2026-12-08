@@ -5,7 +5,9 @@ Schema: `supabase/migrations/20261203120000_leaderboard.sql`. Client: `mp/leader
 
 ## Was Spieler sehen
 
-- Nach einem Spiel (Punkte > 0) erscheint das Häkchen **„In die Online-Rangliste eintragen“** (Standard: aus, die Wahl wird gemerkt).
+- Nach einem Spiel (Punkte > 0) erscheint das Häkchen **„In die Online-Rangliste eintragen“** (seit 8.12.2026 jedes Mal vorausgewählt, Wunsch von Sebastian; Herausnehmen gilt nur für diesen Lauf).
+  Hat das Gerät schon einen Eintrag (`frogjump.onlineEntry`), fragt das Game Over die eigenen Bestwerte Heute/Woche/Gesamt ab (`checkOnlineBest`, `#onlineBest`):
+  Ist der Lauf nicht besser als der heutige Bestwert, verschwindet das Häkchen und ein Hinweis erklärt, warum nichts eingetragen wird; sonst steht da „Neuer Tages-/Wochen-Bestwert“ bzw. „Neuer persönlicher Rekord“.
   Rechtlich ist das keine Einwilligung, sondern die Bitte des Spielers, eingetragen zu werden (Art. 6 Abs. 1 lit. b DSGVO); daneben steht nur ein Hinweis.
 - Bestenliste mit Reitern **Gerät · Heute · Woche · Gesamt**, je Modus (Wachsend/Klassisch) getrennt.
   - Pro Gerät zählt nur das beste Ergebnis im Zeitraum. Reihenfolge: **Level, dann Punkte**, dann wer zuerst da war

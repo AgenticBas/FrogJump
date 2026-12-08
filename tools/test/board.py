@@ -37,7 +37,7 @@ EVIL = '<img src=x onerror="window.__xss=1">'
 async def main():
     httpd, url = serve()
     calls = []
-    state = {"offline": False, "mine": True}
+    state = {"offline": False, "mine": True, "best": None}
 
     async def fake(route, request):
         fn = request.url.rsplit("/", 1)[-1]
@@ -52,7 +52,7 @@ async def main():
             res = {"rows": [
                 {"rank": 1, "id": 7, "name": EVIL, "score": 30000, "level": 5, "won": False, "me": False},
             ] + ([{"rank": 2, "id": 42, "name": "Oma", "score": 12345, "level": 3, "won": False, "me": True}] if state["mine"] else []),
-               "mine": None}
+               "mine": (state["best"] or {}).get(body["p_period"])}
         elif fn == "fj_champions":
             res = {"yesterday": {"name": EVIL, "score": 99999, "level": 9}, "last_week": None, "all_time": None}
         elif fn == "fj_report_score":
@@ -75,8 +75,8 @@ async def main():
         # game over with an online-capable score
         await page.evaluate("() => { game.score = 12345; game.level = 2; game.playTicks = 60 * 120; game.gameOver(false); }")
         assert await page.is_visible("#onlineBox"), "opt-in checkbox missing"
-        assert not await page.is_checked("#onlineChk"), "opt-in must start unticked"
-        await page.check("#onlineChk")
+        assert await page.is_checked("#onlineChk"), "opt-in must start ticked"
+        assert not await page.is_visible("#onlineBest"), "no best-run note without an own entry"
 
         await page.fill("#name", "a.b")                       # invalid characters: caught locally
         await page.click("#bOverOk")
@@ -122,7 +122,30 @@ async def main():
         assert "⚑" not in await page.text_content("#hsNote")
         state["mine"] = True
 
+        # only the best run per device counts: a weaker run is not offered, a better one says which list it improves
+        await page.evaluate("() => localStorage.setItem('frogjump.onlineEntry', 'true')")
+        state["best"] = {p: {"rank": 3, "id": 9, "name": "Oma", "score": 50000, "level": 6, "me": True} for p in ("day", "week", "all")}
+        n_sub = len([c for c in calls if c[0] == "fj_submit_score"])
+        await page.evaluate("() => { game.score = 2000; game.level = 1; game.playTicks = 60 * 60; game.gameOver(false); }")
+        await page.wait_for_selector("#onlineBest", state="visible")
+        assert "Bestwert heute ist besser" in await page.text_content("#onlineBest")
+        assert not await page.is_visible("#onlineBox") and not await page.is_checked("#onlineChk")
+        await page.click("#bOverOk")
+        await page.wait_for_selector("#ovScores.show")
+        assert len([c for c in calls if c[0] == "fj_submit_score"]) == n_sub, "weaker run must not be sent"
+        state["best"]["day"] = {"rank": 3, "id": 9, "name": "Oma", "score": 1000, "level": 2, "me": True}
+        await page.evaluate("() => { game.score = 2000; game.level = 1; game.playTicks = 60 * 60; game.gameOver(false); }")
+        await page.wait_for_selector("#onlineBest", state="visible")
+        assert "Tages-Bestwert" in await page.text_content("#onlineBest")
+        assert await page.is_visible("#onlineBox") and await page.is_checked("#onlineChk")
+        state["best"] = None
+        await page.evaluate("() => { game.score = 2000; game.level = 1; game.playTicks = 60 * 60; game.gameOver(false); }")
+        await page.wait_for_selector("#onlineBest", state="visible")
+        t = await page.text_content("#onlineBest"); assert "erster Eintrag" in t, t
+        await page.click("#bOverMenu")
+
         # local tab
+        await page.click("#bScores")
         await page.click("#hsTabs button[data-p=local]")
         assert "Oma" in await page.text_content("#hsTable")
 

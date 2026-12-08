@@ -768,7 +768,8 @@
           <p class="name-as" id="nameAs"><span id="nameAsLead">Eintrag als</span> <b id="nameAsN"></b> <button type="button" class="linkbtn" id="nameEdit">ändern</button></p>
           <input id="name" maxlength="12" autocomplete="off">
           <label class="chk" id="onlineBox" style="display:none"><input type="checkbox" id="onlineChk"> In die Online-Rangliste eintragen</label>
-          <p class="note" id="onlineHint" style="display:none">Der Name ist dann für alle sichtbar – nimm lieber einen Spitznamen.<span id="onlineLegal" style="display:none"> <a href="datenschutz.html#rangliste" style="color:var(--muted)">Datenschutz</a></span></p>
+          <p class="note" id="onlineBest" style="display:none"></p>
+          <p class="note" id="onlineHint" style="display:none">In der Rangliste steht pro Spieler nur das beste Ergebnis. Der Name ist für alle sichtbar – nimm lieber einen Spitznamen.<span id="onlineLegal" style="display:none"> <a href="datenschutz.html#rangliste" style="color:var(--muted)">Datenschutz</a></span></p>
           <p class="err" id="nameErr"></p>
         </div>
         <div class="card-foot">
@@ -1368,7 +1369,9 @@ const game = {
     $("nameBox").style.display = qualifies || online ? "block" : "none";
     $("nameLead").textContent = qualifies ? "Neuer Eintrag in der Bestenliste! Dein Name:" : "Dein Name:";
     $("onlineBox").style.display = $("onlineHint").style.display = online ? "" : "none";
-    $("onlineChk").checked = online && store.get("online", false);
+    $("onlineChk").checked = online;   // pre-ticked every time; unticking only skips this run
+    $("onlineBest").style.display = "none";
+    if (online) checkOnlineBest({ l: this.level + 1, s: this.score }, mode);
     $("onlineLegal").style.display = $("legal").style.display === "block" ? "" : "none";
     $("nameErr").textContent = "";
     $("name").value = store.get("name", "");
@@ -3621,6 +3624,31 @@ function applyProfile(p) {
   updateWho();
 }
 
+// Each online list shows only the best run per device. Compare this run with the own best of today,
+// this week and all time, so the Game Over card says what it changes. A run that is not better than
+// today's best changes no list: then nothing is offered (and nothing sent). Only asked for devices
+// that already have an entry; without one every run is a first entry.
+let overBestReq = 0;
+async function checkOnlineBest(cur, m) {
+  const req = ++overBestReq;
+  if (!store.get("onlineEntry", false)) return;
+  let res;
+  try { res = await Promise.all(["day", "week", "all"].map(p => FJBoard.board(m, p))); } catch (e) { return; }
+  if (req !== overBestReq || !game.pendingOnline || !$("ovOver").classList.contains("show")) return;
+  const [day, week, all] = res.map(d => d && d.mine ? { l: d.mine.level, s: d.mine.score } : null);
+  const beats = b => !b || ranksAbove(cur, b);
+  const txt = b => "Level " + b.l + " · " + fmt(b.s);
+  const el = $("onlineBest");
+  if (!beats(day)) {
+    $("onlineChk").checked = false;
+    $("onlineBox").style.display = $("onlineHint").style.display = "none";
+    el.textContent = "Dein Bestwert heute ist besser (" + txt(day) + "). In der Rangliste steht nur dein bester Lauf – dieser ändert nichts und wird nicht eingetragen.";
+  } else if (beats(all)) el.textContent = all ? "🏆 Neuer persönlicher Rekord! Zählt für heute, diese Woche und insgesamt." : "🏆 Dein erster Eintrag in der Gesamtliste!";
+  else if (beats(week)) el.textContent = "⭐ Neuer Wochen-Bestwert! Für die Gesamtliste zählt weiter dein Rekord (" + txt(all) + ").";
+  else el.textContent = "⭐ Neuer Tages-Bestwert! Für Woche und Gesamt zählt weiter dein besserer Lauf (" + txt(week) + ").";
+  el.style.display = "";
+}
+
 let finishing = false;
 // next: "board" (default, shows the list if there is a new entry), "again" (new game, same mode) or "menu"
 async function finishOver(next) {
@@ -3630,7 +3658,6 @@ async function finishOver(next) {
   const name = (raw || "Frosch").slice(0, 12);
   let onlineId = null;
   const wantOnline = game.pendingOnline && $("onlineChk").checked;
-  if (game.pendingOnline) store.set("online", $("onlineChk").checked);
   if (wantOnline) {
     const err = profile.check(raw);
     if (err) { $("nameErr").textContent = ONLINE_ERRORS[err]; return; }

@@ -70,6 +70,10 @@ def fake(route, request):
             r["used"] = True
             res = {"ok": True, "device": r["device"], "payload": r["payload"]}
             r["payload"] = None
+    elif fn == "fj_submit_score":       # the online opt-in is pre-ticked at game over
+        res = {"ok": True, "id": len(calls)}
+    elif fn == "fj_rename_player":
+        res = {"ok": True, "scores": 0, "rating": 0}
     else:
         res = {}
     route.fulfill(status=200, content_type="application/json", body=json.dumps(res),
@@ -141,6 +145,7 @@ with sync_playwright() as p:
     check(A.is_visible("#nameAs") and not A.is_visible("#name"), "game over shows the profile name instead of asking")
     A.click("#nameEdit")
     A.fill("#name", "Opa"); A.click("#bOverOk")
+    A.wait_for_selector("#ovScores.show")   # the online entry (pre-ticked) is sent first
     check(json.loads(ls(A, "frogjump.name")) == "Opa" and ls(A, "frogjump.mpname") == "Opa", "game over name updates the profile")
     A.evaluate("showOverlay('ovMenu')")
     A.click("#bMp")
@@ -252,6 +257,7 @@ with sync_playwright() as p:
     A.wait_for_timeout(1500)
     A.screenshot(path="/tmp/profile-gameover.png")
     A.click("#bOverOk")
+    A.wait_for_selector("#ovScores.show")
     A.evaluate("() => { mode = 'grow'; showOverlay('ovMenu'); }")
     check(A.is_visible("#menuGoal") and "Nächstes Ziel" in A.text_content("#menuGoal"), "menu: next goal: " + A.text_content("#menuGoal"))
     A.screenshot(path="/tmp/profile-menu-goal.png")
