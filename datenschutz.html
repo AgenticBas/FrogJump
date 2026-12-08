@@ -43,7 +43,7 @@
 
   <h2>3. Keine Cookies, kein Tracking, keine externen Inhalte</h2>
   <p>Das Spiel setzt keine Cookies, verwendet keine Analyse- oder Werbedienste und lädt keine Inhalte von Drittanbietern nach (zum Beispiel keine externen Schriftarten).
-  Eine Verbindung zu einem weiteren Dienst entsteht nur, wenn du den Mehrspielermodus öffnest (siehe Punkt 5), die Online-Rangliste nutzt (siehe Punkt 6), dein Profil auf ein anderes Gerät überträgst (siehe Punkt 6b) oder Feedback schickst (siehe Punkt 7).</p>
+  Eine Verbindung zu einem weiteren Dienst entsteht nur, wenn du den Mehrspielermodus öffnest (siehe Punkt 5), die Online-Rangliste nutzt oder ein Einzelspiel startest (Abruf der Tagesbesten und Sieger, siehe Punkt 6), dein Profil auf ein anderes Gerät überträgst (siehe Punkt 6b) oder Feedback schickst (siehe Punkt 7).</p>
 
   <h2>4. Speicherung auf deinem Gerät</h2>
   <p>Damit das Spiel funktioniert, speichert es folgende Angaben im lokalen Speicher deines Browsers bzw. der App (localStorage):</p>
@@ -93,7 +93,7 @@
   <p>Namen werden beim Eintragen automatisch auf unzulässige Wörter geprüft. Mit ⚑ kann jeder, der selbst in der Rangliste steht, einen unpassenden Namen melden; dabei wird die Geräte-Kennung des Meldenden zusammen mit dem gemeldeten Eintrag gespeichert,
   damit jedes Gerät nur einmal melden kann. Nach drei Meldungen wird ein Eintrag bis zur Prüfung ausgeblendet.</p>
   <p>Wenn du die Ranglisten nur ansiehst, ruft das Spiel sie bei Supabase ab und übermittelt dabei die Geräte-Kennung, damit dein eigener Platz markiert werden kann; gespeichert wird dabei nichts.
-  Auf großen Bildschirmen zeigt eine Seitenleiste während des Spiels die heutigen Besten; dafür ruft das Spiel die Liste einmal pro Spiel ab, ohne Geräte-Kennung.</p>
+  Während eines Einzelspiels zeigt das Spiel, wie viel bis zum eigenen Rekord, zum Tagessieg und zum Gesamtsieg fehlt, auf großen Bildschirmen außerdem die heutigen Besten; dafür ruft es die heutige Liste und die Sieger einmal pro Spiel ab, ohne Geräte-Kennung.</p>
   <p><b>Namen ändern:</b> Änderst du im Profil (oder beim nächsten Eintragen) deinen Spitznamen und hat dein Gerät schon Einträge in der Rangliste oder eine Mehrspieler-Wertung (Punkt 6a),
   schickt das Spiel den neuen Namen zusammen mit der Geräte-Kennung an Supabase. Dort bekommen alle Einträge und Wertungen dieses Geräts den neuen Namen; der alte wird nicht aufbewahrt.
   Zum Bremsen von Massen-Änderungen wird der Zeitpunkt jeder Änderung mit der Geräte-Kennung höchstens 2 Tage gespeichert. Ohne solche Einträge bleibt eine Namensänderung auf dem Gerät.</p>

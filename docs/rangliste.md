@@ -77,3 +77,11 @@ Wird der Publishable Key missbraucht: im Dashboard unter Settings → API Keys e
 - Monats-Rangliste, „Sieger des Monats“, Abzeichen für Tagessieger.
 - Freigabe vor Anzeige (Namen erst nach Prüfung sichtbar), falls Melden nicht reicht.
 - Mehrspieler-Runden als eigene Rangliste.
+
+## Zielzeile im Spiel (8. Dezember 2026)
+
+Während eines Einzelspiels zeigt das Spiel, wie viel bis zum nächsten Ziel fehlt: eigener Rekord (Gerät, je Modus),
+Tagessieg (Platz 1 heute online) und Gesamtsieg (`fj_champions` → `all_time`). Geladen einmal pro Spiel ohne Geräte-Kennung
+(Objekt `goals` in `index.html`). Handy: schmale Zeile `#goalLine` unter der Kopfzeile mit dem schwächsten noch offenen Ziel
+(„Tagessieg: noch 2.300 Punkte“ bzw. „Level 9 erreichen“), sie blinkt kurz, wenn ein Ziel geschafft ist.
+PC mit Seitenleiste: Kasten „Ziele in diesem Lauf“ (`#sideTargets`) mit allen drei. Im Mehrspieler aus. Test: `tools/test/board.py`.

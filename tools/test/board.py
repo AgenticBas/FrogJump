@@ -54,7 +54,7 @@ async def main():
             ] + ([{"rank": 2, "id": 42, "name": "Oma", "score": 12345, "level": 3, "won": False, "me": True}] if state["mine"] else []),
                "mine": (state["best"] or {}).get(body["p_period"])}
         elif fn == "fj_champions":
-            res = {"yesterday": {"name": EVIL, "score": 99999, "level": 9}, "last_week": None, "all_time": None}
+            res = {"yesterday": {"name": EVIL, "score": 99999, "level": 9}, "last_week": None, "all_time": {"name": EVIL, "score": 99999, "level": 9}}
         elif fn == "fj_report_score":
             res = {"ok": True}
         else:
@@ -121,6 +121,22 @@ async def main():
         assert await page.locator("#hsTable td.f button").count() == 0, "report button without own entry"
         assert "⚑" not in await page.text_content("#hsNote")
         state["mine"] = True
+
+        # goal line during a run: own record, then today's winner (fake: L5 30.000), then the all-time winner (L9 99.999)
+        await page.evaluate("() => { localStorage.setItem('frogjump.scores', JSON.stringify([{ n: 'Oma', s: 5000, l: 3 }])); mode = 'grow'; game.newGame(); }")
+        await page.wait_for_function("!!goals.all")
+        await page.evaluate("() => { game.state = 'play'; game.level = 2; game.score = 1000; hud(); }")
+        t = await page.text_content("#goalLine"); assert "Rekord: noch 4.000 Punkte" in t, t
+        await page.evaluate("() => { game.level = 3; game.score = 6000; hud(); }")
+        t = await page.text_content("#goalLine"); assert "Tagessieg: Level 5 erreichen" in t, t
+        await page.evaluate("() => { game.level = 5; game.score = 6000; hud(); }")
+        t = await page.text_content("#goalLine"); assert "Gesamtsieg: Level 9 erreichen" in t, t
+        await page.evaluate("() => { game.level = 9; game.score = 100000; hud(); }")
+        t = await page.text_content("#goalLine"); assert "vor dem Gesamtsieger" in t, t
+        await page.evaluate("() => game.gameOver(false)")
+        assert not await page.is_visible("#goalLine"), "goal line only while playing"
+        await page.click("#bOverMenu")
+        await page.wait_for_selector("#ovMenu.show")
 
         # only the best run per device counts: a weaker run is not offered, a better one says which list it improves
         await page.evaluate("() => localStorage.setItem('frogjump.onlineEntry', 'true')")

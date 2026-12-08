@@ -82,6 +82,17 @@
   }
   .iconbtn:active { background: rgba(255,255,255,0.22); }
   #main { flex: 1 1 auto; display: flex; min-height: 0; }
+  /* single player: the next goal (own record, today's winner, all-time winner) as a thin strip under the header */
+  #goalLine { display: none; flex: 0 0 auto; padding: 3px 10px; text-align: center; font-size: 13px; font-weight: 700;
+    background: rgba(10,34,56,0.9); border-bottom: 1px solid rgba(255,255,255,0.06);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #goalLine.show { display: block; }
+  #goalLine b { color: var(--gold); font-variant-numeric: tabular-nums; }
+  #goalLine.pop { animation: goalpop 0.9s ease-out; }
+  @keyframes goalpop { from { background: rgba(255,207,63,0.55); } }
+  #sideTargets { display: none; }
+  #sideTargets.show { display: block; }
+  #side .sa-t.done span { color: var(--green); }
   #stage { flex: 1 1 auto; position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 6px; }
   canvas { display: block; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,0.45); }
   #pad { flex: 0 0 auto; display: none; place-items: center; padding: 8px 8px 14px; }
@@ -542,6 +553,7 @@
     <button class="iconbtn" id="bSound" aria-label="Ton an oder aus">🔊</button>
     <button class="iconbtn" id="bPause" aria-label="Pause">⏸</button>
   </header>
+  <div id="goalLine"></div>
   <div id="main">
     <div id="stage">
       <canvas id="cv"></canvas>
@@ -787,6 +799,7 @@
     <aside id="side" aria-label="Profil, Rekord und Bestenliste">
       <div class="box who-box"><h3>Du spielst als</h3><div class="who-n" id="sideWho"></div><div class="sub" id="sideWhoSub"></div></div>
       <div class="box"><h3 id="sideRecTitle">Dein Rekord</h3><div class="big" id="sideRec">–</div><div class="sub" id="sideRecSub"></div></div>
+      <div class="box" id="sideTargets"><h3>Ziele in diesem Lauf</h3><div id="sideTargetList"></div></div>
       <div class="box" id="sideAch"><h3>Nächste Erfolge</h3><div id="sideAchList"></div></div>
       <div class="box"><h3 id="sideListTitle">Bestenliste</h3><ol id="sideList"></ol></div>
       <div class="box goal" id="sideGoal"></div>
@@ -1214,6 +1227,7 @@ const game = {
     hideOverlays();
     ach.newGame();
     this.startLevel();
+    goals.load();
     setTimeout(() => { side.refresh(); updateWho(); }, 50);   // after the layout switched to "in game"
   },
 
@@ -2376,7 +2390,7 @@ const side = {
     this.source = "local";
     if (!this.visible() || !(window.FJBoard && FJBoard.available())) return;
     const req = ++this.req, m = mode;
-    FJBoard.board(m, "day", { anon: true }).then(d => {
+    goals.dayBoard(m).then(d => {
       if (req !== this.req || !d) return;
       this.rows = (d.rows || []).slice(0, 5).map(r => ({ name: r.name, score: r.score, level: r.level, me: r.me }));
       this.source = "online"; this.key = "";
@@ -2433,6 +2447,84 @@ const side = {
   },
 };
 
+// "How far to the next goal?" during a single player run: own record on this device, today's winner
+// and the all-time winner of the online list (fetched once per game, without the device id).
+// Phone/small screens: the next goal in #goalLine; desktop side panel: all three in #sideTargets.
+const goals = {
+  day: null, all: null, req: 0, key: "", next: "", dayCache: {},
+  // today's list, shared with the side panel; cached for 30 s per mode
+  dayBoard(m) {
+    const c = this.dayCache[m];
+    if (c && Date.now() - c.at < 30000) return c.p;
+    const p = FJBoard.board(m, "day", { anon: true });
+    this.dayCache[m] = { at: Date.now(), p };
+    p.catch(() => { if (this.dayCache[m] && this.dayCache[m].p === p) delete this.dayCache[m]; });
+    return p;
+  },
+  load() {
+    this.day = this.all = null; this.key = ""; this.next = "";
+    const req = ++this.req, m = mode;
+    if (mp.active || !board.ok()) return;
+    Promise.all([this.dayBoard(m), FJBoard.champions(m)]).then(([d, ch]) => {
+      if (req !== this.req || m !== mode) return;
+      const top = d && d.rows && d.rows[0];
+      this.day = top ? { l: top.level, s: top.score } : null;
+      const a = ch && ch.all_time;
+      this.all = a ? { l: a.level, s: a.score } : null;
+      this.key = ""; this.update();
+    }).catch(() => {});
+  },
+  list() {
+    const rec = store.get(scoresKey(), []).sort(byRank)[0] || null;
+    return [["🏆", "Rekord", rec], ["☀️", "Tagessieg", this.day], ["👑", "Gesamtsieg", this.all]]
+      .filter(t => t[2]).map(([icon, name, t]) => ({ icon, name, t: { l: t.l, s: t.s } }));
+  },
+  update() {
+    const line = $("goalLine"), box = $("sideTargets");
+    const running = !mp.active && ["banner", "play", "dying", "clear", "paused"].includes(game.state);
+    const targets = running ? this.list() : [];
+    const sideOn = running && side.visible();
+    const cur = { l: game.level + 1, s: game.score };
+    const key = [running, sideOn, cur.l, cur.s, mode, targets.map(g => g.t.l + ":" + g.t.s).join(",")].join("|");
+    if (key === this.key) return;
+    this.key = key;
+    line.classList.toggle("show", running && !sideOn && targets.length > 0);
+    box.classList.toggle("show", sideOn && targets.length > 0);
+    if (!running || !targets.length) { this.next = ""; return; }
+    // what is missing: a level ("Level 9 erreichen") or points ("noch 2.300 Punkte")
+    const lvl = t => t.l > cur.l, val = t => lvl(t) ? "Level " + t.l : fmt(t.s - cur.s) + " Punkte";
+    // phone: the weakest goal not passed yet
+    const open = targets.filter(g => !ranksAbove(cur, g.t)).sort((a, b) => byRank(b.t, a.t));
+    const g = open[0];
+    line.textContent = "";
+    if (g) {
+      const b = document.createElement("b"); b.textContent = val(g.t);
+      if (lvl(g.t)) line.append(g.icon + " " + g.name + ": ", b, " erreichen");
+      else line.append(g.icon + " " + g.name + ": noch ", b);
+    } else {
+      const best = targets[targets.length - 1];
+      line.textContent = best.name === "Gesamtsieg" ? "👑 Du liegst vor dem Gesamtsieger!" : best.name === "Tagessieg" ? "☀️ Du liegst vor dem Tagessieger!" : "🏆 Neuer Rekord!";
+    }
+    const nextKey = g ? g.name : "done";
+    if (this.next && this.next !== nextKey) { line.classList.remove("pop"); void line.offsetWidth; line.classList.add("pop"); }
+    this.next = nextKey;
+    // desktop: all goals with what is missing
+    if (sideOn) {
+      const list = $("sideTargetList"); list.textContent = "";
+      for (const t of targets) {
+        const row = document.createElement("div"); row.className = "sa";
+        const done = ranksAbove(cur, t.t);
+        const head = document.createElement("div"); head.className = "sa-t" + (done ? " done" : "");
+        head.textContent = t.icon + " " + t.name;
+        const v = document.createElement("span"); v.textContent = done ? "✓ geschafft" : lvl(t.t) ? val(t.t) + " erreichen" : "noch " + val(t.t);
+        head.appendChild(v); row.appendChild(head);
+        row.title = "Level " + t.t.l + " · " + fmt(t.t.s);
+        list.appendChild(row);
+      }
+    }
+  },
+};
+
 function hud() {
   const diff = game.score - game.shown;
   if (diff) game.shown += Math.sign(diff) * Math.min(Math.abs(diff), Math.max(50, Math.ceil(Math.abs(diff) / 25)));
@@ -2450,9 +2542,11 @@ function hud() {
   $("stLives").textContent = ghost ? "👻" : "♥".repeat(Math.max(0, lives));
   $("stMode").textContent = MODES[mode];
   side.update();
+  goals.update();
 }
 
 function showOverlay(id) {
+  try { goals.update(); } catch (e) {}
   if (id === "ovMenu") { try { renderMenuGoal(); } catch (e) {} }
   document.querySelectorAll(".overlay").forEach(o => o.classList.toggle("show", o.id === id));
   if (id === "ovScores") renderBoard();
