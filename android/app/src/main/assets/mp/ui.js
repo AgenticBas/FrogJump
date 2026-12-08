@@ -394,7 +394,9 @@
   const colorBox = el("div", { class: "mp-colors" });
   // multiplayer rating (Elo): opt-in per device, only with a Supabase project
   const ratedChk = el("input", { type: "checkbox" });
-  ratedChk.checked = lsGet("frogjump.mpRated") === "1";
+  // pre-ticked on devices that never chose ("0" = explicit no, remembered); stored as "1" with the
+  // first rated round, so profile.hasOnline() knows there are Elo rows that carry the name
+  ratedChk.checked = lsGet("frogjump.mpRated") !== "0";
   ratedChk.addEventListener("change", () => lsSet("frogjump.mpRated", ratedChk.checked ? "1" : "0"));
   const ratedBox = el("label", { class: "mp-rated" }, [ratedChk,
     el("span", {}, ["🏅 In die Mehrspieler-Wertung (Elo) eintragen",
@@ -1393,6 +1395,7 @@
   async function submitRating(rid, o) {
     const mark = lastRated;
     let res = null;
+    lsSet("frogjump.mpRated", "1");
     try { res = await FJBoard.mpSubmit(o); } catch (e) {}
     if (lastRated !== mark) return;
     if (!res || !res.ok) { lastRated.state = "off"; lastRated.reason = res && res.error; renderEnd(); return; }

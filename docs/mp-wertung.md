@@ -5,7 +5,7 @@ Schema: `supabase/migrations/20261207120000_mp_rating.sql`. Client: `mp/leaderbo
 Test: `tools/test/mp/rating.py` (3 Spieler, nachgebauter Server).
 
 ## Ablauf
-1. Häkchen „In die Mehrspieler-Wertung (Elo) eintragen“ im Warteraum (pro Gerät gemerkt, `frogjump.mpRated`).
+1. Häkchen „In die Mehrspieler-Wertung (Elo) eintragen“ im Warteraum (seit 8.12.2026 vorausgewählt: ohne gespeicherte Wahl ist es an, "0" = bewusst aus; mit der ersten gewerteten Runde wird "1" gespeichert, damit `profile.hasOnline()` Bescheid weiß).
 2. Der Host schickt mit `start` eine Runden-ID (`rid`).
 3. Am Rundenende meldet **jedes** teilnehmende Gerät seine Sicht der Reihenfolge (Sitzungs-IDs; weicht die Liste des Hosts von der
    eigenen ab, die eigene) plus eigene Werte (Level, Punkte, Erschreck-Treffer, gefressene Punkte) → `fj_mp_submit`.

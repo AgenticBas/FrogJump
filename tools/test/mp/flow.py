@@ -26,7 +26,8 @@ try:
         b = p.chromium.launch()
         vp = {"width": 844, "height": 390} if LAND else {"width": 390, "height": 844}
         ctx = b.new_context(viewport=vp, is_mobile=True, has_touch=True, device_scale_factor=2)
-        pass
+        # the Elo opt-in is pre-ticked; this test has no Supabase double (Elo is covered by rating.py)
+        ctx.add_init_script("localStorage.setItem('frogjump.mpRated', '0')")
         pages = []
         for i in range(3):
             pg = ctx.new_page()
