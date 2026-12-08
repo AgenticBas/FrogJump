@@ -593,33 +593,39 @@
         <button class="card-x" type="button" data-close aria-label="Schließen">✕</button>
         <h2 id="hpTitle">So geht's</h2>
         <div class="hp-track" id="hpTrack">
-          <section class="hp-page" aria-label="Seite 1 von 4: Ziel">
+          <section class="hp-page" aria-label="Seite 1 von 5: Ziel">
             <canvas class="hp-film" data-scene="0" aria-label="Animation: Der Frosch hüpft von unten links zum Stern oben rechts"></canvas>
             <h3>Hüpf zum Stern</h3>
             <p class="hp-say">Von <b>unten links</b> zum <span class="ic">⭐</span> <b>oben rechts</b>.</p>
             <p class="hp-say hp-ctl-touch">Steuern: <b>wischen</b> oder Steuerkreuz.</p>
             <p class="hp-say hp-ctl-desk">Steuern: <b>Pfeiltasten</b>, WASD oder Klick neben den Frosch.</p>
           </section>
-          <section class="hp-page" aria-label="Seite 2 von 4: Blätter">
+          <section class="hp-page" aria-label="Seite 2 von 5: Blätter">
             <canvas class="hp-film" data-scene="1" aria-label="Animation: Ein Blatt wird gelb und versinkt, der Frosch springt rechtzeitig weiter"></canvas>
             <h3>Nicht zu lange warten</h3>
             <p class="hp-say">Blätter werden <b>gelb</b> und <b>versinken</b>. Spring rechtzeitig weiter!</p>
             <p class="hp-say">Im Wasser verlierst du ein <span class="ic">♥</span> Leben.</p>
           </section>
-          <section class="hp-page" aria-label="Seite 3 von 4: Bienen">
+          <section class="hp-page" aria-label="Seite 3 von 5: Bienen">
             <canvas class="hp-film" data-scene="2" aria-label="Animation: Eine Biene jagt den Frosch, ihr Blatt versinkt und lässt ein Fragezeichen zurück"></canvas>
             <h3>Achtung, Bienen!</h3>
             <p class="hp-say"><span class="ic">🐝</span> Bienen jagen dich, ab Level 3. Weich aus!</p>
             <p class="hp-say">Versinkt ihr Blatt, ist die Biene weg und lässt ein <span class="ic">❔</span> da.</p>
           </section>
-          <section class="hp-page" aria-label="Seite 4 von 4: Punkte">
+          <section class="hp-page" aria-label="Seite 4 von 5: Punkte">
             <canvas class="hp-film" data-scene="3" aria-label="Animation: Der Frosch sammelt Punkte und fängt einen Käfer"></canvas>
             <h3>Punkte sammeln</h3>
             <p class="hp-say"><span class="ic">🔵</span> +300 &nbsp; <span class="ic">🟠</span> +2500 &nbsp; <span class="ic">🐞</span> fangen +7000 &nbsp; <span class="ic">🟫</span> −1000</p>
             <p class="hp-more">Alle 40.000 Punkte ein Extraleben. <b>Wachsend:</b> der Teich wächst. <b>Klassisch:</b> immer 11 × 7, viele Bienen.</p>
           </section>
+          <section class="hp-page" aria-label="Seite 5 von 5: Geistbiene im Mehrspieler">
+            <canvas class="hp-film" data-scene="4" aria-label="Animation: Der Frosch fällt ins Wasser und wird zur Geistbiene, sie fliegt zum Führenden, frisst einen blauen Punkt und erschreckt ihn"></canvas>
+            <h3>Mehrspieler: Geistbiene</h3>
+            <p class="hp-say">Keine Leben mehr? Du fliegst als <span class="ic">👻</span> <b>Geist</b> über den Teich des Führenden.</p>
+            <p class="hp-say">Flieg über <span class="ic">🔵</span> Punkte, dann sind sie weg. Im <b>Kreis</b> um den Führenden erschreckst du ihn<span class="hp-ctl-touch"> mit <span class="ic">🐝</span></span><span class="hp-ctl-desk"> mit der Leertaste</span>: kurz kein Sprung.</p>
+          </section>
         </div>
-        <div class="hp-dots" id="hpDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="hp-dots" id="hpDots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         <div class="card-foot"><div class="row2"><button class="btn alt" id="hpPrev" type="button">‹</button><button class="btn" id="hpNext" type="button">Weiter ›</button></div></div>
       </div></div>
 
@@ -3849,6 +3855,29 @@ function filmInput(dir, k) {
   }
   ctx.restore();
 }
+// small label (e.g. "🏆 führt") under a frog
+function filmTag(x, y, txt) {
+  ctx.save(); ctx.font = `700 ${Math.round(cell * 0.22)}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const w = ctx.measureText(txt).width / 2 + cell * 0.1; x = Math.max(w, Math.min(W - w, x)); y = Math.min(H - cell * 0.16, y);
+  ctx.fillStyle = "rgba(10,25,45,0.7)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w, y - cell * 0.15, 2 * w, cell * 0.3, cell * 0.15) : ctx.rect(x - w, y - cell * 0.15, 2 * w, cell * 0.3); ctx.fill();
+  ctx.fillStyle = "#ffe08a"; ctx.fillText(txt, x, y); ctx.restore();
+}
+// the scare button (touch: round bee button bottom left; keyboard: space bar), lit while k runs
+function filmButton(k) {
+  const touch = document.body.classList.contains("touch"), on = k >= 0 && k <= 1;
+  const x = cell * 0.5, y = H - cell * 0.5;
+  ctx.save(); ctx.globalAlpha = on ? 1 : 0.55;
+  ctx.fillStyle = on ? "rgba(255,213,74,0.9)" : "rgba(255,255,255,0.18)";
+  ctx.beginPath();
+  if (touch) ctx.arc(x, y + (on ? 1 : 0), cell * 0.34, 0, Math.PI * 2);
+  else if (ctx.roundRect) ctx.roundRect(cell * 0.12, y - cell * 0.2 + (on ? 1 : 0), cell * 1.5, cell * 0.4, cell * 0.1);
+  else ctx.rect(cell * 0.12, y - cell * 0.2, cell * 1.5, cell * 0.4);
+  ctx.fill();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = on ? "#1d2b3a" : "#fff";
+  ctx.font = `${touch ? "" : "700 "}${Math.round(cell * (touch ? 0.34 : 0.2))}px system-ui, sans-serif`;
+  ctx.fillText(touch ? "🐝" : "Leertaste", touch ? x : cell * 0.87, y + (on ? 1 : 0));
+  ctx.restore();
+}
 function filmWater(t) {
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, "#2f78b5"); g.addColorStop(1, "#1d4f86");
@@ -3961,6 +3990,63 @@ const FILM_SCENES = [
     filmPop(c(1)[0], c(1)[1], "+2500", "#ffb54a", (t - at(1)) / 1.1);
     filmPop(c(4)[0] - cell * 0.3, c(4)[1], "+7000", "#ffe08a", (t - at(4)) / 1.4);
   } },
+  // 4: multiplayer: out of lives -> ghost bee; fly to the leader, eat blue dots, scare him when close
+  { len: 9.6, draw(t) {
+    if (t < 2.6) {                              // part 1: the own frog falls into the water and becomes a ghost
+      for (const [i, j, a] of [[0, 0, 0.3], [1, 2, 0.4], [3, 0, 0.2], [4, 2, 0.5], [5, 1, 0.3], [0, 2, 0.6], [3, 2, 0.35], [1, 0, 0.5]]) filmLily(i, j, a);
+      const age = t < 1.1 ? 0.5 + t * 0.45 : 1 + (t - 1.1) / 0.8;
+      filmLily(2, 1, age);
+      const [x, y] = center(2, 1);
+      if (t < 1.1) filmFrog(x, y, "up", 0, 1, 0.66);
+      else if (t < 1.8) { const k = (t - 1.1) / 0.7; filmFrog(x, y + k * cell * 0.1, "up", 0, 1 - k, 0.66 - 0.3 * k); }
+      filmRings(x, y, (t - 1.1) / 1.1);
+      filmPop(x + cell * 0.7, y, "0 ♥", "#ff6b6b", (t - 1.2) / 1.2);
+      if (t > 1.6) {
+        const k = Math.min(1, (t - 1.6) / 0.6);
+        ctx.save(); ctx.globalAlpha = k; drawGhost(x, y - k * cell * 0.35, { me: true, name: "Du" }, 0); ctx.restore();
+      }
+    } else {                                    // part 2: the leader's pond
+      const ts = t - 2.6;
+      for (const [i, j, a] of [[0, 0, 0.3], [1, 1, 0.2], [1, 2, 0.4], [3, 0, 0.25], [3, 2, 0.5], [5, 0, 0.35], [5, 2, 0.2], [0, 2, 0.45], [2, 2, 0.3], [5, 1, 0.4], [3, 1, 0.15]]) filmLily(i, j, a + 0.02 * ts);
+      const eatAt = 1.75, buzzAt = 3.4;
+      filmLily(2, 0, 0.1, 1, ts < eatAt ? BONUS.SMALL : 0);
+      filmLily(4, 1, 0.12);
+      // ghost glides freely (not on the grid): keyframes [time, x, y] in cells
+      const keys = [[0, 0.3, 1.4], [0.5, 0.4, 1.3], [eatAt, 2, 0], [buzzAt, 3.25, 0.85], [6.2, 3.35, 0.95]];
+      let gx = keys[0][1], gy = keys[0][2];
+      for (let n = 1; n < keys.length; n++) {
+        const [t0, x0, y0] = keys[n - 1], [t1, x1, y1] = keys[n];
+        if (ts >= t0 && ts <= t1) { const e = ease((ts - t0) / (t1 - t0)); gx = lerp(x0, x1, e); gy = lerp(y0, y1, e); break; }
+        if (ts > t1) { gx = x1; gy = y1; }
+      }
+      const [lx, ly] = center(4, 1), range = 1.5;
+      const inside = Math.hypot(gx - 4, gy - 1) <= range;
+      // "close enough to scare" circle around the leader, gold when the ghost is inside (like in the game)
+      ctx.save(); ctx.lineWidth = Math.max(2, cell * 0.05);
+      ctx.setLineDash(inside ? [] : [cell * 0.16, cell * 0.12]);
+      ctx.strokeStyle = inside ? "rgba(255,213,74,0.95)" : "rgba(215,184,255,0.7)";
+      ctx.fillStyle = inside ? "rgba(255,213,74,0.12)" : "rgba(215,184,255,0.06)";
+      ctx.beginPath(); ctx.arc(lx, ly, range * cell, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+      const buzz = ts >= buzzAt && ts < buzzAt + 1.6;
+      drawFrogMP(lx, ly, "left", 0, buzz ? Date.now() + 500 : 0, true, 1);
+      filmTag(lx, ly + cell * 0.62, "🏆 führt");
+      const px = (gx + 0.5) * cell, py = (gy + 0.5) * cell;
+      if (!inside) {                            // yellow arrow towards the leader
+        const a = Math.atan2(ly - py, lx - px), r0 = cell * 0.5, len = cell * 0.4;
+        ctx.save(); ctx.translate(px + Math.cos(a) * r0, py - cell * 0.12 + Math.sin(a) * r0); ctx.rotate(a);
+        ctx.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(t * 7)); ctx.fillStyle = "#ffd54a"; ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(len, 0); ctx.lineTo(0, -len * 0.45); ctx.lineTo(len * 0.2, 0); ctx.lineTo(0, len * 0.45); ctx.closePath(); ctx.stroke(); ctx.fill();
+        ctx.restore();
+      }
+      drawGhost(px, py, { me: true, name: "Du" }, 0);
+      const [ex, ey] = center(2, 0);
+      filmPop(ex, ey + cell * 0.5, "weggefressen!", "#7cc4ff", (ts - eatAt) / 1.3);
+      filmPop(lx, ly, "😱 Erschreckt!", "#ffd54a", (ts - buzzAt - 0.1) / 1.6);
+      filmButton((ts - buzzAt + 0.35) / 0.6);
+    }
+    const f = Math.abs(t - 2.6) / 0.3;          // short dip to dark between the two parts
+    if (f < 1) { ctx.fillStyle = `rgba(12,30,52,${1 - f})`; ctx.fillRect(0, 0, W, H); }
+  } },
 ];
 // Draw scene n at time t (seconds) into canvas c, sized to its CSS box.
 function filmDraw(c, n, t) {
@@ -4016,6 +4102,7 @@ const HP_CAPS = [
   ["Nicht zu lange warten", "Blätter werden gelb und versinken. Im Wasser: ein ♥ weniger."],
   ["Achtung, Bienen!", "Bienen jagen dich. Versinkt ihr Blatt, ist sie weg und lässt ein ❔ da."],
   ["Punkte sammeln", "🔵 +300 · 🟠 +2500 · 🐞 fangen +7000 · 🟫 −1000"],
+  ["Geistbiene", "Ausgeschieden? Als 👻 fliegst du zum Führenden, frisst 🔵 weg und erschreckst ihn."],
 ];
 // Waiting-room strip for players who arrive with an invitation and have not seen the intro:
 // the four films one after another, with a short caption. Marked as seen after one full round.

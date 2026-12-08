@@ -34,7 +34,7 @@ with sync_playwright() as p:
           let n = 0; FILM_SCENES.forEach((s, k) => { for (let t = 0; t < s.len; t += 0.25) { filmDraw(c, k, t); n++; } });
           const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; c.remove(); return n > 0 && d[3] > 0; })()""")
         check(painted, f"{name}: all films draw")
-        for _ in range(3): pg.click("#hpNext"); pg.wait_for_timeout(450)
+        for _ in range(4): pg.click("#hpNext"); pg.wait_for_timeout(450)
         check(pg.inner_text("#hpNext") == "Los geht's!", f"{name}: last page says Los geht's")
         pg.click("#hpNext"); pg.wait_for_timeout(200)
         check(pg.evaluate("document.getElementById('ovMenu').classList.contains('show')"), f"{name}: then the menu")
