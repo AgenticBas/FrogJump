@@ -91,8 +91,10 @@
   #goalLine.pop { animation: goalpop 0.9s ease-out; }
   @keyframes goalpop { from { background: rgba(255,207,63,0.55); } }
   #sideTargets { display: none; }
+  #side.targets #sideGoal { display: none; }   /* in a run the goals box says it all */
   #sideTargets.show { display: block; }
   #side .sa-t.done span { color: var(--green); }
+  #sideTargets .sa-t { white-space: nowrap; }
   #stage { flex: 1 1 auto; position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 6px; }
   canvas { display: block; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,0.45); }
   #pad { flex: 0 0 auto; display: none; place-items: center; padding: 8px 8px 14px; }
@@ -2419,12 +2421,10 @@ const side = {
     const key = [this.source, this.rows.length, rec ? rec.l + ":" + rec.s : "", cur.l, cur.s, mode].join("|");
     if (key === this.key) return;
     this.key = key;
-    // "what is still missing" for an entry { l, s }: a level or points
-    const missing = e => e.l > cur.l ? "Level " + e.l : fmt(e.s - cur.s) + " Punkte";
     $("sideRecTitle").textContent = "Dein Rekord · " + MODES[mode];
     $("sideRec").textContent = rec ? "Level " + rec.l + " · " + fmt(rec.s) : "–";
     $("sideRecSub").textContent = !rec ? "Dein erstes Spiel in diesem Modus" : game.state === "menu" ? "Schaffst du mehr?"
-      : ranksAbove(cur, rec) ? "Neuer Rekord! 🎉" : "Noch " + missing(rec) + " bis zum Rekord";
+      : ranksAbove(cur, rec) ? "Neuer Rekord! 🎉" : "Dein bester Lauf bisher";
     $("sideListTitle").textContent = this.source === "online" ? "Heute online" : "Auf diesem Gerät";
     const ol = $("sideList"); ol.textContent = "";
     if (!this.rows.length) { const li = document.createElement("li"); li.textContent = this.source === "online" ? "Heute noch niemand – sei der Erste!" : "Noch keine Einträge"; ol.appendChild(li); }
@@ -2485,11 +2485,12 @@ const goals = {
     const targets = running ? this.list() : [];
     const sideOn = running && side.visible();
     const cur = { l: game.level + 1, s: game.score };
-    const key = [running, sideOn, cur.l, cur.s, mode, targets.map(g => g.t.l + ":" + g.t.s).join(",")].join("|");
+    const key = [running, sideOn, cur.l, cur.s, mode, targets.map(g => g.t.l + ":" + g.t.s).join(","), side.source, (side.rows || []).length].join("|");
     if (key === this.key) return;
     this.key = key;
     line.classList.toggle("show", running && !sideOn && targets.length > 0);
     box.classList.toggle("show", sideOn && targets.length > 0);
+    $("side").classList.toggle("targets", sideOn && targets.length > 0);
     if (!running || !targets.length) { this.next = ""; return; }
     // what is missing: a level ("Level 9 erreichen") or points ("noch 2.300 Punkte")
     const lvl = t => t.l > cur.l, val = t => lvl(t) ? "Level " + t.l : fmt(t.s - cur.s) + " Punkte";
@@ -2511,12 +2512,17 @@ const goals = {
     // desktop: all goals with what is missing
     if (sideOn) {
       const list = $("sideTargetList"); list.textContent = "";
-      for (const t of targets) {
+      // plus the next place in today's online list on the way to the daily win (from the side panel's list)
+      const rows = side.source === "online" ? side.rows || [] : [];
+      const ahead = rows.map((r, i) => [r, i]).filter(([r, i]) => i > 0 && !r.me && ranksAbove({ l: r.level, s: r.score }, cur)).pop();
+      const shown = targets.slice();
+      if (ahead) shown.splice(shown.findIndex(t => t.name === "Tagessieg"), 0, { icon: "🎯", name: "Platz " + (ahead[1] + 1) + " heute", t: { l: ahead[0].level, s: ahead[0].score } });
+      for (const t of shown) {
         const row = document.createElement("div"); row.className = "sa";
         const done = ranksAbove(cur, t.t);
         const head = document.createElement("div"); head.className = "sa-t" + (done ? " done" : "");
         head.textContent = t.icon + " " + t.name;
-        const v = document.createElement("span"); v.textContent = done ? "✓ geschafft" : lvl(t.t) ? val(t.t) + " erreichen" : "noch " + val(t.t);
+        const v = document.createElement("span"); v.textContent = done ? "✓ geschafft" : lvl(t.t) ? "Level " + t.t.l : "noch " + fmt(t.t.s - cur.s);   // compact: the box is narrow
         head.appendChild(v); row.appendChild(head);
         row.title = "Level " + t.t.l + " · " + fmt(t.t.s);
         list.appendChild(row);

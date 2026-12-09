@@ -84,4 +84,4 @@ Während eines Einzelspiels zeigt das Spiel, wie viel bis zum nächsten Ziel feh
 Tagessieg (Platz 1 heute online) und Gesamtsieg (`fj_champions` → `all_time`). Geladen einmal pro Spiel ohne Geräte-Kennung
 (Objekt `goals` in `index.html`). Handy: schmale Zeile `#goalLine` unter der Kopfzeile mit dem schwächsten noch offenen Ziel
 („Tagessieg: noch 2.300 Punkte“ bzw. „Level 9 erreichen“), sie blinkt kurz, wenn ein Ziel geschafft ist.
-PC mit Seitenleiste: Kasten „Ziele in diesem Lauf“ (`#sideTargets`) mit allen drei. Im Mehrspieler aus. Test: `tools/test/board.py`.
+PC mit Seitenleiste: Kasten „Ziele in diesem Lauf“ (`#sideTargets`) mit allen drei und dem nächsten Platz heute; er ersetzt im Lauf die Kachel „🎯 Noch … bis Platz …“ (`#sideGoal`). Im Mehrspieler aus. Test: `tools/test/board.py`.
