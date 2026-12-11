@@ -595,6 +595,7 @@
         <h2>Optionen</h2>
         <div class="set-list">
           <div class="set-row"><span>🔊 Ton</span><button type="button" class="set-tog" id="bSoundSet" role="switch"></button></div>
+          <div class="set-row" id="fsRow" style="display:none"><span>⛶ Vollbild beim Spielen</span><button type="button" class="set-tog" id="bFullSet" role="switch"></button></div>
           <button class="set-row set-link" id="bInstall" type="button" style="display:none"><span>📲 Als App installieren</span><i>›</i></button>
           <button class="set-row set-link" id="bFeedback" type="button"><span>💬 Feedback geben</span><i>›</i></button>
         </div>
@@ -1227,6 +1228,7 @@ const game = {
     else { this.level = 0; this.score = 0; this.reserve = 2; this.earned = 0; this.playTicks = 0; }
     this.shown = this.score;
     hideOverlays();
+    try { fullscreen.enter(); } catch (e) {}   // phones: hide browser bars while playing
     ach.newGame();
     this.startLevel();
     goals.load();
@@ -4281,7 +4283,7 @@ $("hpPrev").onclick = () => { const i = hp.idx(); if (i === 0) showOverlay("ovMe
 $("hpNext").onclick = () => { const i = hp.idx(), n = $("hpTrack").children.length; if (i >= n - 1) showOverlay("ovMenu"); else hp.go(i + 1); };
 $("bHelp").onclick = () => hp.open(false);
 $("bSolo").onclick = () => showOverlay("ovSolo");
-$("bSettings").onclick = () => showOverlay("ovSettings");
+$("bSettings").onclick = () => { fullscreen.sync(); showOverlay("ovSettings"); };
 $("bSoundSet").onclick = () => soundBtn.click();
 $("bScores").onclick = () => showOverlay("ovScores");
 $("bInstall").onclick = () => showOverlay("ovInstall");
@@ -4308,6 +4310,43 @@ soundBtn.onclick = () => { Sound.on = !Sound.on; store.set("sound", Sound.on); S
 syncSound();
 
 document.addEventListener("visibilitychange", () => { if (document.hidden) game.pause(); });
+// Full screen while playing (phones in a browser tab). Browser bars that do not hide on their own,
+// such as Chrome's newer bottom toolbar (it only slides away when the page scrolls, and the game never
+// scrolls), would otherwise cover the bottom of the pond. Fullscreen needs a tap, so it is requested
+// from taps: starting a game, any tap during a level, and taps in the multiplayer waiting room.
+const fullscreen = {
+  get wanted() { return store.get("fullscreen", true); },
+  available() {
+    const el = document.documentElement;
+    if (!(el.requestFullscreen || el.webkitRequestFullscreen) || document.fullscreenEnabled === false) return false;
+    if (!location.protocol.startsWith("http")) return false;                     // Android app: already full screen
+    const standalone = (window.matchMedia && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches)) || navigator.standalone;
+    return !standalone && document.body.classList.contains("touch");
+  },
+  active() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+  enter() {
+    if (!this.wanted || !this.available() || this.active()) return;
+    const el = document.documentElement;
+    try {
+      const r = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : el.webkitRequestFullscreen();
+      if (r && r.catch) r.catch(() => {});
+    } catch (e) {}
+  },
+  exit() { if (this.active()) { try { const r = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (r && r.catch) r.catch(() => {}); } catch (e) {} } },
+  sync() {
+    $("fsRow").style.display = this.available() ? "" : "none";
+    const t = $("bFullSet"), on = this.wanted;
+    t.textContent = on ? "An" : "Aus"; t.classList.toggle("on", on); t.setAttribute("aria-checked", on);
+  },
+};
+$("bFullSet").onclick = () => { store.set("fullscreen", !fullscreen.wanted); if (!fullscreen.wanted) fullscreen.exit(); fullscreen.sync(); };
+document.addEventListener("pointerup", e => {
+  if (document.body.classList.contains("ingame") || (e.target.closest && e.target.closest("#ovMpRoom"))) fullscreen.enter();
+}, true);
+for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => setTimeout(layout, 50));
+// The visible area can shrink without a window resize (browser bars sliding in): size the pond again.
+if (window.visualViewport) visualViewport.addEventListener("resize", () => layout());
+
 window.addEventListener("resize", () => { layout(); });
 if (window.matchMedia && matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
 window.addEventListener("touchstart", () => { if (!document.body.classList.contains("touch")) { document.body.classList.add("touch"); layout(); } }, { once: true, passive: true });

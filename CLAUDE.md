@@ -95,6 +95,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
   im Warteraum (`introStrip()`, `FJ.introStrip`, `#hpStrip`, von `mp/ui.js` in `openRoom` eingesetzt, wechselt nach jeder Szene, ✕ blendet aus).
   Automatisierte Browser (`navigator.webdriver`, also alle Tests) überspringen das automatische Zeigen, außer mit `?intro=1`. Test: `tools/test/intro.py`.
 - Desktop (ohne Touch, ab 1000×600): zentrierte Fläche, Tastenleiste in der Kopfzeile, Mausklick springt Richtung Klick, ab 1200 px Seitenleiste `#side` (Rekord, Heute online, nächstes Ziel; Objekt `side`). Siehe `docs/ux-desktop.md`.
+- **Vollbild auf dem Handy** (11. Dezember 2026, Anlass: Chromes neue untere Leiste mit Home/Neuer Tab/Tabs blieb im Spiel stehen und überdeckte den Teich, weil sie nur beim Scrollen verschwindet und das Spiel nie scrollt): Objekt `fullscreen` fordert beim Spielstart (`game.newGame`), bei jedem Tippen im Level (`body.ingame`) und im Mehrspieler-Warteraum Vollbild an. Nur Touch-Geräte im Browser-Tab (nicht installierte Web-App, nicht APK). Abschaltbar in Optionen „⛶ Vollbild beim Spielen“ (`frogjump.fullscreen`, `#fsRow`/`#bFullSet`). Zusätzlich `layout()` bei `visualViewport`-Resize und `fullscreenchange`.
 - Versionsnummer `APP_VERSION` steht unten im Menü. Übernimmt ein neuer Service Worker, erscheint „Neue Version verfügbar“
   mit Knopf zum Neuladen (`#updateNote`). Vibration (`vibrate()`) beim Sterben und beim Gesummt-Werden (nur Android).
 - Zufall: `mulberry32` mit String-Seed; pro Level zwei Ströme (`pond.rp` Blätter/Stern, `pond.ra` Tiere/Überraschungen),
@@ -138,7 +139,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v46). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v47). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `sync.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`; Profil/Erfolge geändert → `tools/test/profile.py`, `tools/test/rename.py` und `tools/test/daily.py`; „So geht's“/Einführung geändert → `tools/test/intro.py`.
 4. Neue APK nötig → siehe unten.
