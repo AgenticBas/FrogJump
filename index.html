@@ -4604,7 +4604,11 @@ window.FJ = {
 // offline support when installed as a web app (only over http/https)
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register("sw.js").then(reg => {
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(reg => {
+    // show which web build is running next to the version (cache name frogjump-vN)
+    if (window.caches) caches.keys().then(k => { const n = k.map(x => /^frogjump-v(\d+)$/.exec(x)).filter(Boolean).map(m => +m[1]).sort((a, b) => b - a)[0];
+      if (n) $("appVersion").textContent = "Version " + APP_VERSION + " · Web " + n; }).catch(() => {});
+    reg.update().catch(() => {});
     // look for a new version whenever the app comes back to the foreground
     document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
   }).catch(() => {});
