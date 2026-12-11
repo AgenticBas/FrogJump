@@ -62,11 +62,11 @@
   }
   #app {
     position: fixed; inset: 0; display: flex; flex-direction: column;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);   /* top inset: the header paints it */
   }
   header {
     flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
-    padding: 8px 12px; background: linear-gradient(#0a2238, #0d2c47);
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: linear-gradient(#0a2238, #0d2c47);
     border-bottom: 1px solid rgba(255,255,255,0.08);
     font-weight: 700; font-size: 15px;
   }
@@ -1254,9 +1254,12 @@ const game = {
     else { this.level = 0; this.score = 0; this.reserve = 2; this.earned = 0; this.playTicks = 0; }
     this.shown = this.score;
     hideOverlays();
-    try { fullscreen.enter(); } catch (e) {}   // phones: hide browser bars while playing
+    let fsNow = false; try { fsNow = fullscreen.enter(); } catch (e) {}   // phones: hide browser bars while playing
     ach.newGame();
     this.startLevel();
+    // just switched to full screen: Chrome shows its 'swipe to exit' note over the d-pad for a few seconds,
+    // so keep the level banner up until it is gone
+    if (fsNow && this.state === "banner") this.timer = Math.max(this.timer, 230);
     goals.load();
     setTimeout(() => { side.refresh(); updateWho(); }, 50);   // after the layout switched to "in game"
   },
@@ -4439,7 +4442,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) game.
 // Full screen while playing (phones in a browser tab). Browser bars that do not hide on their own,
 // such as Chrome's newer bottom toolbar (it only slides away when the page scrolls, and the game never
 // scrolls), would otherwise cover the bottom of the pond. Fullscreen needs a tap, so it is requested
-// from taps: starting a game, any tap during a level, and taps in the multiplayer waiting room.
+// from taps: the Einzelspiel/Mehrspieler tiles and the screens behind them, so that Chrome's
+// "swipe to exit full screen" note shows up there and not over the d-pad. No re-entering during a
+// level: whoever swiped out keeps the browser bars until the next game.
 const fullscreen = {
   get wanted() { return store.get("fullscreen", true); },
   available() {
@@ -4451,12 +4456,13 @@ const fullscreen = {
   },
   active() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
   enter() {
-    if (!this.wanted || !this.available() || this.active()) return;
+    if (!this.wanted || !this.available() || this.active()) return false;
     const el = document.documentElement;
     try {
       const r = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : el.webkitRequestFullscreen();
       if (r && r.catch) r.catch(() => {});
-    } catch (e) {}
+      return true;
+    } catch (e) { return false; }
   },
   exit() { if (this.active()) { try { const r = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (r && r.catch) r.catch(() => {}); } catch (e) {} } },
   sync() {
@@ -4467,7 +4473,7 @@ const fullscreen = {
 };
 $("bFullSet").onclick = () => { store.set("fullscreen", !fullscreen.wanted); if (!fullscreen.wanted) fullscreen.exit(); fullscreen.sync(); };
 document.addEventListener("pointerup", e => {
-  if (document.body.classList.contains("ingame") || (e.target.closest && e.target.closest("#ovMpRoom"))) fullscreen.enter();
+  if (e.target.closest && e.target.closest("#bSolo, #bMp, #ovSolo, #ovMpRoom")) fullscreen.enter();
 }, true);
 for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => setTimeout(layout, 50));
 // The visible area can shrink without a window resize (browser bars sliding in): size the pond again.
