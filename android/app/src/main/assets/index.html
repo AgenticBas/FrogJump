@@ -113,9 +113,9 @@
     body.touch.ingame #pad { padding: 8px 14px 8px 4px; }
   }
   @media (orientation: portrait) { #main { flex-direction: column; } }
-  /* Chrome shows a "swipe to exit full screen" note at the bottom for a few seconds after entering
-     full screen: lift the d-pad above it meanwhile, so the game can be played right away */
-  @media (orientation: portrait) { body.touch.fs-note #pad { padding-bottom: calc(118px + env(safe-area-inset-bottom)); } }
+  /* Chrome shows a "swipe to exit full screen" note at the bottom for a while after entering full screen.
+     In full screen the d-pad always sits above that spot, so nothing moves during a level. */
+  @media (orientation: portrait) { body.touch.fs-on #pad { padding-bottom: calc(104px + env(safe-area-inset-bottom)); } }
 
   /* ---- big screens with mouse/keyboard: everything grouped around the pond ---- */
   .keyhint { display: none; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -4475,11 +4475,8 @@ $("bFullSet").onclick = () => { store.set("fullscreen", !fullscreen.wanted); if 
 document.addEventListener("pointerup", e => {
   if (e.target.closest && e.target.closest("#bSolo, #bMp, #ovSolo, #ovMpRoom")) fullscreen.enter();
 }, true);
-let fsNoteTimer = 0;
 for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => {
-  clearTimeout(fsNoteTimer);
-  document.body.classList.toggle("fs-note", fullscreen.active());
-  if (fullscreen.active()) fsNoteTimer = setTimeout(() => { document.body.classList.remove("fs-note"); layout(); }, 4500);
+  document.body.classList.toggle("fs-on", fullscreen.active());
   setTimeout(layout, 50);
 });
 // The visible area can shrink without a window resize (browser bars sliding in): size the pond again.
