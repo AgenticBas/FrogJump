@@ -38,10 +38,10 @@ Entscheidungen und geplante Erweiterungen.
 | `docs/ux-desktop.md` | UI/UX-Review der großen Desktop-Ansicht: Befunde, Umsetzung, offene Ideen |
 | `docs/unterstuetzen.md` | Bewertung „Spenden“-Knopf (Impressum, Steuer, GitHub Sponsors) – noch nicht umgesetzt |
 | `docs/multiplayer-konzept.md`, `docs/mp-contract.md` | Abgestimmtes Konzept und Schnittstellen zwischen Kern, Netz und Oberfläche |
-| `manifest.webmanifest`, `sw.js`, `icons/` | Web-App (Home-Bildschirm, offline). Bei jeder Änderung an gecachten Dateien `CACHE` in `sw.js` hochzählen (`frogjump-vN`) |
+| `manifest.webmanifest`, `sw.js`, `icons/`, `screenshots/` | Web-App (Home-Bildschirm, offline). Bei jeder Änderung an gecachten Dateien `CACHE` in `sw.js` hochzählen (`frogjump-vN`) |
 | `impressum.html`, `datenschutz.html` | Rechtliches (siehe unten) |
 | `robots.txt` + `<meta name="robots" content="noindex">` | Bewusst nicht für Suchmaschinen freigegeben; Startseite und `thumb.jpg` bleiben für Link-Vorschauen (Teams, WhatsApp) erreichbar, `og:image` mit absoluter URL |
-| `FrogJump.apk` | Fertige Android-App (WebView mit `assets/index.html`) |
+| `FrogJump.apk` | Ältere Android-App (WebView mit `assets/index.html`). **Wird seit 11. Dezember 2026 nicht mehr angeboten** (Wunsch des Nutzers): Installation nur noch als Web-App, Datei bleibt im Repo |
 | `tools/build_apk.py`, `tools/icons/` | Baut die APK **ohne Android-SDK** (binäres Manifest, handgeschriebene `classes.dex`, `resources.arsc` mit Icon) |
 | `android/` | Klassisches Gradle-Projekt (Alternative, nicht verwendet). `android/app/src/main/assets/index.html` = Kopie von `index.html` |
 | `tools/test/smoke.py` | Rauchtest mit Playwright (keine JS-Fehler, beide Modi, alle Level, Service Worker) |
@@ -96,6 +96,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
   Automatisierte Browser (`navigator.webdriver`, also alle Tests) überspringen das automatische Zeigen, außer mit `?intro=1`. Test: `tools/test/intro.py`.
 - Desktop (ohne Touch, ab 1000×600): zentrierte Fläche, Tastenleiste in der Kopfzeile, Mausklick springt Richtung Klick, ab 1200 px Seitenleiste `#side` (Rekord, Heute online, nächstes Ziel; Objekt `side`). Siehe `docs/ux-desktop.md`.
 - **Vollbild auf dem Handy** (11. Dezember 2026, Anlass: Chromes neue untere Leiste mit Home/Neuer Tab/Tabs blieb im Spiel stehen und überdeckte den Teich, weil sie nur beim Scrollen verschwindet und das Spiel nie scrollt): Objekt `fullscreen` fordert beim Spielstart (`game.newGame`), bei jedem Tippen im Level (`body.ingame`) und im Mehrspieler-Warteraum Vollbild an. Nur Touch-Geräte im Browser-Tab (nicht installierte Web-App, nicht APK). Abschaltbar in Optionen „⛶ Vollbild beim Spielen“ (`frogjump.fullscreen`, `#fsRow`/`#bFullSet`). Zusätzlich `layout()` bei `visualViewport`-Resize und `fullscreenchange`.
+- **Installation als Web-App statt APK** (11. Dezember 2026, Wunsch: APK-Weg vorerst ruhen lassen, Leute sollen den Browser-Link möglichst automatisch installieren können, besonders am Desktop): Objekt `install` in `index.html`. Chrome/Edge/Samsung liefern `beforeinstallprompt`, das wird aufgehoben (`install.deferred`) und per eigenem Knopf ausgelöst (ein Klick öffnet den Installationsdialog des Browsers; ganz ohne Klick erlauben Browser es nicht). Startseite: Leiste `#installBar` „Als App installieren“ nur mit Prompt oder auf iPhone/iPad (Safari); ✕ blendet sie 14 Tage aus (`frogjump.installHide`); nicht in automatisierten Browsern. Optionen: „📲 Als App installieren“ (`#bInstall`) überall im Browser-Tab. Karte `#ovInstall` zeigt „Jetzt installieren“ oder die Schritte für dieses Gerät (`install.kind()`, `install.STEPS`: iOS, Android Chrome/Samsung/Firefox, Chrome, Edge, Mac-Safari „Zum Dock hinzufügen“, Firefox-PC → Chrome/Edge empfehlen) plus aufklappbar alle anderen, und „Installations-Link teilen“. Link `?installieren` öffnet die Karte direkt beim Start. Nichts davon erscheint in der installierten App (`display-mode` standalone/fullscreen/minimal-ui) oder in der APK. Manifest mit `id`, `screenshots` (wide/narrow, `screenshots/*.jpg`, für den größeren Installationsdialog in Chrome), `categories`. Neue Screenshots mit Name „Frosch“ erzeugen, nie mit echtem Spielernamen.
 - Versionsnummer `APP_VERSION` steht unten im Menü. Übernimmt ein neuer Service Worker, erscheint „Neue Version verfügbar“
   mit Knopf zum Neuladen (`#updateNote`). Vibration (`vibrate()`) beim Sterben und beim Gesummt-Werden (nur Android).
 - Zufall: `mulberry32` mit String-Seed; pro Level zwei Ströme (`pond.rp` Blätter/Stern, `pond.ra` Tiere/Überraschungen),
@@ -139,7 +140,7 @@ die Dateien daneben liegen (HEAD-Abfrage). In der APK (`file://`) bleiben sie un
 
 1. Repo klonen (Ordner nicht `frogjump` nennen, falls der lokal schon belegt ist).
 2. Ändern, dann `python3 tools/test/smoke.py` (muss „errors: none“ melden). Bei Balancing zusätzlich `balance.py`.
-3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v47). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
+3. Gecachte Dateien geändert → `CACHE` in `sw.js` hochzählen (zuletzt v48). `index.html`/`mp/*.js` geändert → nach `android/app/src/main/assets/` kopieren.
    Mehrspieler geändert → zusätzlich `tools/test/mp/flow.py`, `shared.py`, `sync.py`, `ghost_pc.py`, `net_local.py` und `invite.py` laufen lassen.
    Bestenliste geändert → `tools/test/board.py`; Feedback geändert → `tools/test/feedback.py`; Profil/Erfolge geändert → `tools/test/profile.py`, `tools/test/rename.py` und `tools/test/daily.py`; „So geht's“/Einführung geändert → `tools/test/intro.py`.
 4. Neue APK nötig → siehe unten.

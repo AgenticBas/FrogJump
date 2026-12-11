@@ -451,6 +451,15 @@
   .set-list { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 6px; }
   .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: var(--r-md);
     background: var(--surface-2); border: 0; color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: left; }
+  .installbar { display: flex; align-items: stretch; gap: 6px; margin: 10px 0 2px; }
+  .installbar .ib-go { flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; font: inherit; color: var(--ink);
+    padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2, rgba(255,255,255,.08)); }
+  .installbar .ib-go .ic { font-size: 24px; } .installbar .ib-go b { display: block; font-size: 15px; } .installbar .ib-go small { color: var(--muted); font-size: 12.5px; }
+  .installbar .ib-x { width: 40px; border-radius: 14px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; }
+  .inst-now { width: 100%; margin: 6px 0 8px; font-size: 18px; }
+  .inst-steps { padding-left: 22px; } .inst-steps:empty { display: none; }
+  .inst-done { text-align: center; font-weight: 600; color: var(--ink); }
+  .inst-more { margin: 6px 0 4px; text-align: left; color: var(--ink); } .inst-more summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 4px 0; }
   .set-link { cursor: pointer; } .set-link i { font-style: normal; font-size: 22px; color: var(--muted); }
   .set-tog { min-width: 64px; padding: 7px 12px; border: 0; border-radius: var(--r-pill); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
     background: var(--surface-3); color: var(--muted); }
@@ -470,6 +479,7 @@
     .card.menu { width: min(94vw, 600px); padding-top: 12px; }
     .card.menu h1 { font-size: 30px !important; }
     .card.menu .sub, .card.menu .goalchip { display: none !important; }
+    .installbar { margin-top: 6px; } .installbar .ib-go small { display: none; } .installbar .ib-go { padding: 5px 10px; }
     .card.menu button.who { margin-bottom: 8px; }
     .tile { flex-direction: row; justify-content: center; gap: 10px; padding: 10px 8px !important; }
     .tile small { display: none; } .tile .ti-ic { font-size: 26px !important; }
@@ -569,6 +579,10 @@
           <button class="tile" id="bSolo" type="button"><span class="ti-ic">🐸</span><b>Einzelspiel</b><small id="soloSub">Wachsend oder Klassisch</small></button>
         </div>
         <button class="linkbtn goalchip" id="menuGoal" style="display:none"></button>
+        <div class="installbar" id="installBar" style="display:none">
+          <button class="ib-go" id="bInstallBar" type="button"><span class="ic">📲</span><span><b>Als App installieren</b><small>Eigenes Symbol, Vollbild, offline</small></span></button>
+          <button class="ib-x" id="bInstallX" type="button" aria-label="Ausblenden">✕</button>
+        </div>
         <nav class="iconrow" aria-label="Weitere Bereiche">
           <button type="button" id="bProfile"><span>👤</span>Profil</button>
           <button type="button" id="bScores"><span>🏆</span>Bestenliste</button>
@@ -646,14 +660,26 @@
 
       <div class="overlay" id="ovInstall"><div class="card">
         <h2>Als App installieren</h2>
-        <ul class="help">
-          <li><b>Android:</b> APK herunterladen, antippen und Installation erlauben.
-            <a class="btn" id="apkLink" href="FrogJump.apk" style="text-decoration:none;margin-top:8px">Android-App laden (APK)</a></li>
-          <li><b>iPhone / iPad:</b> Diese Seite in <b>Safari</b> öffnen, unten auf <b>Teilen</b> (Quadrat mit Pfeil) tippen und <b>„Zum Home-Bildschirm“</b> wählen.</li>
-          <li><b>Android ohne APK:</b> In Chrome über das Menü (⋮) <b>„Zum Startbildschirm hinzufügen“</b>.</li>
-          <li>Danach startet Frog Jump im Vollbild und läuft auch offline.</li>
-        </ul>
-        <button class="btn alt" data-close="ovSettings">Zurück</button>
+        <p class="sub" id="instLead">Dann startet Frog Jump wie ein richtiges Spiel: eigenes Symbol, eigenes Fenster, ohne Browserleisten und auch offline.</p>
+        <button class="btn inst-now" id="bInstallNow" type="button" style="display:none">📲 Jetzt installieren</button>
+        <ol class="help inst-steps" id="instSteps"></ol>
+        <p class="inst-done" id="instDone" style="display:none"></p>
+        <details class="inst-more" id="instMore">
+          <summary>Andere Geräte und Browser</summary>
+          <ul class="help">
+            <li><b>iPhone / iPad:</b> In Safari auf <b>Teilen</b> (Quadrat mit Pfeil; ab iOS 26 erst auf <b>„…“</b>) und <b>„Zum Home-Bildschirm“</b>.</li>
+            <li><b>Android (Chrome):</b> Menü <b>⋮</b> → <b>„App installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b>.</li>
+            <li><b>Android (Samsung Internet):</b> Menü <b>≡</b> → <b>„Seite hinzufügen zu“</b> → <b>„Startbildschirm“</b>.</li>
+            <li><b>PC (Chrome):</b> Symbol <b>„Installieren“</b> rechts in der Adressleiste, oder Menü <b>⋮</b> → <b>„Streamen, speichern und teilen“</b> → <b>„Seite als App installieren“</b>.</li>
+            <li><b>PC (Edge):</b> Symbol <b>„App verfügbar“</b> in der Adressleiste, oder Menü <b>…</b> → <b>„Apps“</b> → <b>„Diese Website als App installieren“</b>.</li>
+            <li><b>Mac (Safari):</b> Menü <b>Ablage</b> → <b>„Zum Dock hinzufügen“</b>.</li>
+            <li><b>Firefox am PC</b> kann keine Web-Apps installieren: dafür Chrome oder Edge nehmen.</li>
+          </ul>
+        </details>
+        <div class="card-foot">
+          <button class="btn alt" id="bInstallShare" type="button">🔗 Installations-Link teilen</button>
+          <button class="btn alt" id="bInstallBack" type="button">Zurück</button>
+        </div>
       </div></div>
 
       <div class="overlay" id="ovScores"><div class="card">
@@ -4286,11 +4312,111 @@ $("bSolo").onclick = () => showOverlay("ovSolo");
 $("bSettings").onclick = () => { fullscreen.sync(); showOverlay("ovSettings"); };
 $("bSoundSet").onclick = () => soundBtn.click();
 $("bScores").onclick = () => showOverlay("ovScores");
-$("bInstall").onclick = () => showOverlay("ovInstall");
-// The install button only appears where the APK sits next to the game (the GitHub Pages site),
+// Install as a web app (PWA). The APK is no longer offered; everyone installs from the browser link.
+// Chrome/Edge/Samsung (desktop and Android) fire beforeinstallprompt: we keep it and show our own
+// button, one click opens the browser's install dialog. Safari (iPhone, iPad, Mac) and Firefox have no
+// prompt, so they get short steps for their menu instead. Nothing shows inside the installed app or the APK.
+const install = {
+  deferred: null,
+  ua: navigator.userAgent,
+  standalone() {
+    return !!((window.matchMedia && ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].some(m => matchMedia(`(display-mode: ${m})`).matches))
+      || navigator.standalone);
+  },
+  // over http(s), not already installed, not the Android app (file://)
+  offered() { return location.protocol.startsWith("http") && !this.standalone(); },
+  ios() { return /iPhone|iPad|iPod/.test(this.ua) || (/Macintosh/.test(this.ua) && navigator.maxTouchPoints > 1); },
+  // which way to install on this device
+  kind() {
+    const ua = this.ua;
+    if (this.deferred) return "prompt";
+    if (this.ios()) return /CriOS|FxiOS|EdgiOS/.test(ua) ? "ios-other" : "ios";
+    if (/Android/.test(ua)) return /SamsungBrowser/.test(ua) ? "samsung" : /Firefox/.test(ua) ? "android-ff" : "android";
+    if (/Firefox/.test(ua)) return "firefox";
+    if (/Edg\//.test(ua)) return "edge";
+    if (/Chrome|Chromium/.test(ua)) return "chrome";
+    if (/Macintosh/.test(ua) && /Safari/.test(ua)) return "mac-safari";
+    return "other";
+  },
+  STEPS: {
+    prompt: [],
+    ios: ["Unten (oder oben) auf <b>Teilen</b> tippen: das Quadrat mit dem Pfeil nach oben. Ab iOS 26 erst auf <b>„…“</b> neben der Adresse.",
+      "Nach unten wischen und <b>„Zum Home-Bildschirm“</b> wählen.", "Oben rechts auf <b>„Hinzufügen“</b> tippen. Fertig: Frog Jump liegt jetzt auf dem Home-Bildschirm."],
+    "ios-other": ["Auf <b>Teilen</b> tippen (Quadrat mit Pfeil, in Chrome oben rechts neben der Adresse).", "<b>„Zum Home-Bildschirm“</b> wählen und <b>„Hinzufügen“</b> tippen.",
+      "Klappt es nicht, diese Seite in <b>Safari</b> öffnen und dort genauso vorgehen."],
+    android: ["Oben rechts auf das Menü <b>⋮</b> tippen.", "<b>„App installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b> wählen und bestätigen."],
+    samsung: ["Unten auf das Menü <b>≡</b> tippen.", "<b>„Seite hinzufügen zu“</b> → <b>„Startbildschirm“</b> wählen."],
+    "android-ff": ["Auf das Menü <b>⋮</b> tippen.", "<b>„Installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b> wählen."],
+    chrome: ["Rechts in der Adressleiste auf das Symbol <b>„Installieren“</b> klicken (Bildschirm mit Pfeil).",
+      "Kein Symbol da? Menü <b>⋮</b> → <b>„Streamen, speichern und teilen“</b> → <b>„Seite als App installieren“</b>."],
+    edge: ["Rechts in der Adressleiste auf <b>„App verfügbar“</b> klicken.", "Oder Menü <b>…</b> → <b>„Apps“</b> → <b>„Diese Website als App installieren“</b>."],
+    "mac-safari": ["Im Menü <b>Ablage</b> auf <b>„Zum Dock hinzufügen“</b> klicken (ab macOS Sonoma).", "Frog Jump liegt dann im Dock und öffnet sich in einem eigenen Fenster."],
+    firefox: ["Firefox kann am PC keine Web-Apps installieren.", "Öffne diesen Link in <b>Chrome</b> oder <b>Edge</b>, dort geht es mit einem Klick."],
+    other: ["Im Menü des Browsers nach <b>„Installieren“</b>, <b>„Zum Startbildschirm“</b> oder <b>„Als App“</b> suchen.", "Am PC klappt es am einfachsten mit Chrome oder Edge."],
+  },
+  // the start-page bar: only where installing is one click (prompt) or the steps are clear (iPhone/iPad Safari)
+  barWanted() {
+    if (!this.offered() || navigator.webdriver) return false;
+    if (Date.now() < store.get("installHide", 0)) return false;
+    return !!this.deferred || this.kind() === "ios";
+  },
+  sync() {
+    $("bInstall").style.display = this.offered() ? "" : "none";
+    $("installBar").style.display = this.barWanted() ? "" : "none";
+  },
+  from: "ovMenu",
+  open(from) {
+    if (from) this.from = from;
+    const k = this.kind();
+    $("bInstallNow").style.display = k === "prompt" ? "" : "none";
+    $("instSteps").innerHTML = (this.STEPS[k] || []).map(t => `<li>${t}</li>`).join("");
+    $("instDone").style.display = "none";
+    $("instLead").style.display = "";
+    $("instMore").open = false;
+    $("bInstallShare").style.display = location.protocol.startsWith("http") ? "" : "none";
+    showOverlay("ovInstall");
+  },
+  async prompt() {
+    const d = this.deferred;
+    if (!d) return this.open();
+    this.deferred = null;
+    try { d.prompt(); const r = await d.userChoice; if (r && r.outcome === "accepted") this.done(); }
+    catch (e) {}
+    this.sync();
+    if ($("ovInstall").classList.contains("show") && $("instDone").style.display === "none") this.open();
+  },
+  done() {
+    this.deferred = null;
+    $("bInstallNow").style.display = "none";
+    $("instSteps").innerHTML = "";
+    $("instDone").textContent = "🎉 Installiert! Frog Jump findest du jetzt bei deinen Apps.";
+    $("instDone").style.display = "";
+    this.sync();
+  },
+  // a link that opens this card right away (to send to friends)
+  link() { return location.origin + location.pathname + "?installieren"; },
+  share() {
+    const url = location.protocol.startsWith("http") ? this.link() : "https://agenticbas.github.io/FrogJump/?installieren";
+    const data = { title: "Frog Jump", text: "Frog Jump als App installieren:", url };
+    if (navigator.share) navigator.share(data).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => { $("bInstallShare").textContent = "✓ Link kopiert"; setTimeout(() => { $("bInstallShare").textContent = "🔗 Installations-Link teilen"; }, 2500); }).catch(() => {});
+  },
+};
+addEventListener("beforeinstallprompt", e => {
+  e.preventDefault(); install.deferred = e; install.sync();
+  if ($("ovInstall").classList.contains("show") && $("instDone").style.display === "none") install.open();   // the prompt came after the card opened
+});
+addEventListener("appinstalled", () => install.done());
+$("bInstall").onclick = () => install.open("ovSettings");
+$("bInstallBar").onclick = () => { install.from = "ovMenu"; if (install.deferred) install.prompt(); else install.open(); };
+$("bInstallX").onclick = () => { store.set("installHide", Date.now() + 14 * 864e5); install.sync(); };
+$("bInstallNow").onclick = () => install.prompt();
+$("bInstallShare").onclick = () => install.share();
+$("bInstallBack").onclick = () => showOverlay(install.from);
+install.sync();
+// The legal links only appear where the pages sit next to the game (the GitHub Pages site),
 // not inside the Android app itself or on the Claude link.
 if (location.protocol.startsWith("http")) {
-  fetch("FrogJump.apk", { method: "HEAD" }).then(r => { if (r.ok) $("bInstall").style.display = ""; }).catch(() => {});
   fetch("impressum.html", { method: "HEAD" }).then(r => { if (r.ok) $("legal").style.display = "block"; }).catch(() => {});
 }
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => showOverlay(b.dataset.close || "ovMenu"));
@@ -4406,7 +4532,8 @@ if (!daily.pending && wardrobe.data.seen == null) {     // first start of this v
   wardrobe.markSeen(); celebrate({ icon: "🎩", t: "Hüte in deinem Profil", head: "Neu: die Garderobe!" });
 }
 // brand-new player: the intro first (not for invitations, they get a short version in the waiting room)
-if (intro.need() && !/[?&]raum=/.test(location.search) && (!navigator.webdriver || intro.forced)) hp.open(true);
+if (/[?&]installieren\b/.test(location.search) && install.offered()) install.open();      // install link from a friend
+else if (intro.need() && !/[?&]raum=/.test(location.search) && (!navigator.webdriver || intro.forced)) hp.open(true);
 else showOverlay("ovMenu");
 // mp/leaderboard.js loads after this script: refresh the menu (feedback button) once it is there
 addEventListener("load", () => { if ($("ovMenu").classList.contains("show")) showOverlay("ovMenu"); });

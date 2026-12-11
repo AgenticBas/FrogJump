@@ -1,16 +1,27 @@
 {
+  "id": "./",
   "name": "Frog Jump",
   "short_name": "Frog Jump",
-  "description": "Hüpf von Blatt zu Blatt und pass auf die Bienen auf!",
+  "description": "Hüpf von Blatt zu Blatt und pass auf die Bienen auf! Allein oder mit Freunden, auch offline.",
   "lang": "de",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#0d2c47",
-  "theme_color": "#0d2c47",
+  "theme_color": "#123a5c",
+  "categories": ["games", "kids", "entertainment"],
+  "prefer_related_applications": false,
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "screenshots/wide-menu.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Startseite am PC" },
+    { "src": "screenshots/wide-play.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Frog Jump spielen am PC" },
+    { "src": "screenshots/narrow-menu.jpg", "sizes": "540x1170", "type": "image/jpeg", "form_factor": "narrow", "label": "Startseite auf dem Handy" },
+    { "src": "screenshots/narrow-play.jpg", "sizes": "540x1170", "type": "image/jpeg", "form_factor": "narrow", "label": "Frog Jump spielen auf dem Handy" }
   ]
 }

@@ -16,13 +16,18 @@ Hüpf von Seerose zu Seerose bis zum Stern, bevor die Blätter versinken, und we
 
 ## Installieren
 
+Frog Jump ist eine Web-App: einfach den Link öffnen und spielen, oder mit einem Klick als App installieren
+(eigenes Symbol, eigenes Fenster ohne Browserleisten, läuft auch offline).
+
+**Installations-Link zum Weitergeben:** https://agenticbas.github.io/FrogJump/?installieren
+öffnet direkt die Installations-Hilfe für das jeweilige Gerät.
+
 | Gerät | So geht's |
 |---|---|
-| **Browser** (PC, Mac, Handy) | Link öffnen und loslegen. |
-| **Android** | [FrogJump.apk](FrogJump.apk) herunterladen, antippen und die Installation erlauben. |
-| **iPhone / iPad** | Link in **Safari** öffnen → **Teilen** → **„Zum Home-Bildschirm“**. |
-
-Installiert läuft das Spiel im Vollbild und auch offline.
+| **PC / Laptop** (Chrome, Edge) | Link öffnen → auf der Startseite **„Als App installieren“** → **Installieren**. Oder das Installieren-Symbol rechts in der Adressleiste. |
+| **Android** (Chrome, Samsung Internet) | Link öffnen → **„Als App installieren“** → **Installieren**. |
+| **iPhone / iPad** | Link in **Safari** öffnen → **Teilen** (ab iOS 26 erst „…“) → **„Zum Home-Bildschirm“**. |
+| **Mac** (Safari) | **Ablage** → **„Zum Dock hinzufügen“**. |
 
 ## Spielmodi
 
@@ -37,7 +42,7 @@ Steuerung: Pfeiltasten oder WASD, am Handy wischen oder das Steuerkreuz benutzen
 |---|---|
 | `index.html` | Das komplette Spiel (eine Datei, kein Framework) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Web-App: Home-Bildschirm-Symbol und Offline-Modus |
-| `FrogJump.apk` | Fertige Android-App |
+| `FrogJump.apk` | Ältere Android-App (wird nicht mehr angeboten, die Web-App ersetzt sie) |
 | `tools/build_apk.py` | Baut die APK ohne Android-SDK (danach mit `jarsigner` signieren) |
 | `android/` | Klassisches Android-Studio-Projekt (WebView), alternativ zum Skript |
 | `tools/test/` | Rauchtest und Schwierigkeits-Bot (Python + Playwright) |
